@@ -460,11 +460,17 @@ function isRechtmatigeVrijeGebruiker(int $gebruikerId): bool {
  */
 function controleerLicentieGebruiker(int $gebruikerId): array {
     $pdo = db();
-    $stmt = $pdo->prepare('SELECT id, email FROM users WHERE id = :id');
+    $stmt = $pdo->prepare('SELECT id, email, is_scanaccount FROM users WHERE id = :id');
     $stmt->execute([':id' => $gebruikerId]);
     $gebruiker = $stmt->fetch();
     if (!$gebruiker) {
         return ['ok' => false, 'reden' => 'Gebruiker niet gevonden', 'vrij' => false, 'geldigTot' => null];
+    }
+    // Gedeeld scanaccount (migratie 045): zelf gratis, want het is geen
+    // persoon en kan alleen scannen op naam van een pashouder MET geldige
+    // licentie (zie includes/scanaccount.php::scanrondePersoon()).
+    if ((int) ($gebruiker['is_scanaccount'] ?? 0) === 1) {
+        return ['ok' => true, 'reden' => null, 'vrij' => false, 'geldigTot' => null, 'scanaccount' => true];
     }
 
     $stmt = $pdo->prepare('SELECT token, type, geldig_tot FROM license_activations WHERE gebonden_gebruiker_id = :id ORDER BY geldig_tot DESC LIMIT 1');

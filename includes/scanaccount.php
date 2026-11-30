@@ -1,0 +1,189 @@
+<?php
+/**
+ * Gedeeld scanaccount + personeelspas (migratie 045).
+ *
+ * Op een vaste scanplek is standaard het account 'stocuro' ingelogd
+ * (users.is_scanaccount = 1, geen bestaand persoon). Wie daar scant, scant
+ * in ELKE scanronde ook zijn/haar personeelspas: de barcode op de pas is
+ * het personeelsnummer (users.personeelsnummer). De boeking komt dan op
+ * naam van die persoon, niet op naam van het scanaccount.
+ *
+ * De pas mag overal tussen de scanregels staan, of los worden meegestuurd
+ * als 'pas' (de "Scan je personeelspas"-dialoog in assets/js/app.js, zie
+ * apiPost()). De pasregel wordt eruit gehaald vóórdat de regels als
+ * product worden herkend, dus een pas komt nooit als product of als
+ * onbekende scan terecht.
+ *
+ * Wat het scanaccount wel/niet mag:
+ *   - schermen: alleen SCANACCOUNT_SCHERMEN (zie gebruikerSchermen());
+ *   - schrijven: alleen via SCANACCOUNT_SCHRIJF_ENDPOINTS (zie
+ *     requireSchrijfToegang() in includes/auth.php) -- ook als iemand een
+ *     ander endpoint direct aanroept;
+ *   - nooit beheerder, geen groepen;
+ *   - licentie: het scanaccount zelf is gratis, de PASHOUDER moet een
+ *     actief account met geldige licentie hebben, anders wordt de scan
+ *     geweigerd (zie scanrondePersoon()).
+ *
+ * Gewone accounts: geen pasverplichting. Scant iemand toch zijn eigen pas
+ * mee, dan wordt die regel stil verwijderd; de pas van iemand anders
+ * wordt geweigerd (je bent ingelogd als jezelf).
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/license.php';
+require_once __DIR__ . '/audit.php';
+
+const SCANACCOUNT_SCHERMEN = [
+    'scan-ontvangst', 'scan-verbruik', 'verplaatsing', 'verval-afboeken',
+    'taken-laborant', 'taken-beheerder',
+];
+
+const SCANACCOUNT_LANDINGSSCHERM = 'scan-verbruik';
+
+/** Bestandsnamen in api/ waar het scanaccount mag schrijven -- elk daarvan roept scanrondePersoon() aan. */
+const SCANACCOUNT_SCHRIJF_ENDPOINTS = [
+    'scan_ontvangst.php', 'scan_verbruik.php', 'verplaatsing.php', 'telling.php', 'inventarisatie.php',
+];
+
+function isScanaccount(?int $gebruikerId): bool {
+    static $cache = [];
+    if ($gebruikerId === null || $gebruikerId <= 0) return false;
+    if (!array_key_exists($gebruikerId, $cache)) {
+        $stmt = db()->prepare('SELECT is_scanaccount FROM users WHERE id = :id');
+        $stmt->execute([':id' => $gebruikerId]);
+        $cache[$gebruikerId] = (int) $stmt->fetchColumn() === 1;
+    }
+    return $cache[$gebruikerId];
+}
+
+function scanaccountMagSchrijvenVia(string $scriptPad): bool {
+    return in_array(basename($scriptPad), SCANACCOUNT_SCHRIJF_ENDPOINTS, true);
+}
+
+function normaliseerPersoneelsnummer(?string $waarde): ?string {
+    $waarde = trim((string) $waarde);
+    return $waarde === '' ? null : $waarde;
+}
+
+/** Actief (niet-scan)account bij een personeelsnummer, of null. */
+function gebruikerBijPersoneelsnummer(string $nummer): ?array {
+    $stmt = db()->prepare(
+        'SELECT id, naam, actief FROM users WHERE personeelsnummer = :nr AND is_scanaccount = 0'
+    );
+    $stmt->execute([':nr' => $nummer]);
+    $rij = $stmt->fetch();
+    return $rij ?: null;
+}
+
+/**
+ * Bepaalt voor één scanronde op wiens naam er geboekt wordt, en haalt de
+ * pasregels uit het scanblok.
+ *
+ * @return array{ok:bool, naam?:string, gs1Raw?:string, viaScanaccount?:bool,
+ *               pasNodig?:bool, error?:string}
+ *   ok = false + pasNodig = true: de frontend toont "Scan je personeelspas"
+ *   en dient opnieuw in met 'pas' erbij.
+ */
+function scanrondePersoon(array $user, string $gs1Raw, ?string $pas = null): array {
+    $regels = preg_split('/\r?\n/', $gs1Raw);
+    $kandidaten = [];
+    $overgebleven = [];
+
+    // Alleen regels die EXACT een bekend personeelsnummer zijn tellen als
+    // pas; al het andere blijft een gewone scanregel.
+    $bekendeNummers = db()->query('SELECT personeelsnummer FROM users WHERE personeelsnummer IS NOT NULL')
+        ->fetchAll(PDO::FETCH_COLUMN);
+    $bekendeNummers = array_flip(array_map('strval', $bekendeNummers));
+
+    foreach ($regels as $regel) {
+        $schoon = trim($regel, "\" \t\r\0\x0B");
+        if ($schoon !== '' && isset($bekendeNummers[$schoon])) {
+            $kandidaten[$schoon] = true;
+        } else {
+            $overgebleven[] = $regel;
+        }
+    }
+    $pas = normaliseerPersoneelsnummer($pas);
+    $gs1Schoon = implode("\n", $overgebleven);
+
+    $isScanaccount = !empty($user['is_scanaccount']) || isScanaccount(isset($user['id']) ? (int) $user['id'] : null);
+
+    if (!$isScanaccount) {
+        // Gewoon account: eigen pas mag (wordt genegeerd), andermans pas niet.
+        $stmt = db()->prepare('SELECT personeelsnummer FROM users WHERE id = :id');
+        $stmt->execute([':id' => (int) ($user['id'] ?? 0)]);
+        $eigen = (string) ($stmt->fetchColumn() ?: '');
+        foreach (array_keys($kandidaten) as $nr) {
+            if ((string) $nr !== $eigen) {
+                $ander = gebruikerBijPersoneelsnummer((string) $nr);
+                return ['ok' => false, 'error' => 'Er is een personeelspas van ' . ($ander['naam'] ?? 'iemand anders')
+                    . ' gescand, maar je bent ingelogd als ' . $user['naam'] . '. Haal die regel weg of log in op het scanaccount.'];
+            }
+        }
+        return ['ok' => true, 'naam' => (string) $user['naam'], 'gs1Raw' => $gs1Schoon, 'viaScanaccount' => false];
+    }
+
+    if ($pas !== null) $kandidaten[$pas] = true;
+    $nummers = array_map('strval', array_keys($kandidaten));
+
+    if (count($nummers) === 0) {
+        return ['ok' => false, 'pasNodig' => true, 'error' => 'Scan je personeelspas om deze scanronde aan jou te koppelen.'];
+    }
+    if (count($nummers) > 1) {
+        return ['ok' => false, 'pasNodig' => true, 'error' => 'Er zijn meerdere personeelspassen gescand. Haal de verkeerde pasregel weg en scan alleen je eigen pas.'];
+    }
+
+    $persoon = gebruikerBijPersoneelsnummer($nummers[0]);
+    if ($persoon === null) {
+        return ['ok' => false, 'pasNodig' => true, 'error' => 'Personeelspas "' . $nummers[0] . '" is niet bekend. Scan je pas opnieuw, of vraag een beheerder je personeelsnummer bij je account in te vullen.'];
+    }
+    if (!(int) $persoon['actief']) {
+        return ['ok' => false, 'pasNodig' => true, 'error' => 'Het account van ' . $persoon['naam'] . ' staat op inactief -- neem contact op met een beheerder.'];
+    }
+    $licentie = controleerLicentieGebruiker((int) $persoon['id']);
+    if (!$licentie['ok']) {
+        return ['ok' => false, 'pasNodig' => true, 'error' => $persoon['naam'] . ' heeft geen geldige licentie (' . $licentie['reden'] . ') -- neem contact op met een beheerder.'];
+    }
+
+    return ['ok' => true, 'naam' => (string) $persoon['naam'], 'gs1Raw' => $gs1Schoon, 'viaScanaccount' => true];
+}
+
+/**
+ * Endpoint-helper: geeft het scanronde-resultaat terug, of stuurt meteen
+ * het JSON-antwoord (success:false, pasNodig) en stopt. Logt een
+ * audit-regel als er via het scanaccount gescand is.
+ */
+function vereisScanrondePersoon(array $user, string $gs1Raw, ?string $pas): array {
+    $r = scanrondePersoon($user, $gs1Raw, $pas);
+    if (!$r['ok']) {
+        jsonResponse(['success' => false, 'pasNodig' => !empty($r['pasNodig']), 'error' => $r['error']]);
+    }
+    if ($r['viaScanaccount']) {
+        logAudit($r['naam'], 'scan_via_scanaccount', 'endpoint', basename($_SERVER['SCRIPT_NAME'] ?? ''), 'Scanaccount: ' . $user['naam']);
+    }
+    return $r;
+}
+
+/**
+ * Voor de scan-endpoints: bepaalt de pashouder (of stopt met het
+ * pasNodig-antwoord), zet $user['naam'] op die persoon en geeft het
+ * scanblok zonder pasregels terug.
+ */
+function pasScanrondeToe(array &$user, string $gs1Raw, array $body): string {
+    $r = vereisScanrondePersoon($user, $gs1Raw, isset($body['pas']) ? (string) $body['pas'] : null);
+    if (trim($r['gs1Raw']) === '') {
+        http_response_code(400);
+        jsonResponse(['error' => 'Scan naast je personeelspas ook minstens één product.']);
+    }
+    $user['naam'] = $r['naam'];
+    return $r['gs1Raw'];
+}
+
+/** Alleen de pasregels eruit halen, zonder iets af te dwingen (bijv. voor het inventarisatie-voorbeeld). */
+function verwijderPasRegels(string $gs1Raw): string {
+    $nummers = array_flip(array_map('strval', db()->query('SELECT personeelsnummer FROM users WHERE personeelsnummer IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)));
+    $over = array_filter(preg_split('/\r?\n/', $gs1Raw), fn($r) => !isset($nummers[trim($r, "\" \t\r\0\x0B")]));
+    return implode("\n", $over);
+}

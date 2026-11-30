@@ -46,6 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(400);
         jsonResponse(['error' => 'Locatie en minstens één GS1-scan zijn verplicht']);
     }
+    // Personeelspas (verplicht op het gedeelde scanaccount), zie includes/scanaccount.php.
+    $gs1Raw = pasScanrondeToe($user, $gs1Raw, $body);
 
     apiTry(fn() => verwerkTelling($locatie, $gs1Raw, $user['naam'], $body['omschrijvingen'] ?? [], $kastlocatie, $body['lot_invoer'] ?? []));
 } else {

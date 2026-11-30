@@ -40,6 +40,8 @@ if ($locatie === '' || trim($gs1Raw) === '') {
 }
 
 if (($body['actie'] ?? '') === 'verwerk') {
+    // Personeelspas (verplicht op het gedeelde scanaccount), zie includes/scanaccount.php.
+    $gs1Raw = pasScanrondeToe($user, $gs1Raw, $body);
     $max = is_array($body['max'] ?? null) ? $body['max'] : [];
     $weghalen = is_array($body['weghalen'] ?? null) ? array_values($body['weghalen']) : [];
     $lotInvoer = is_array($body['lot_invoer'] ?? null) ? $body['lot_invoer'] : [];
@@ -47,4 +49,5 @@ if (($body['actie'] ?? '') === 'verwerk') {
     apiTry(fn() => verwerkInventarisatie($locatie, $kastlocatie, $gs1Raw, $user['naam'], $omschrijvingen, $lotInvoer, $max, $weghalen, $min));
 }
 
-apiTry(fn() => inventarisatieVoorbeeld($locatie, $kastlocatie, $gs1Raw, $omschrijvingen));
+// Voorbeeld boekt niets: pas niet afdwingen, alleen pasregels eruit halen.
+apiTry(fn() => inventarisatieVoorbeeld($locatie, $kastlocatie, verwijderPasRegels($gs1Raw), $omschrijvingen));

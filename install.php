@@ -230,7 +230,9 @@ if (!$migratieResultaat['success']) {
 // Fase C: nog geen enkele gebruiker -> eerste (gratis, vrije) account.
 // ---------------------------------------------------------------------
 $pdo = db();
-$aantalGebruikers = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+// Het gedeelde scanaccount (migratie 045, al aangemaakt door de migraties
+// hierboven) telt niet mee: er moet nog steeds een eerste echte gebruiker komen.
+$aantalGebruikers = (int) $pdo->query('SELECT COUNT(*) FROM users WHERE is_scanaccount = 0')->fetchColumn();
 
 if ($aantalGebruikers === 0) {
     $formFout = null;
@@ -283,6 +285,9 @@ if ($aantalGebruikers === 0) {
                 . '-- geen activatiecode nodig, geen verval.</p>'
                 . '<p>Extra gebruikers toevoegen? Dat kan altijd, maar vereist per extra account een '
                 . 'activatiecode (Beheer → Gebruikers).</p>'
+                . '<p>Er is ook een gratis <strong>scanaccount</strong> aangemaakt voor een gedeelde scanplek: '
+                . 'gebruikersnaam <code>stocuro</code>, wachtwoord <code>stocuro</code>. Wie daarop scant, scant '
+                . 'in elke scanronde zijn of haar personeelspas mee. Wijzig het wachtwoord via Beheer → Gebruikers.</p>'
                 . '<p style="margin:20px 0;padding:12px;background:#fff3cd;border-radius:6px;">'
                 . '⚠️ Verwijder of hernoem <code>install.php</code> nu voor extra zekerheid -- deze pagina staat '
                 . 'weliswaar al op slot (install.lock), maar dat is defense-in-depth, geen vervanging.</p>'

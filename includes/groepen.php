@@ -17,6 +17,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/schermen.php';
 require_once __DIR__ . '/logging.php';
 require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/scanaccount.php';
 
 /** Overzicht van alle groepen, met aantal leden en aantal toegekende schermen (voor het Groepen-scherm). */
 function getGroepen(): array {
@@ -231,6 +232,8 @@ function setGebruikerGroepen(int $gebruikerId, array $groepIds, ?string $gebruik
  * bewust ongewijzigd.
  */
 function gebruikerSchermen(?int $gebruikerId, bool $isBeheerder, bool $isGast = false): array {
+    // Scanaccount: vaste set scanschermen, los van groepen (migratie 045).
+    if (isScanaccount($gebruikerId)) return SCANACCOUNT_SCHERMEN;
     if ($isBeheerder) return array_keys(SCHERMEN);
     if ($isGast || $gebruikerId === null) return array_keys(configureerbareSchermen());
 
@@ -272,6 +275,7 @@ function gebruikerMagSchrijvenViaGroep(int $gebruikerId): bool {
  * aan één persona-scherm, en een gast heeft sowieso geen groepslidmaatschap.
  */
 function gebruikerLandingScherm(?int $gebruikerId, bool $isBeheerder, bool $isGast = false): ?string {
+    if (isScanaccount($gebruikerId)) return SCANACCOUNT_LANDINGSSCHERM;
     if ($isBeheerder || $isGast || $gebruikerId === null) return null;
 
     $stmt = db()->prepare(

@@ -631,6 +631,15 @@ const TRANSLATIONS = {
     tkOntbrekendeBatchGeen: 'No stock is missing batch/expiry data.',
     gs1HintNogBatch: 'Scan the batch/expiry code for this product too.',
     gs1HintDoorgaan: 'Continue without it',
+    pasTitel: 'Scan your staff badge',
+    pasHint: 'Scan your staff badge to link this scan to you.',
+    pasPlaceholder: 'Scan badge…',
+    pasOk: 'Continue',
+    pasGeannuleerd: 'Not saved: no staff badge scanned.',
+    guPersoneelsnummer: 'Staff number',
+    guPersoneelsnummerHint: 'The barcode on the staff badge. Needed to scan on the shared scan account.',
+    guScanaccount: 'Scan account',
+    guScanaccountHint: 'Shared account for a scanning workstation (username {email}). It can only scan, and each scan round requires a staff badge -- the booking is made in the name of the badge holder. Free, no license needed. Only the password can be changed.',
     ivTitel: '📦 Stock-take',
     ivKaartHint: 'Pick a location and cabinet and scan everything in it. For each scanned product this sets the cabinet location and the max (the counted amount, adjustable before saving) and books the stock. You can also set a min in the review step.',
     ivStart: 'Start stock-take',
@@ -1726,6 +1735,15 @@ const TRANSLATIONS = {
     tkOntbrekendeBatchGeen: 'Geen voorraad met ontbrekende batch-/vervaldatumgegevens.',
     gs1HintNogBatch: 'Scan ook de batch-/vervaldatumcode voor dit product.',
     gs1HintDoorgaan: 'Toch doorgaan zonder',
+    pasTitel: 'Scan je personeelspas',
+    pasHint: 'Scan je personeelspas om deze scan aan jou te koppelen.',
+    pasPlaceholder: 'Scan pas…',
+    pasOk: 'Verder',
+    pasGeannuleerd: 'Niet opgeslagen: geen personeelspas gescand.',
+    guPersoneelsnummer: 'Personeelsnummer',
+    guPersoneelsnummerHint: 'De barcode op de personeelspas. Nodig om te scannen op het gedeelde scanaccount.',
+    guScanaccount: 'Scanaccount',
+    guScanaccountHint: 'Gedeeld account voor een scanplek (gebruikersnaam {email}). Kan alleen scannen, en bij elke scanronde moet een personeelspas worden gescand -- de boeking komt op naam van de pashouder. Gratis, geen licentie nodig. Alleen het wachtwoord is aan te passen.',
     ivTitel: '📦 Inventarisatie',
     ivKaartHint: 'Kies een locatie en kastlocatie en scan alles wat erin ligt. Voor elk gescand product worden de kastlocatie en de max (het getelde aantal, aan te passen vóór opslaan) vastgelegd en wordt de voorraad geboekt. Een min kun je in het controlescherm meteen meegeven.',
     ivStart: 'Inventarisatie starten',
@@ -2642,6 +2660,7 @@ let currentPage = 'home';
 let navigatingViaHistory = false;
 
 function setRoute(key, param) {
+  scanrondePas = null; // nieuwe pagina = nieuwe scanronde, zie apiPost()
   // De zijbalk-highlight hangt hier
   // en niet ergens verderop, want setRoute() is de ene plek die elke
   // showXxx() als allereerste statement altijd aanroept (zie toelichting
@@ -3253,6 +3272,8 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
     if (!gebruikersLicentie || !Array.isArray(gebruikersLicentie)) {
       html += '<p class="empty">' + t('hwLoadError') + '</p>';
     } else {
+      // Het gratis scanaccount is geen persoon/licentie -- niet meetellen.
+      gebruikersLicentie = gebruikersLicentie.filter(function (u) { return u.is_scanaccount != 1; });
       const totaal = gebruikersLicentie.length;
       const vrij = gebruikersLicentie.filter(function (u) { return u.licentieStatus && u.licentieStatus.vrij; }).length;
       const geldig = gebruikersLicentie.filter(function (u) { return u.licentieStatus && u.licentieStatus.ok && !u.licentieStatus.vrij; }).length;
@@ -6599,7 +6620,7 @@ function renderManagementCockpit(d) {
   // de Home-widget (renderHomeWidgets(), zie de toelichting daar).
   if (d.magLicentie) {
     html += '<div class="rp-dim-section" data-dim="licentie" style="display:' + (rapportageDimensie === 'licentie' ? 'block' : 'none') + ';">';
-    const gl = Array.isArray(d.gebruikersLicentie) ? d.gebruikersLicentie : [];
+    const gl = (Array.isArray(d.gebruikersLicentie) ? d.gebruikersLicentie : []).filter(function (u) { return u.is_scanaccount != 1; });
     const totaal = gl.length;
     const vrij = gl.filter(function (u) { return u.licentieStatus && u.licentieStatus.vrij; }).length;
     const geldig = gl.filter(function (u) { return u.licentieStatus && u.licentieStatus.ok && !u.licentieStatus.vrij; }).length;
@@ -9033,7 +9054,45 @@ function apiErrorLabel(raw) {
   return key ? t(key) : raw;
 }
 
+// Personeelspas op het gedeelde scanaccount (zie includes/scanaccount.php):
+// antwoordt een scan-endpoint met pasNodig, dan vraagt toonPasDialoog() om
+// de pas en wordt hetzelfde verzoek opnieuw verstuurd met 'pas' erbij. De
+// pas blijft geldig voor de vervolgstappen van DEZELFDE scanronde
+// (omschrijvingen voor onbekende barcodes, lotnummers, inventarisatie
+// Controleren -> Opslaan) en wordt gewist zodra de ronde geslaagd is of
+// er naar een ander scherm wordt genavigeerd (setRoute()).
+let scanrondePas = null;
+
+function toonPasDialoog(melding, onPas, onAnnuleer) {
+  const oud = document.getElementById('pasModal');
+  if (oud) oud.remove();
+  const m = document.createElement('div');
+  m.id = 'pasModal';
+  m.className = 'modal show';
+  m.innerHTML = '<div class="modal-content"><h3 style="margin-top:0;">🪪 ' + t('pasTitel') + '</h3>'
+    + '<p>' + escapeHtml(melding || t('pasHint')) + '</p>'
+    + '<div class="form-group"><input type="text" id="pasInput" autocomplete="off" autocapitalize="none" style="width:100%;font-size:1.2rem;" placeholder="' + escapeAttr(t('pasPlaceholder')) + '"></div>'
+    + '<div class="edit-actions"><button type="button" class="action-btn" id="pasAnnuleer">' + t('cancel') + '</button> '
+    + '<button type="button" class="edit-save" id="pasOk">' + t('pasOk') + '</button></div></div>';
+  document.body.appendChild(m);
+  const input = document.getElementById('pasInput');
+  input.focus();
+  function klaar() {
+    const code = input.value.trim();
+    if (!code) { input.focus(); return; }
+    m.remove();
+    onPas(code);
+  }
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); klaar(); } });
+  document.getElementById('pasOk').addEventListener('click', klaar);
+  document.getElementById('pasAnnuleer').addEventListener('click', function () { m.remove(); onAnnuleer(); });
+}
+
 function apiPost(url, body, onSuccess, onError) {
+  const isScanronde = body && typeof body === 'object' && body.gs1_raw !== undefined;
+  if (isScanronde && scanrondePas && body.pas === undefined) {
+    body = Object.assign({}, body, { pas: scanrondePas });
+  }
   fetch(url, {
     method: 'POST',
     credentials: 'same-origin',
@@ -9060,6 +9119,19 @@ function apiPost(url, body, onSuccess, onError) {
       });
     })
     .then(function (res) {
+      if (res.data && res.data.pasNodig) {
+        toonPasDialoog(res.data.error, function (code) {
+          scanrondePas = code;
+          apiPost(url, Object.assign({}, body, { pas: code }), onSuccess, onError);
+        }, function () {
+          scanrondePas = null;
+          if (onError) onError({ error: t('pasGeannuleerd') });
+        });
+        return;
+      }
+      if (res.ok && isScanronde && res.data && res.data.success === true && body.actie !== 'voorbeeld') {
+        scanrondePas = null;
+      }
       if (res.ok) { if (onSuccess) onSuccess(res.data); }
       else {
         // Vertaal een bekende, vaste backend-foutmelding (zie
@@ -11070,6 +11142,18 @@ function renderGebruikers(data, legacy, groepen) {
     // structuur is vervangen door <div>'s.
     html += '<div class="gu-cards">';
     data.forEach(function (u) {
+      // Gedeeld scanaccount (migratie 045): vaste rechten, alleen het
+      // wachtwoord is aan te passen -- dus een eigen, kale kaart.
+      if (u.is_scanaccount == 1) {
+        html += '<div class="gu-card">'
+          + '<div class="gu-card-header">' + avatarHtml(null, u.naam)
+          + '<span class="gu-card-naam">' + escapeHtml(u.naam) + '</span> <span class="badge badge-ok">' + t('guScanaccount') + '</span></div>'
+          + '<div class="gu-card-body"><p class="form-hint">' + escapeHtml(tf('guScanaccountHint', { email: u.email })) + '</p>'
+          + '<div class="gu-field"><span class="gu-field-label">' + t('colLastLogin') + '</span><span>' + (u.laatst_ingelogd || '-') + '</span></div></div>'
+          + '<div class="gu-card-actions"><button class="action-btn gu-wachtwoord-reset-btn" data-id="' + u.id + '" data-naam="' + escapeAttr(u.naam) + '">' + t('guWachtwoordResetten') + '</button></div>'
+          + '</div>';
+        return;
+      }
       const rolOpties = functieOpties.map(function (r) {
         return '<option value="' + r + '"' + (u.rol === r ? ' selected' : '') + '>' + functieLabel(r) + '</option>';
       }).join('');
@@ -11098,6 +11182,8 @@ function renderGebruikers(data, legacy, groepen) {
         + '<span class="gu-email-tekst" data-id="' + u.id + '">' + escapeHtml(u.email) + '</span>'
         + '<input type="email" class="gu-email-input" data-id="' + u.id + '" value="' + escapeAttr(u.email) + '" style="display:none;">'
         + '</div>';
+      html += '<div class="gu-field"><span class="gu-field-label">' + t('guPersoneelsnummer') + '</span>'
+        + '<input type="text" class="gu-pnr-input" data-id="' + u.id + '" value="' + escapeAttr(u.personeelsnummer || '') + '" title="' + escapeAttr(t('guPersoneelsnummerHint')) + '" style="max-width:12rem;"></div>';
       html += '<div class="gu-field"><span class="gu-field-label">' + t('guFunctie') + '</span>'
         + '<select class="gu-rol-select" data-id="' + u.id + '">' + rolOpties + '</select></div>';
       html += '<div class="gu-field"><span class="gu-field-label">' + t('guGroepen') + '</span>'
@@ -11180,6 +11266,7 @@ function renderGebruikers(data, legacy, groepen) {
   html += '<div class="form-group"><label>' + t('colName') + '</label><input type="text" id="guNaam"></div>';
   html += '<div class="form-group"><label>' + t('colEmail') + '</label><input type="email" id="guEmail"></div>';
   html += '<div class="form-group"><label>' + t('guTempPassword') + '</label><input type="text" id="guWachtwoord"></div>';
+  html += '<div class="form-group"><label>' + t('guPersoneelsnummer') + '</label><input type="text" id="guPersoneelsnummer"><p class="form-hint">' + t('guPersoneelsnummerHint') + '</p></div>';
   html += '<div class="form-group"><label>' + t('guFunctie') + '</label><select id="guRol">'
     + functieOpties.map(function (r) { return '<option value="' + r + '">' + functieLabel(r) + '</option>'; }).join('')
     + '</select></div>';
@@ -11222,6 +11309,7 @@ function renderGebruikers(data, legacy, groepen) {
       naam: document.getElementById('guNaam').value,
       email: document.getElementById('guEmail').value,
       wachtwoord: document.getElementById('guWachtwoord').value,
+      personeelsnummer: document.getElementById('guPersoneelsnummer').value,
       rol: document.getElementById('guRol').value,
       is_beheerder: document.getElementById('guBeheerder').checked,
       taal: document.getElementById('guTaal').value,
@@ -11329,7 +11417,8 @@ function renderGebruikers(data, legacy, groepen) {
       const gekozenGroepen = Array.prototype.slice.call(
         document.querySelectorAll('.gu-groepen-cell[data-id="' + id + '"] .gu-groep-check:checked')
       ).map(function (el) { return parseInt(el.value, 10); });
-      apiPost('api/gebruikers.php', { actie: 'gebruiker_bijwerken', id: id, rol: rol, is_beheerder: isBeheerder, actief: actief, taal: taal, naam: naam, email: email, groepen: gekozenGroepen }, function () {
+      const personeelsnummer = document.querySelector('.gu-pnr-input[data-id="' + id + '"]').value.trim();
+      apiPost('api/gebruikers.php', { actie: 'gebruiker_bijwerken', id: id, rol: rol, is_beheerder: isBeheerder, actief: actief, taal: taal, naam: naam, email: email, personeelsnummer: personeelsnummer, groepen: gekozenGroepen }, function () {
         // Tekst-span bijwerken naar de zojuist opgeslagen waarde, en als de
         // rij nog "ontgrendeld" stond (bewerktNu), weer terug naar de
         // vergrendelde weergave -- opslaan sluit het bewerkveld dus meteen

@@ -33,6 +33,7 @@ require_once __DIR__ . '/groepen.php';
 // hieronder gebruikt in currentUser()/attemptLogin() -- zie
 // includes/license.php voor de volledige toelichting.
 require_once __DIR__ . '/license.php';
+require_once __DIR__ . '/scanaccount.php';
 
 // Losse rol, geen echt account: een bezoeker die niet is ingelogd. Nooit
 // opgeslagen in de database of in $_SESSION -- puur een in-memory
@@ -181,6 +182,18 @@ function requireLoginOfGast(): array {
  * gebruikers.
  */
 function requireSchrijfToegang(array $user): array {
+    // Gedeeld scanaccount (migratie 045): alleen schrijven via de
+    // scan-endpoints, die elk de personeelspas afdwingen -- zie
+    // includes/scanaccount.php. Groepen spelen hier geen rol.
+    if (isScanaccount(isset($user['id']) ? (int) $user['id'] : null)) {
+        if (!scanaccountMagSchrijvenVia((string) ($_SERVER['SCRIPT_NAME'] ?? ''))) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Het scanaccount mag alleen scannen -- log in met je eigen account voor deze actie.']);
+            exit;
+        }
+        return $user;
+    }
     if (($user['rol'] ?? '') === ROL_GAST) {
         http_response_code(403);
         header('Content-Type: application/json');
@@ -201,7 +214,7 @@ function requireSchrijfToegang(array $user): array {
  */
 function attemptLogin(string $email, string $wachtwoord): array {
     $stmt = db()->prepare(
-        'SELECT id, naam, email, wachtwoord_hash, rol, is_beheerder, actief, taal FROM users WHERE email = :email'
+        'SELECT id, naam, email, wachtwoord_hash, rol, is_beheerder, is_scanaccount, actief, taal FROM users WHERE email = :email'
     );
     $stmt->execute([':email' => $email]);
     $user = $stmt->fetch();
@@ -230,7 +243,10 @@ function attemptLogin(string $email, string $wachtwoord): array {
         'rol' => $user['rol'],
         // Los vinkje bovenop de functie (rol), zie
         // requireBeheerder()/requireSchrijfToegang() hierboven.
-        'is_beheerder' => (bool) $user['is_beheerder'],
+        // Het scanaccount is nooit beheerder, ook niet als iemand de vlag
+        // in de database zou zetten.
+        'is_beheerder' => (bool) $user['is_beheerder'] && !(int) $user['is_scanaccount'],
+        'is_scanaccount' => (bool) $user['is_scanaccount'],
         'taal' => $user['taal'] ?: 'en',
     ];
     markeerLicentieGecontroleerd();

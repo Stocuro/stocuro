@@ -140,6 +140,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         apiTry(function () use ($body, $beheerder) {
             $id = (int) ($body['id'] ?? 0);
             if ($id <= 0) return ['success' => false, 'error' => 'Gebruiker is verplicht'];
+            // Het gedeelde scanaccount (migratie 045) heeft vaste rechten;
+            // alleen het wachtwoord is aan te passen (wachtwoord_resetten).
+            if (isScanaccount($id)) {
+                return ['success' => false, 'error' => 'Het scanaccount heeft vaste instellingen -- alleen het wachtwoord kan worden gewijzigd.'];
+            }
             if (!in_array($body['rol'] ?? '', GEBRUIKER_ROLLEN, true)) {
                 return ['success' => false, 'error' => 'Ongeldige functie'];
             }
@@ -181,13 +186,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($taal !== null) { $velden .= ', taal = :taal'; $params[':taal'] = $taal; }
             if ($naam !== null) { $velden .= ', naam = :naam'; $params[':naam'] = $naam; }
             if ($email !== null) { $velden .= ', email = :email'; $params[':email'] = $email; }
+            // Personeelsnummer (barcode op de personeelspas): leeg = geen pas.
+            if (array_key_exists('personeelsnummer', $body)) {
+                $velden .= ', personeelsnummer = :pnr';
+                $params[':pnr'] = normaliseerPersoneelsnummer((string) $body['personeelsnummer']);
+            }
 
             try {
                 $stmt = db()->prepare("UPDATE users SET $velden WHERE id = :id");
                 $stmt->execute($params);
             } catch (PDOException $e) {
                 if ((string) $e->getCode() === '23000') {
-                    return ['success' => false, 'error' => 'Er bestaat al een gebruiker met dit e-mailadres'];
+                    return ['success' => false, 'error' => 'Er bestaat al een gebruiker met dit e-mailadres of personeelsnummer'];
                 }
                 throw $e;
             }
@@ -263,6 +273,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($id <= 0 || $code === '' || $bevestigdEmail === '') {
                 return ['success' => false, 'error' => 'Gebruiker, activatiecode en besteladres zijn verplicht'];
             }
+            if (isScanaccount($id)) {
+                return ['success' => false, 'error' => 'Het scanaccount is gratis en heeft geen activatiecode nodig.'];
+            }
             $result = koppelLicentieCode($code, $id, $bevestigdEmail, $beheerder['naam']);
             if ($result['success']) {
                 logAudit($beheerder['naam'], 'licentie_gekoppeld', 'gebruiker', (string) $id, $result['message'] ?? null);
@@ -302,15 +315,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $groepIds = isset($body['groepen']) && is_array($body['groepen']) ? array_map('intval', $body['groepen']) : [];
+        $personeelsnummer = normaliseerPersoneelsnummer((string) ($body['personeelsnummer'] ?? ''));
 
-        apiTry(function () use ($naam, $email, $wachtwoord, $rol, $isBeheerder, $taal, $beheerder, $groepIds, $licentieCode, $licentieEmail) {
+        apiTry(function () use ($naam, $email, $wachtwoord, $rol, $isBeheerder, $taal, $beheerder, $groepIds, $licentieCode, $licentieEmail, $personeelsnummer) {
             $pdo = db();
-            $pdo->prepare('INSERT INTO users (naam, email, wachtwoord_hash, rol, is_beheerder, taal) VALUES (:naam, :email, :hash, :rol, :is_beheerder, :taal)')
-                ->execute([
-                    ':naam' => $naam, ':email' => $email,
-                    ':hash' => password_hash($wachtwoord, PASSWORD_DEFAULT), ':rol' => $rol,
-                    ':is_beheerder' => $isBeheerder ? 1 : 0, ':taal' => $taal,
-                ]);
+            try {
+                $pdo->prepare('INSERT INTO users (naam, email, personeelsnummer, wachtwoord_hash, rol, is_beheerder, taal) VALUES (:naam, :email, :pnr, :hash, :rol, :is_beheerder, :taal)')
+                    ->execute([
+                        ':naam' => $naam, ':email' => $email, ':pnr' => $personeelsnummer,
+                        ':hash' => password_hash($wachtwoord, PASSWORD_DEFAULT), ':rol' => $rol,
+                        ':is_beheerder' => $isBeheerder ? 1 : 0, ':taal' => $taal,
+                    ]);
+            } catch (PDOException $e) {
+                if ((string) $e->getCode() === '23000') {
+                    return ['success' => false, 'error' => 'Er bestaat al een gebruiker met dit e-mailadres of personeelsnummer'];
+                }
+                throw $e;
+            }
             $nieuwId = (int) $pdo->lastInsertId();
             // Meteen bij aanmaken ook groepslidmaatschap
             // zetten, als er groepen zijn meegestuurd.
@@ -337,7 +358,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 } else {
     apiTry(function () {
-        $rows = db()->query('SELECT id, naam, email, rol, is_beheerder, taal, foto, actief, laatst_ingelogd, aangemaakt_op, licentie_vrij FROM users ORDER BY naam')->fetchAll();
+        // Scanaccount bovenaan, daarna op naam.
+        $rows = db()->query('SELECT id, naam, email, personeelsnummer, rol, is_beheerder, is_scanaccount, taal, foto, actief, laatst_ingelogd, aangemaakt_op, licentie_vrij FROM users ORDER BY is_scanaccount DESC, naam')->fetchAll();
         // Groepslidmaatschap per gebruiker meesturen, zodat
         // het Gebruikers-scherm meteen weet welke groep-checkboxes al aan
         // moeten staan bij het bewerken van een bestaand account.

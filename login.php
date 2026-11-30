@@ -23,7 +23,7 @@ if (currentUser()) {
     <form id="loginForm">
       <div class="form-group">
         <label id="lblEmail">Email</label>
-        <input type="email" id="email" autocomplete="username" required>
+        <input type="text" id="email" autocomplete="username" autocapitalize="none" required>
       </div>
       <div class="form-group">
         <label id="lblPassword">Password</label>
@@ -38,8 +38,8 @@ if (currentUser()) {
     // hier -- zie assets/js/app.js voor de vertaalinfrastructuur van
     // de rest van de applicatie).
     var LOGIN_STRINGS = {
-      en: { email: 'Email', password: 'Password', submit: 'Sign in', failed: 'Sign in failed', noConnection: 'Could not connect to the server' },
-      nl: { email: 'E-mail', password: 'Wachtwoord', submit: 'Inloggen', failed: 'Inloggen mislukt', noConnection: 'Kon geen verbinding maken met de server' },
+      en: { email: 'Email or username', password: 'Password', submit: 'Sign in', failed: 'Sign in failed', noConnection: 'Could not connect to the server' },
+      nl: { email: 'E-mail of gebruikersnaam', password: 'Wachtwoord', submit: 'Inloggen', failed: 'Inloggen mislukt', noConnection: 'Kon geen verbinding maken met de server' },
     };
     var lang = localStorage.getItem('stocuro_lang') || 'en';
 

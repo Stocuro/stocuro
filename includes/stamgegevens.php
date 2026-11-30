@@ -54,7 +54,7 @@ function getSpecialisten(): array {
  */
 function getActieveGebruikersNamen(): array {
     return db()->query(
-        "SELECT id, naam FROM users WHERE actief = 1 ORDER BY naam"
+        "SELECT id, naam FROM users WHERE actief = 1 AND is_scanaccount = 0 ORDER BY naam"
     )->fetchAll();
 }
 

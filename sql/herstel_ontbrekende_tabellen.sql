@@ -223,9 +223,12 @@ CREATE TABLE IF NOT EXISTS users (
   id INT PRIMARY KEY AUTO_INCREMENT,
   naam VARCHAR(100) NOT NULL,
   email VARCHAR(150) NOT NULL UNIQUE,
+  personeelsnummer VARCHAR(50) NULL UNIQUE,
   wachtwoord_hash VARCHAR(255) NOT NULL,
   rol ENUM('specialist','laborant','bekijker') NOT NULL DEFAULT 'bekijker',
   is_beheerder TINYINT(1) NOT NULL DEFAULT 0,
+  -- Migratie 045: gedeeld scanaccount, zie includes/scanaccount.php.
+  is_scanaccount TINYINT(1) NOT NULL DEFAULT 0,
   -- Migratie 036 (licentiemodel): licentie_vrij hoort precies bij het
   -- account dat install.php aanmaakt (altijd toegestaan); elke andere
   -- gebruiker heeft een geldige, gekoppelde license_activations-rij

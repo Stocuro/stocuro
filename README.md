@@ -60,6 +60,17 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.44 — Shared scan account with staff badge.** Every installation
+  now has a free scan account (username `stocuro`, password `stocuro` —
+  change it under Admin → Users) for a shared scanning workstation. It can
+  only use the scan screens (receive, usage, transfer, write off expired,
+  cabinet count, stock-take) and every scan round requires a staff badge:
+  scan the badge anywhere between the product lines, or scan it in the
+  "Scan your staff badge" dialog that appears when it's missing. The
+  booking is made in the name of the badge holder, who needs an active
+  account with a valid license. User accounts have a new staff number
+  field (the badge barcode). Regular accounts work as before. Sign-in now
+  accepts a username as well as an e-mail address.
 - **v1.0.43 — Optional min per room.** Every location now has a min again
   (migration 044), not just storage. Min 0 (the default, so nothing changes
   for existing products) keeps the par model: anything below the max is
