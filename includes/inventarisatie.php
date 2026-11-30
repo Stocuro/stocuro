@@ -29,9 +29,7 @@
  *     boekt hun voorraad op deze locatie naar 0 (zelfde gedrag als de
  *     kastcontrole).
  *
- * De Kar is mobiel en heeft geen kastlocaties: daar is de inventarisatie
- * de hele kar (verwerkTelling() zonder kast-scope, die dan ook
- * laatst_geteld_op zet) en wordt alleen de max gezet.
+ * Elke locatie heeft kasten, ook de kar (migratie 047).
  */
 
 declare(strict_types=1);
@@ -43,16 +41,11 @@ require_once __DIR__ . '/transacties.php';
 require_once __DIR__ . '/telling.php';
 require_once __DIR__ . '/audit.php';
 
-function inventarisatieIsKar(string $locatie): bool {
-    return locatieSlotVoorNaam($locatie) === 'kar';
-}
-
-/** Valideert locatie + kast; geeft de genormaliseerde kast terug (null bij de Kar). */
-function inventarisatieValideer(string $locatie, ?string $kastlocatie): ?string {
+/** Valideert locatie + kast; geeft de genormaliseerde kast terug. Elke locatie heeft kasten, ook de kar. */
+function inventarisatieValideer(string $locatie, ?string $kastlocatie): string {
     if (!in_array($locatie, actieveLocatieNamen(), true)) {
         throw new RuntimeException('Onbekende of inactieve locatie');
     }
-    if (inventarisatieIsKar($locatie)) return null;
     $kast = trim((string) $kastlocatie);
     if ($kast === '') throw new RuntimeException('Kies of maak een kastlocatie');
     if (mb_strlen($kast) > 100) throw new RuntimeException('Kastlocatie is te lang');
@@ -68,9 +61,7 @@ function inventarisatieHuidigeMin(array $artikel, string $locatie): int {
     return artikelMinMax($artikel, $locatie)[0];
 }
 
-/** Kastlocatie zoals opgeslagen (leeg bij de Kar, i.p.v. de weergavetekst van artikelKastlocatie()). */
 function inventarisatieHuidigeKast(array $artikel, string $locatie): string {
-    if (inventarisatieIsKar($locatie)) return '';
     return artikelKastlocatie($artikel, $locatie);
 }
 
@@ -101,7 +92,7 @@ function inventarisatieZet(string $ean, string $locatie, ?int $max, string|null|
         $sets[] = 'min_' . $slot . ' = :min';
         $params[':min'] = max(0, $min);
     }
-    if ($kast !== false && $slot !== 'kar') {
+    if ($kast !== false) {
         $sets[] = 'locatie_' . $slot . ' = :kast';
         $params[':kast'] = ($kast ?? '') !== '' ? $kast : null;
     }
@@ -153,14 +144,14 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
             'huidigeMin' => inventarisatieHuidigeMin($artikel, $locatie),
             'huidigeMax' => inventarisatieHuidigeMax($artikel, $locatie),
             'huidigeKast' => $huidigeKast,
-            'andereKast' => $kast !== null && $huidigeKast !== '' && $huidigeKast !== $kast,
+            'andereKast' => $huidigeKast !== '' && $huidigeKast !== $kast,
             'systeemVoorraad' => $systeem[$ean] ?? 0,
         ];
     }
     $regels = sorteerArtikelRijen($regels, $artikelen);
 
     $nietAangetroffen = [];
-    if ($kast !== null) {
+    {
         foreach ($artikelen as $ean => $artikel) {
             $ean = (string) $ean;
             if (isset($geteld[$ean])) continue;
@@ -188,7 +179,6 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
         'success' => true,
         'locatie' => $locatie,
         'kastlocatie' => $kast,
-        'isKar' => $kast === null,
         'regels' => $regels,
         'nietAangetroffen' => $nietAangetroffen,
         'nieuweArtikelen' => array_values($nieuw),
@@ -234,7 +224,7 @@ function verwerkInventarisatie(
         foreach (splitsBekendOnbekend($lines)['bekend'] as $item) {
             $gescand[(string) $item['artikel']['ean']] = true;
         }
-        if ($kast !== null) {
+        {
             foreach (array_keys($gescand) as $ean) {
                 inventarisatieZet((string) $ean, $locatie, null, $kast);
             }
@@ -267,13 +257,13 @@ function verwerkInventarisatie(
             $max = array_key_exists($ean, $maxPerEan) ? max(0, (int) $maxPerEan[$ean]) : (int) $regel['geteld'];
             $min = array_key_exists($ean, $minPerEan) && $minPerEan[$ean] !== null && $minPerEan[$ean] !== ''
                 ? max(0, (int) $minPerEan[$ean]) : null;
-            inventarisatieZet($ean, $locatie, $max, $kast ?? false, $min);
+            inventarisatieZet($ean, $locatie, $max, $kast, $min);
             $maxGezet[] = ['ean' => $ean, 'naam' => $regel['naam'], 'max' => $max, 'min' => $min];
         }
 
-        $details = 'Locatie ' . $locatie . ($kast !== null ? ', kast ' . $kast : '')
+        $details = 'Locatie ' . $locatie . ', kast ' . $kast
             . ': ' . count($maxGezet) . ' product(en) max/kastlocatie gezet'
-            . ($kast !== null && !empty($weggehaald) ? ', ' . $weggehaald . ' kastlocatie(s) weggehaald' : '')
+            . (!empty($weggehaald) ? ', ' . $weggehaald . ' kastlocatie(s) weggehaald' : '')
             . ', ' . $telling['verwerkt'] . ' voorraadcorrectie(s).';
         logAudit($gebruikerNaam, 'Inventarisatie', 'locatie', $locatie, $details);
 

@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.47 — Every location has cabinets, including the cart.** Counting
+  always happens per cabinet: the "whole location" option is gone from
+  "Run a stock count anytime", and a location without cabinets yet shows
+  up under "Stock counts due" as "No cabinets yet" with a button to set
+  them up via Stock-take. The mobile cart now has cabinet locations too
+  (e.g. drawers; migration 047): on the product page, in Add Product and
+  in the stock-take.
 - **v1.0.46 — Stock counts due per cabinet.** "Stock counts due" on the
   Tasks screen now lists overdue cabinets within a location instead of
   whole locations, each with its own last-counted date and Start count

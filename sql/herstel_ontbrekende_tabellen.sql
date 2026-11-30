@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS artikelen (
   locatie_ik VARCHAR(100) NULL,
   locatie_berging VARCHAR(100) NULL,
   locatie_hybok VARCHAR(100) NULL,
+  locatie_kar VARCHAR(100) NULL,
   artikelref VARCHAR(100) NULL,
   logistiek_code VARCHAR(50) NULL,
   producent VARCHAR(100) NULL,

@@ -67,7 +67,7 @@ require_once __DIR__ . '/onbekende_scans.php';
  */
 function getKastlocatieSuggesties(): array {
     $waardes = [];
-    foreach (['locatie_ik', 'locatie_hybok', 'locatie_berging'] as $kolom) {
+    foreach (['locatie_ik', 'locatie_hybok', 'locatie_kar', 'locatie_berging'] as $kolom) {
         $stmt = db()->query("SELECT DISTINCT $kolom AS v FROM artikelen WHERE $kolom IS NOT NULL AND $kolom <> ''");
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $v) {
             $waardes[$v] = true;
@@ -101,7 +101,7 @@ const ARTIKEL_EDIT_FIELDS = [
     'min_berging' => 'Min Berging', 'max_berging' => 'Max Berging',
     // : kastlocatie (schapaanduiding) per kamer -- eerder alleen
     // in te vullen via het migratiescript, nooit handmatig op dit scherm.
-    'locatie_ik' => 'Kastlocatie', 'locatie_hybok' => 'Kastlocatie', 'locatie_berging' => 'Kastlocatie',
+    'locatie_ik' => 'Kastlocatie', 'locatie_hybok' => 'Kastlocatie', 'locatie_kar' => 'Kastlocatie', 'locatie_berging' => 'Kastlocatie',
     'artikelref' => 'Artikelnummer', 'producent' => 'Producent', 'prijs' => 'Prijs per stuk (EUR)',
     // Interne code die het ziekenhuis
     // zelf toekent (bijv. voor een eigen geprint schaplabel), volledig
@@ -1130,11 +1130,11 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
             'INSERT INTO artikelen
                 (ean, doos_ean, eenheden_per_doos, productnaam, gs1_raw, foto_link, categorie, besteltype,
                  min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
-                 locatie_ik, locatie_berging, locatie_hybok, artikelref, logistiek_code, producent, prijs, specs, lot_tracking)
+                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar, artikelref, logistiek_code, producent, prijs, specs, lot_tracking)
              VALUES
                 (:ean, :doos_ean, :eenheden_per_doos, :naam, :gs1_raw, :foto, :cat, :besteltype,
                  :min_ik, :max_ik, :min_hybok, :max_hybok, :min_kar, :max_kar, :min_berging, :max_berging,
-                 :loc_ik, :loc_berging, :loc_hybok, :artikelref, :logistiek_code, :producent, :prijs, :specs, :lot_tracking)'
+                 :loc_ik, :loc_berging, :loc_hybok, :loc_kar, :artikelref, :logistiek_code, :producent, :prijs, :specs, :lot_tracking)'
         )->execute([
             ':ean' => $ean, ':doos_ean' => $doosEan, ':eenheden_per_doos' => $eenhedenPerDoos,
             ':naam' => $productnaam, ':gs1_raw' => $data['gs1_raw'] ?? null,
@@ -1149,6 +1149,7 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
             ':min_berging' => (int) ($data['min_berging'] ?? 0), ':max_berging' => (int) ($data['max_berging'] ?? 0),
             ':loc_ik' => $data['locatie_ik'] ?? null, ':loc_berging' => $data['locatie_berging'] ?? null,
             ':loc_hybok' => $data['locatie_hybok'] ?? null,
+            ':loc_kar' => $data['locatie_kar'] ?? null,
             ':artikelref' => $data['artikelref'] ?? null,
             ':logistiek_code' => $logistiekCode,
             ':producent' => $data['producent'] ?? null, ':prijs' => (float) ($data['prijs'] ?? 0),

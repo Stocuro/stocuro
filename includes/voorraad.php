@@ -139,8 +139,7 @@ function locatieHeeftGat(int $huidig, int $min, int $max, bool $isBerging): bool
 
 /**
  * Kastlocatie voor een artikel op een specifieke locatie. Poort van
- * getKastlocatie(). De 'kar'-slot heeft geen vaste kastlocatie (mobiel)
- * -- die rol blijft aan het slot gebonden, ongeacht de gekozen naam.
+ * getKastlocatie(). Elke locatie heeft kasten, ook de kar (migratie 047).
  */
 function artikelKastlocatie(array $artikel, string $locatie): string {
     $slot = locatieSlotVoorNaam($locatie);
@@ -149,7 +148,7 @@ function artikelKastlocatie(array $artikel, string $locatie): string {
         'ik' => $artikel['locatie_ik'] ?? '',
         'berging' => $artikel['locatie_berging'] ?? '',
         'hybok' => $artikel['locatie_hybok'] ?? '',
-        'kar' => 'Mobile (no fixed location)',
+        'kar' => $artikel['locatie_kar'] ?? '',
         default => '',
     };
 }

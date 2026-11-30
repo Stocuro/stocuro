@@ -609,8 +609,10 @@ const TRANSLATIONS = {
 
     // Tasks
     tkCountsDue: 'Stock counts due',
-    tkCountsHint: 'Every cabinet should be physically counted (scan everything in it) about every {n} months. The cabinets below are overdue. A cabinet name belongs to its location: Cabinet 1 in one room is not Cabinet 1 in another. Locations without cabinets (such as the cart) are counted as a whole.',
-    tkHeleLocatieKort: 'whole location',
+    tkCountsHint: 'Every cabinet should be physically counted (scan everything in it) about every {n} months. The cabinets below are overdue. A cabinet name belongs to its location: Cabinet 1 in one room is not Cabinet 1 in another. A location without cabinets yet must first get them via Stock-take.',
+    tkNogGeenKasten: 'No cabinets yet',
+    tkNaarInventarisatie: 'Set up via Stock-take',
+    tkGeenKastenHier: 'This location has no cabinets yet -- create them first via Stock-take (Admin tasks).',
     tkNothingDue: 'Nothing due right now.',
     colLastCounted: 'Last counted',
     tkStartCount: 'Start count',
@@ -618,11 +620,10 @@ const TRANSLATIONS = {
     // "opnieuw voorraadtelling uitvoeren" voor ELKE actieve locatie, niet
     // alleen de locaties die hierboven al overdue zijn.
     tkHerTellenTitel: 'Run a stock count anytime',
-    tkHerTellenHint: 'Not overdue, but want to double-check a cabinet or location right now? Pick one below and start a count whenever it suits you -- this isn\'t a required task.',
+    tkHerTellenHint: 'Not overdue, but want to double-check a cabinet right now? Pick a location and cabinet below and start a count whenever it suits you -- this isn\'t a required task.',
     tkHerTellenStart: 'Start count',
     tkHerTellenGeen: 'No active locations to choose from.',
     tkHerTellenKastLabel: 'Cabinet',
-    tkHerTellenHeleLocatie: 'Whole location',
     tkPastExpiry: 'Past expiry date',
     tkPastExpiryHint: 'Still in stock but past their expiry date. Use 🗑️ Write Off Expired to remove them from stock.',
     tkNothingExpired: 'Nothing past its expiry date.',
@@ -647,7 +648,6 @@ const TRANSLATIONS = {
     ivKastLabel: 'Cabinet location',
     ivNieuweKast: 'or new cabinet:',
     ivNieuweKastPlaceholder: 'e.g. A3',
-    ivKarHint: 'The cart is mobile and has no cabinet locations -- only the max is set.',
     ivScanHint: 'Scan every item in this cabinet, one scan per unit (a box barcode counts as the whole box).',
     ivControleren: 'Review',
     ivKiesKast: 'Choose an existing cabinet or type a new one.',
@@ -1221,7 +1221,7 @@ const TRANSLATIONS = {
     lcHint: 'Stocuro has four location "slots" with a fixed role (two general locations, one mobile cart with no fixed cabinet, and one central/replenishment location) -- each slot\'s name is freely editable. Beyond that, you can add any number of additional locations below; they behave like a general location (their own min/max per product, included in the shopping list).',
     lcRoleGeneral1: 'General location 1',
     lcRoleGeneral2: 'General location 2',
-    lcRoleMobile: 'Mobile (no fixed cabinet)',
+    lcRoleMobile: 'Mobile',
     lcRoleCentral: 'Central / replenishment source',
     lcAdditional: 'Additional location',
     lcAddNew: 'Add a new location',
@@ -1717,17 +1717,18 @@ const TRANSLATIONS = {
     ovNothingAll: 'Niets te tonen.',
 
     tkCountsDue: 'Voorraadtellingen verschuldigd',
-    tkCountsHint: 'Elke kast moet ongeveer elke {n} maanden fysiek worden geteld (alles in de kast scannen). Onderstaande kasten zijn te laat. Een kastnaam hoort bij zijn locatie: Kast 1 op de ene kamer is niet Kast 1 op de andere. Locaties zonder kasten (zoals de kar) worden als geheel geteld.',
-    tkHeleLocatieKort: 'hele locatie',
+    tkCountsHint: 'Elke kast moet ongeveer elke {n} maanden fysiek worden geteld (alles in de kast scannen). Onderstaande kasten zijn te laat. Een kastnaam hoort bij zijn locatie: Kast 1 op de ene kamer is niet Kast 1 op de andere. Een locatie die nog geen kasten heeft, krijgt die eerst via Inventarisatie.',
+    tkNogGeenKasten: 'Nog geen kasten',
+    tkNaarInventarisatie: 'Inrichten via Inventarisatie',
+    tkGeenKastenHier: 'Deze locatie heeft nog geen kasten -- maak ze eerst aan via Inventarisatie (Beheerder-taken).',
     tkNothingDue: 'Op dit moment niets verschuldigd.',
     colLastCounted: 'Laatst geteld',
     tkStartCount: 'Telling starten',
     tkHerTellenTitel: 'Voorraadtelling opnieuw uitvoeren',
-    tkHerTellenHint: 'Nog niet aan de beurt, maar wil je nu toch een kast of locatie controleren? Kies hieronder een locatie en start een telling op een moment dat jou uitkomt -- dit is geen verplichte taak.',
+    tkHerTellenHint: 'Nog niet aan de beurt, maar wil je nu toch een kast controleren? Kies hieronder een locatie en kast en start een telling op een moment dat jou uitkomt -- dit is geen verplichte taak.',
     tkHerTellenStart: 'Telling starten',
     tkHerTellenGeen: 'Geen actieve locaties om uit te kiezen.',
     tkHerTellenKastLabel: 'Kast',
-    tkHerTellenHeleLocatie: 'Hele locatie',
     tkPastExpiry: 'Over de vervaldatum',
     tkPastExpiryHint: 'Nog op voorraad maar over de vervaldatum. Gebruik 🗑️ Vervallen Afschrijven om ze uit voorraad te verwijderen.',
     tkNothingExpired: 'Niets over de vervaldatum.',
@@ -1752,7 +1753,6 @@ const TRANSLATIONS = {
     ivKastLabel: 'Kastlocatie',
     ivNieuweKast: 'of nieuwe kast:',
     ivNieuweKastPlaceholder: 'bijv. A3',
-    ivKarHint: 'De kar is mobiel en heeft geen kastlocaties -- alleen de max wordt gezet.',
     ivScanHint: 'Scan alles in deze kast, één scan per stuk (een doosbarcode telt als de hele doos).',
     ivControleren: 'Controleren',
     ivKiesKast: 'Kies een bestaande kast of typ een nieuwe.',
@@ -2261,7 +2261,7 @@ const TRANSLATIONS = {
     lcHint: 'Stocuro heeft vier locatie-"slots" met een vaste rol (twee algemene locaties, één mobiele kar zonder vaste kast, en één centrale/aanvullocatie) -- de naam van elk slot is vrij aanpasbaar. Daarnaast kun je hieronder een onbeperkt aantal extra locaties toevoegen; die gedragen zich als een algemene locatie (eigen min/max per product, meegenomen in de boodschappenlijst).',
     lcRoleGeneral1: 'Algemene locatie 1',
     lcRoleGeneral2: 'Algemene locatie 2',
-    lcRoleMobile: 'Mobiel (geen vaste kast)',
+    lcRoleMobile: 'Mobiel',
     lcRoleCentral: 'Centraal / aanvulbron',
     lcAdditional: 'Extra locatie',
     lcAddNew: 'Nieuwe locatie toevoegen',
@@ -2724,7 +2724,9 @@ const ROUTE_DISPATCH = {
   'recente-transacties': function () { showRecenteTransacties(); },
   'taken-beheerder': function () { showTaken(); },
   'taken-laborant': function () { showTaken(); },
-  'telling': function (param) { showTelling(param); },
+  // De kast zit niet in de URL; na herladen terug naar Taken om opnieuw
+  // een kast te kiezen (tellen gebeurt altijd per kast).
+  'telling': function () { showTaken(); },
   'inventarisatie': function () { showInventarisatie(); },
   'afboekingen': function () { showAfboekingen(); },
   'product': function (param) { showProductDetail(param); },
@@ -3834,17 +3836,25 @@ function showTaken() {
 }
 
 // "Voorraadtellingen verschuldigd": per kast binnen een locatie (een
-// kastnaam is alleen uniek binnen zijn locatie), of de hele locatie als
-// die geen kasten heeft (zoals de kar). Zie getKastcontroleTaken() in
-// includes/taken.php. De knop start showTelling(locatie, kast).
+// kastnaam is alleen uniek binnen zijn locatie). Elke locatie heeft
+// kasten, ook de kar; een locatie zonder kasten krijgt een knop naar
+// Inventarisatie. Zie getKastcontroleTaken() in includes/taken.php.
 function kastcontroleTabelHtml(data) {
   let html = '<p class="form-hint">' + tf('tkCountsHint', { n: (window.TELLING_INTERVAL_MAANDEN || 3) }) + '</p>';
   if (data.kastcontrole.length === 0) return html + '<p class="empty">' + t('tkNothingDue') + '</p>';
   html += '<table><tr><th>' + t('colLocation') + '</th><th>' + t('tkHerTellenKastLabel') + '</th><th>' + t('colLastCounted') + '</th><th></th></tr>';
   data.kastcontrole.forEach(function (item) {
+    // Locatie zonder kasten: eerst inrichten via Inventarisatie (die staat
+    // op Beheerder-taken; zonder die rechten alleen de melding).
+    if (item.geenKasten) {
+      html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td colspan="2"><span class="form-hint">' + t('tkNogGeenKasten') + '</span></td><td>'
+        + (heeftScherm('taken-beheerder') ? '<button class="action-btn taak-inventarisatie-btn" data-locatie="' + escapeAttr(item.locatie) + '">' + t('tkNaarInventarisatie') + '</button>' : '')
+        + '</td></tr>';
+      return;
+    }
     const last = item.laatstGeteld ? String(item.laatstGeteld).substring(0, 10) : t('neverLabel');
-    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + (item.kastlocatie ? escapeHtml(item.kastlocatie) : '<span class="form-hint">' + t('tkHeleLocatieKort') + '</span>') + '</td><td>' + escapeHtml(last) + '</td>'
-      + '<td><button class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(item.locatie) + '" data-kast="' + escapeAttr(item.kastlocatie || '') + '">' + t('tkStartCount') + '</button></td></tr>';
+    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + escapeHtml(item.kastlocatie) + '</td><td>' + escapeHtml(last) + '</td>'
+      + '<td><button class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(item.locatie) + '" data-kast="' + escapeAttr(item.kastlocatie) + '">' + t('tkStartCount') + '</button></td></tr>';
   });
   return html + '</table>';
 }
@@ -4001,6 +4011,9 @@ function renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder,
   document.querySelectorAll('.taak-tellen-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast') || null); });
   });
+  document.querySelectorAll('.taak-inventarisatie-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { showInventarisatie(this.getAttribute('data-locatie')); });
+  });
   document.querySelectorAll('.taak-product-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { showProductEdit(this.getAttribute('data-ean')); });
   });
@@ -4026,7 +4039,7 @@ function renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder,
       const gekozenLocatie = document.getElementById('herTellenLocatie').value;
       const kastInput = document.getElementById('herTellenKast');
       const gekozenKast = kastInput ? kastInput.value : '';
-      if (gekozenLocatie) showTelling(gekozenLocatie, gekozenKast || null);
+      if (gekozenLocatie && gekozenKast) showTelling(gekozenLocatie, gekozenKast);
     });
   }
 }
@@ -4057,11 +4070,15 @@ function laadHerTellenKastPaneel(locatie) {
 }
 
 function herTellenKastKnoppenHtml(kasten) {
-  let html = '<input type="hidden" id="herTellenKast" value="">';
+  // Altijd per kast tellen (elke locatie heeft kasten) -- geen "Hele
+  // locatie"-optie meer; de eerste kast staat standaard geselecteerd.
+  if (kasten.length === 0) {
+    return '<input type="hidden" id="herTellenKast" value=""><p class="form-hint">' + t('tkGeenKastenHier') + '</p>';
+  }
+  let html = '<input type="hidden" id="herTellenKast" value="' + escapeAttr(kasten[0]) + '">';
   html += '<div class="keuzeknoppen" id="herTellenKastKnoppen">';
-  html += '<button type="button" class="keuzeknop active" data-waarde="">' + t('tkHerTellenHeleLocatie') + '</button>';
-  kasten.forEach(function (k) {
-    html += '<button type="button" class="keuzeknop" data-waarde="' + escapeAttr(k) + '">' + escapeHtml(k) + '</button>';
+  kasten.forEach(function (k, i) {
+    html += '<button type="button" class="keuzeknop' + (i === 0 ? ' active' : '') + '" data-waarde="' + escapeAttr(k) + '">' + escapeHtml(k) + '</button>';
   });
   html += '</div>';
   return html;
@@ -4215,6 +4232,7 @@ function renderTakenBeheerder(data) {
 // includes/telling.php.
 // -----------------------------------------------------------------
 function showTelling(locatie, kastlocatie) {
+  if (!kastlocatie) { showTaken(); return; } // altijd per kast tellen
   setRoute('telling', locatie);
   currentPage = 'telling';
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
@@ -4335,10 +4353,6 @@ function showInventarisatie(vorigeLocatie) {
   fetchLocaties(function (locRows) { renderInventarisatieForm(locRows, vorigeLocatie || null); });
 }
 
-function inventarisatieIsKar(locRows, locatie) {
-  return (locRows || []).some(function (r) { return r.naam === locatie && r.slot === 'kar'; });
-}
-
 function renderInventarisatieForm(locRows, startLocatie) {
   const locaties = actieveLocatieNamen(locRows || []);
   const gekozen = startLocatie && locaties.indexOf(startLocatie) !== -1 ? startLocatie : locaties[0];
@@ -4350,7 +4364,6 @@ function renderInventarisatieForm(locRows, startLocatie) {
   html += '<div class="form-group" id="ivKastGroep"><label>' + t('ivKastLabel') + '</label><div id="ivKastPaneel"></div>'
     + '<div style="margin-top:0.5rem;"><label for="ivNieuweKast" style="display:inline;font-weight:normal;">' + t('ivNieuweKast') + '</label> '
     + '<input type="text" id="ivNieuweKast" maxlength="100" placeholder="' + escapeAttr(t('ivNieuweKastPlaceholder')) + '" style="width:12rem;"></div></div>';
-  html += '<p class="form-hint" id="ivKarHint" style="display:none;">' + t('ivKarHint') + '</p>';
   html += '<p class="form-hint">' + t('ivScanHint') + '</p>';
   html += '<div class="form-group"><label>' + t('tlScansLabel') + '</label><textarea id="ivGs1" rows="10" placeholder="Scan hier..."></textarea><div id="ivGs1Hint" class="gs1-hint" style="display:none;"></div></div>';
   html += '<div id="onbekendPaneel"></div>';
@@ -4363,12 +4376,8 @@ function renderInventarisatieForm(locRows, startLocatie) {
   function laadKasten(locatie) {
     inventarisatieStaat.locatie = locatie;
     inventarisatieStaat.kast = '';
-    const isKar = inventarisatieIsKar(locRows, locatie);
-    document.getElementById('ivKastGroep').style.display = isKar ? 'none' : '';
-    document.getElementById('ivKarHint').style.display = isKar ? '' : 'none';
     document.getElementById('ivNieuweKast').value = '';
     const paneel = document.getElementById('ivKastPaneel');
-    if (isKar) { paneel.innerHTML = ''; return; }
     paneel.innerHTML = '<p class="form-hint">' + t('loading') + '</p>';
     StocuroRun.withSuccessHandler(function (kasten) {
       const p = document.getElementById('ivKastPaneel');
@@ -4404,7 +4413,7 @@ function renderInventarisatieForm(locRows, startLocatie) {
     if (nieuweKast !== '') staat.kast = nieuweKast;
     staat.gs1 = document.getElementById('ivGs1').value;
     staat.omschrijvingen = omschrijvingen || {};
-    if (!inventarisatieIsKar(locRows, staat.locatie) && !staat.kast) {
+    if (!staat.kast) {
       errorEl.textContent = t('ivKiesKast');
       errorEl.style.display = 'block';
       return;
@@ -4445,14 +4454,14 @@ function renderInventarisatieControle(voorbeeld) {
     html += '<p class="empty">' + t('ivNiets') + '</p>';
   } else if (voorbeeld.regels.length > 0) {
     html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colCounted') + '</th><th>' + t('colMax') + '</th><th>' + t('ivColNieuweMax') + '</th><th>' + t('ivColMin') + '</th>'
-      + (voorbeeld.isKar ? '' : '<th>' + t('ivColHuidigeKast') + '</th>') + '</tr>';
+      + '<th>' + t('ivColHuidigeKast') + '</th></tr>';
     voorbeeld.regels.forEach(function (r) {
       let kastCel = escapeHtml(r.huidigeKast || '-');
       if (r.andereKast) kastCel = '<span class="kastlocatie-badge" style="background:#fff3cd;color:#856404;">⚠️ ' + escapeHtml(tf('ivAndereKast', { kast: r.huidigeKast })) + '</span>';
       html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + r.geteld + '</td><td>' + r.huidigeMax + '</td>'
         + '<td><input type="number" min="0" step="1" class="iv-max" data-ean="' + escapeAttr(r.ean) + '" value="' + r.geteld + '" style="width:5rem;"></td>'
         + '<td><input type="number" min="0" step="1" class="iv-min" data-ean="' + escapeAttr(r.ean) + '" placeholder="' + r.huidigeMin + '" style="width:5rem;"></td>'
-        + (voorbeeld.isKar ? '' : '<td>' + kastCel + '</td>') + '</tr>';
+        + '<td>' + kastCel + '</td></tr>';
     });
     html += '</table>';
   }
@@ -5280,9 +5289,7 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
     html += '<div class="edit-room-group"><div class="edit-room-title">' + naam + '</div><div class="edit-grid">';
     html += '<div class="form-group"><label>' + t('apMin') + naam + '</label><input type="number" min="0" data-key="min_' + slot[0] + '" value="' + escapeAttr(veld('min_' + slot[0]) || '0') + '"></div>';
     html += '<div class="form-group"><label>' + t('apMax') + naam + '</label><input type="number" data-key="max_' + slot[0] + '" value="' + escapeAttr(veld('max_' + slot[0]) || '0') + '"></div>';
-    if (slot[0] !== 'kar') {
-      html += kastlocatieVeldHtml('pe', 'locatie_' + slot[0], veld('locatie_' + slot[0]), kastlocatieSuggesties);
-    }
+    html += kastlocatieVeldHtml('pe', 'locatie_' + slot[0], veld('locatie_' + slot[0]), kastlocatieSuggesties);
     html += '</div></div>';
   });
   html += '</div>';
@@ -5402,7 +5409,7 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
   });
 
   // Kastlocatie-dropdowns (per kamer), zelfde toggle-patroon.
-  ['locatie_ik', 'locatie_hybok', 'locatie_berging'].forEach(function (veldKey) {
+  ['locatie_ik', 'locatie_hybok', 'locatie_kar', 'locatie_berging'].forEach(function (veldKey) {
     wireKastlocatieVeld('pe', veldKey);
   });
 
@@ -5568,7 +5575,7 @@ function saveProductEdit(ean, vanuitOnbekendeProducten) {
     updates.producent = nieuwEl ? nieuwEl.value.trim() : '';
   }
   // Zelfde "__nieuw__"-afhandeling voor de drie kastlocatie-dropdowns.
-  ['locatie_ik', 'locatie_hybok', 'locatie_berging'].forEach(function (veldKey) {
+  ['locatie_ik', 'locatie_hybok', 'locatie_kar', 'locatie_berging'].forEach(function (veldKey) {
     resolveKastlocatieVeld(updates, 'pe', veldKey);
   });
   // Zelfde "__nieuw__"-afhandeling voor de eigenschap-dropdowns (specs).
@@ -10443,12 +10450,9 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
     html += '<div class="edit-room-group"><div class="edit-room-title">' + naam + '</div><div class="edit-grid">';
     html += '<div class="form-group"><label>' + t('apMin') + naam + '</label><input type="number" min="0" id="' + slot[2] + '" value="' + mm('min_' + slot[0]) + '"></div>';
     html += '<div class="form-group"><label>' + t('apMax') + naam + '</label><input type="number" id="' + slot[3] + '" value="' + mm('max_' + slot[0]) + '"></div>';
-    // Kastlocatie-dropdown ook al bij
-    // het aanmaken beschikbaar (stond eerder alleen op het bewerkscherm) --
-    // de Kar heeft geen kastlocatie, zelfde uitzondering als op dat scherm.
-    if (slot[0] !== 'kar') {
-      html += kastlocatieVeldHtml('na', 'locatie_' + slot[0], pre['locatie_' + slot[0]] || '', kastlocatieSuggesties);
-    }
+    // Kastlocatie-dropdown ook al bij het aanmaken -- elke locatie heeft
+    // kasten, ook de kar (migratie 047).
+    html += kastlocatieVeldHtml('na', 'locatie_' + slot[0], pre['locatie_' + slot[0]] || '', kastlocatieSuggesties);
     html += '</div></div>';
   });
   html += '</div>';
@@ -10514,7 +10518,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
     if (ean) this.value = ean;
   });
   // Kastlocatie-dropdowns (per kamer), zelfde toggle-patroon als producent.
-  ['locatie_ik', 'locatie_hybok', 'locatie_berging'].forEach(function (veldKey) {
+  ['locatie_ik', 'locatie_hybok', 'locatie_kar', 'locatie_berging'].forEach(function (veldKey) {
     wireKastlocatieVeld('na', veldKey);
   });
   document.getElementById('naProducentSelect').addEventListener('change', function () {
@@ -10567,12 +10571,13 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
     // Kastlocatie-dropdowns -- "__nieuw__" oplossen naar de
     // getypte waarde in de companion-invoer, zelfde patroon als producent.
     const kastlocatieWaardes = {};
-    ['locatie_ik', 'locatie_hybok', 'locatie_berging'].forEach(function (veldKey) {
+    ['locatie_ik', 'locatie_hybok', 'locatie_kar', 'locatie_berging'].forEach(function (veldKey) {
       const selectEl = document.getElementById('na_' + veldKey);
       kastlocatieWaardes[veldKey] = selectEl ? selectEl.value : '';
     });
     resolveKastlocatieVeld(kastlocatieWaardes, 'na', 'locatie_ik');
     resolveKastlocatieVeld(kastlocatieWaardes, 'na', 'locatie_hybok');
+    resolveKastlocatieVeld(kastlocatieWaardes, 'na', 'locatie_kar');
     resolveKastlocatieVeld(kastlocatieWaardes, 'na', 'locatie_berging');
 
     apiPost('api/artikel_toevoegen.php', Object.assign({
@@ -10586,7 +10591,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
       min_hybok: document.getElementById('naMinHybok').value, max_hybok: document.getElementById('naMaxHybok').value,
       min_kar: document.getElementById('naMinKar').value, max_kar: document.getElementById('naMaxKar').value,
       min_berging: document.getElementById('naMinBerging').value, max_berging: document.getElementById('naMaxBerging').value,
-      locatie_ik: kastlocatieWaardes.locatie_ik, locatie_hybok: kastlocatieWaardes.locatie_hybok, locatie_berging: kastlocatieWaardes.locatie_berging,
+      locatie_ik: kastlocatieWaardes.locatie_ik, locatie_hybok: kastlocatieWaardes.locatie_hybok, locatie_kar: kastlocatieWaardes.locatie_kar, locatie_berging: kastlocatieWaardes.locatie_berging,
       producent: producentWaarde,
       prijs: document.getElementById('naPrijs').value,
       doos_gs1_raw: document.getElementById('naDoosGs1').value,

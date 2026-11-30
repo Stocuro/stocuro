@@ -21,8 +21,10 @@
  *    periodiek (om de TELLING_INTERVAL_MAANDEN maanden, config/
  *    constants.php) fysiek geteld te worden. Een kastnaam is alleen uniek
  *    binnen zijn locatie, dus de taak is per locatie + kast (kast_tellingen,
- *    migratie 046). Een telling van de hele locatie geldt voor al haar
- *    kasten; een locatie zonder kasten (zoals de kar) blijft één taak.
+ *    migratie 046). Elke locatie heeft kasten, ook de kar (migratie 047);
+ *    een locatie die nog GEEN kasten heeft verschijnt als taak met
+ *    geenKasten = true (kasten aanmaken via Inventarisatie). Een oudere
+ *    telling van de hele locatie telt nog mee voor al haar kasten.
  * 2. Vervallen voorraad (LABORANT): lots die al over de vervaldatum zijn
  *    EN nog voorraad hebben (afgeleid uit transactielog, dezelfde
  *    optelling als voorraadLot() in voorraad.php) -- een seintje om die
@@ -88,7 +90,10 @@ function getKastcontroleTaken(): array {
         $locatieGeteld = $r['laatst_geteld_op'] ?? null;
         $kasten = kastlocatiesVoorLocatie($r['naam']);
         if (!$kasten) {
-            $taken[] = kastcontroleTaakVoorLocatie($r['naam'], $locatieGeteld);
+            // Nog geen kasten: eerst inrichten via Inventarisatie -- altijd
+            // tonen, los van het telinterval.
+            $taken[] = ['locatie' => $r['naam'], 'kastlocatie' => null, 'geenKasten' => true,
+                'laatstGeteld' => null, 'volgendeTelling' => null, 'verlopen' => true];
             continue;
         }
         $sleutel = locatieSleutel($r['naam']);

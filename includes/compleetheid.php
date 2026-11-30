@@ -80,7 +80,7 @@ function getOnvolledigeProducten(): array {
     $artikelen = db()->query(
         "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos,
                 min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
-                locatie_ik, locatie_berging, locatie_hybok
+                locatie_ik, locatie_berging, locatie_hybok, locatie_kar
          FROM artikelen ORDER BY productnaam"
     )->fetchAll();
 
@@ -112,7 +112,8 @@ function getOnvolledigeProducten(): array {
 
         $heeftKastlocatieVast = trim((string) ($a['locatie_ik'] ?? '')) !== ''
             || trim((string) ($a['locatie_berging'] ?? '')) !== ''
-            || trim((string) ($a['locatie_hybok'] ?? '')) !== '';
+            || trim((string) ($a['locatie_hybok'] ?? '')) !== ''
+            || trim((string) ($a['locatie_kar'] ?? '')) !== '';
         if (!$heeftKastlocatieVast && empty($extra[$ean]['heeftKastlocatie'])) $ontbrekend[] = 'kastlocatie';
 
         if (!isset($houdbaarBekend[$ean])) $ontbrekend[] = 'houdbaarheid';

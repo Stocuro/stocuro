@@ -290,7 +290,8 @@ function kastlocatiesVoorLocatie(string $locatieNaam): array {
             'ik' => 'locatie_ik',
             'berging' => 'locatie_berging',
             'hybok' => 'locatie_hybok',
-            default => null, // 'kar': mobiel, geen kastlocatie
+            'kar' => 'locatie_kar', // ook de kar heeft kasten (migratie 047)
+            default => null,
         };
         if ($kolom === null) return [];
         $stmt = db()->query(
