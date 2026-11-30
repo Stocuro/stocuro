@@ -203,7 +203,10 @@ function getVoorraadTabel(): array {
         $moetBijgevuld = !$isBerging && $isActief && $heeftGat;
         // "Kan NU daadwerkelijk bijgevuld worden" -- hetzelfde als voorheen
         // "magBijvullen": alleen waar als Berging ook echt voorraad heeft.
-        $magBijvullen = $moetBijgevuld && ($bergingHuidigPerEan[$ean] ?? 0) > 0;
+        // Magazijn beheerd door Logistiek (migratie 048): voor Automatisch-
+        // producten is er altijd genoeg om vanuit bij te vullen.
+        $magazijnOnbeperkt = magazijnOnbeperkt((string) $ean, (string) ($artikel['besteltype'] ?? ''));
+        $magBijvullen = $moetBijgevuld && ($magazijnOnbeperkt || ($bergingHuidigPerEan[$ean] ?? 0) > 0);
 
         // Berging-bestelbehoefte (voorheen aparte Berging-bestellijst):
         // optelsom van tekorten over ALLE locaties (zie getBergingData() in

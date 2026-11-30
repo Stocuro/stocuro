@@ -290,7 +290,9 @@ CREATE TABLE IF NOT EXISTS locatie_instellingen (
   naam VARCHAR(100) NOT NULL,
   volgorde INT NOT NULL DEFAULT 0,
   actief TINYINT(1) NOT NULL DEFAULT 1,
-  laatst_geteld_op DATETIME NULL
+  laatst_geteld_op DATETIME NULL,
+  -- Migratie 048: magazijn voor Automatisch-producten beheerd door Logistiek.
+  logistiek_automatisch TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Startgegevens: alleen invullen als de tabel LEEG is (dus net vers

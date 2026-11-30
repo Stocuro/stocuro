@@ -384,6 +384,8 @@ function getMinMaxAdviesOverzicht(?string $alleenEan = null, bool $inclusiefAlle
         $houdbaarheidMaanden = $houdbaarheidPerEan[$ean] ?? null;
 
         foreach (actieveLocatieNamen() as $locatie) {
+            // Magazijn beheerd door Logistiek: geen eigen min/max (migratie 048).
+            if (magazijnOnbeperktOp((string) $ean, $locatie, (string) ($artikel['besteltype'] ?? ''))) continue;
             [$huidigMin, $huidigMax] = artikelMinMax($artikel, $locatie);
             if ($huidigMin === 0 && $huidigMax === 0) continue;
 

@@ -132,10 +132,16 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
     }
 
     $regels = [];
+    $logistiekBeheerd = [];
     foreach ($geteld as $ean => $aantal) {
         $ean = (string) $ean;
         $artikel = $artikelen[$ean] ?? null;
         if ($artikel === null) continue;
+        // Magazijn beheerd door Logistiek (migratie 048): geen kast/max/telling voor ons.
+        if (magazijnOnbeperktOp($ean, $locatie, (string) $artikel['besteltype'])) {
+            $logistiekBeheerd[] = ['ean' => $ean, 'naam' => $artikel['productnaam']];
+            continue;
+        }
         $huidigeKast = inventarisatieHuidigeKast($artikel, $locatie);
         $regels[] = [
             'ean' => $ean,
@@ -182,6 +188,7 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
         'regels' => $regels,
         'nietAangetroffen' => $nietAangetroffen,
         'nieuweArtikelen' => array_values($nieuw),
+        'logistiekBeheerd' => $logistiekBeheerd,
     ];
 }
 
@@ -222,7 +229,9 @@ function verwerkInventarisatie(
         $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
         $gescand = [];
         foreach (splitsBekendOnbekend($lines)['bekend'] as $item) {
-            $gescand[(string) $item['artikel']['ean']] = true;
+            $ean = (string) $item['artikel']['ean'];
+            if (magazijnOnbeperktOp($ean, $locatie)) continue; // Logistiek, migratie 048
+            $gescand[$ean] = true;
         }
         {
             foreach (array_keys($gescand) as $ean) {

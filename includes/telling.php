@@ -88,6 +88,8 @@ function getTellingLotArtikelen(string $locatie, ?string $kastlocatie = null): a
     $result = [];
     foreach (voorraadLot() as $r) {
         if ($r['locatie'] !== $locatie) continue;
+        // Magazijn beheerd door Logistiek (migratie 048): niet ons om te tellen.
+        if (magazijnOnbeperktOp((string) $r['ean'], $locatie)) continue;
         if ($artikelen !== null) {
             $artikel = $artikelen[$r['ean']] ?? null;
             if ($artikel === null || artikelKastlocatie($artikel, $locatie) !== $kastlocatie) continue;
@@ -187,6 +189,21 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         }
         $split['bekend'] = $bekendInDezeKast;
     }
+
+    // Magazijn beheerd door Logistiek (migratie 048): Automatisch-producten
+    // zijn daar niet ons om te tellen -- niet meetellen of corrigeren, wel
+    // teruggeven zodat het scherm kan laten zien wat er is overgeslagen.
+    $logistiekBeheerd = [];
+    $teTellen = [];
+    foreach ($split['bekend'] as $item) {
+        $ean = (string) $item['artikel']['ean'];
+        if (magazijnOnbeperktOp($ean, $locatie)) {
+            $logistiekBeheerd[$ean] = ['ean' => $ean, 'naam' => $item['artikel']['naam']];
+        } else {
+            $teTellen[] = $item;
+        }
+    }
+    $split['bekend'] = $teTellen;
 
     // Lot-resolutie, VÓÓR het groeperen hieronder (gedeeld, zie
     // losLottenOp() in includes/transacties.php). Zonder dit zou een
@@ -336,5 +353,6 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     return [
         'success' => true, 'verwerkt' => $verwerkt, 'fouten' => $fouten, 'regels' => $regels,
         'kastlocatie' => $kastlocatie, 'verkeerdeKast' => $verkeerdeKast,
+        'logistiekBeheerd' => array_values($logistiekBeheerd),
     ];
 }

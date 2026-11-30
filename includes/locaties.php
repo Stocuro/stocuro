@@ -36,7 +36,20 @@ require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/hernoemingen.php';
 
 function getLocatieInstellingen(): array {
-    return db()->query('SELECT slot, naam, volgorde, actief, laatst_geteld_op FROM locatie_instellingen ORDER BY volgorde')->fetchAll();
+    return db()->query('SELECT slot, naam, volgorde, actief, laatst_geteld_op, logistiek_automatisch FROM locatie_instellingen ORDER BY volgorde')->fetchAll();
+}
+
+/**
+ * Migratie 048: beheert Logistiek het magazijn (Berging-slot) voor
+ * Automatisch-producten? Dan is de magazijnvoorraad van die producten
+ * onbekend/onbeperkt -- zie magazijnOnbeperkt() in includes/voorraad.php.
+ */
+function logistiekBeheertMagazijn(): bool {
+    static $waarde = null;
+    if ($waarde === null) {
+        $waarde = (int) db()->query("SELECT logistiek_automatisch FROM locatie_instellingen WHERE slot = 'berging' AND actief = 1")->fetchColumn() === 1;
+    }
+    return $waarde;
 }
 
 /** Namen van actieve locaties (vaste slots + extra), in volgorde -- vervangt de oude LOCATIES-constante. */
@@ -294,8 +307,11 @@ function kastlocatiesVoorLocatie(string $locatieNaam): array {
             default => null,
         };
         if ($kolom === null) return [];
+        // Magazijn beheerd door Logistiek: kasten met alleen Automatisch-
+        // producten zijn niet aan ons om te tellen (migratie 048).
+        $filter = ($slot === 'berging' && logistiekBeheertMagazijn()) ? " AND besteltype <> 'Automatisch'" : '';
         $stmt = db()->query(
-            "SELECT DISTINCT $kolom AS v FROM artikelen WHERE $kolom IS NOT NULL AND $kolom <> '' ORDER BY $kolom"
+            "SELECT DISTINCT $kolom AS v FROM artikelen WHERE $kolom IS NOT NULL AND $kolom <> ''$filter ORDER BY $kolom"
         );
         return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
@@ -311,7 +327,7 @@ function kastlocatiesVoorLocatie(string $locatieNaam): array {
     return $stmt->fetchAll(PDO::FETCH_COLUMN);
 }
 
-function updateLocatieInstelling(string $slot, string $naam, bool $actief, ?string $gebruikerNaam = null): array {
+function updateLocatieInstelling(string $slot, string $naam, bool $actief, ?string $gebruikerNaam = null, ?bool $logistiekAutomatisch = null): array {
     $naam = trim($naam);
     if ($naam === '') return ['success' => false, 'error' => 'Naam is verplicht'];
     if (!in_array($slot, ['ik', 'hybok', 'kar', 'berging'], true)) {
@@ -325,13 +341,19 @@ function updateLocatieInstelling(string $slot, string $naam, bool $actief, ?stri
 
     db()->prepare('UPDATE locatie_instellingen SET naam = :naam, actief = :actief WHERE slot = :slot')
         ->execute([':naam' => $naam, ':actief' => $actief ? 1 : 0, ':slot' => $slot]);
+    // Alleen zinvol voor het magazijn (Berging-slot), zie logistiekBeheertMagazijn().
+    if ($slot === 'berging' && $logistiekAutomatisch !== null) {
+        db()->prepare("UPDATE locatie_instellingen SET logistiek_automatisch = :v WHERE slot = 'berging'")
+            ->execute([':v' => $logistiekAutomatisch ? 1 : 0]);
+    }
 
     if ($oudeNaam !== null) {
         registreerHernoeming('locatie', $oudeNaam, $naam);
     }
 
     if ($gebruikerNaam !== null) {
-        logAudit($gebruikerNaam, 'locatie_gewijzigd', 'locatie', $slot, "naam=$naam, actief=" . ($actief ? '1' : '0'));
+        logAudit($gebruikerNaam, 'locatie_gewijzigd', 'locatie', $slot, "naam=$naam, actief=" . ($actief ? '1' : '0')
+            . ($slot === 'berging' && $logistiekAutomatisch !== null ? ', logistiek_automatisch=' . ($logistiekAutomatisch ? '1' : '0') : ''));
     }
 
     return ['success' => true];

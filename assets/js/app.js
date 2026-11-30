@@ -1223,6 +1223,11 @@ const TRANSLATIONS = {
     lcRoleGeneral2: 'General location 2',
     lcRoleMobile: 'Mobile',
     lcRoleCentral: 'Central / replenishment source',
+    lcLogistiek: 'Automatisch products are managed by Logistics',
+    lcLogistiekHint: 'Logistics scans and replenishes this storage itself for products with order type Automatisch. Their stock here is then unknown and counts as unlimited: refilling is always possible, there is no order list, and they are not counted or set up here. Products you order yourself (Handmatig) are still tracked.',
+    lgBeheerd: 'Managed by Logistics (not counted): {namen}',
+    peLogistiekMagazijn: 'This product is Automatisch: Logistics manages it in this storage, so min/max and cabinet here are not used.',
+    bvLogistiek: 'Automatisch products: {berging} is managed by Logistics and always has enough.',
     lcAdditional: 'Additional location',
     lcAddNew: 'Add a new location',
     lcNamePlaceholder: 'e.g. Room C',
@@ -2263,6 +2268,11 @@ const TRANSLATIONS = {
     lcRoleGeneral2: 'Algemene locatie 2',
     lcRoleMobile: 'Mobiel',
     lcRoleCentral: 'Centraal / aanvulbron',
+    lcLogistiek: 'Automatisch-producten worden door Logistiek beheerd',
+    lcLogistiekHint: 'Logistiek scant en vult dit magazijn zelf aan voor producten met besteltype Automatisch. Hun voorraad hier is dan onbekend en geldt als onbeperkt: bijvullen kan altijd, er is geen bestellijst en ze worden hier niet geteld of ingericht. Producten die jullie zelf bestellen (Handmatig) worden wél bijgehouden.',
+    lgBeheerd: 'Door Logistiek beheerd (niet geteld): {namen}',
+    peLogistiekMagazijn: 'Dit product is Automatisch: Logistiek beheert het in dit magazijn, dus min/max en kast zijn hier niet nodig.',
+    bvLogistiek: 'Automatisch-producten: {berging} wordt door Logistiek beheerd en heeft altijd genoeg.',
     lcAdditional: 'Extra locatie',
     lcAddNew: 'Nieuwe locatie toevoegen',
     lcNamePlaceholder: 'bijv. Kamer C',
@@ -3473,6 +3483,8 @@ const VOORRAAD_TABS = [
 // zien maar bij het opslaan van een scan een rechten-foutmelding krijgen.
 // Vandaar deze uitzondering i.p.v. gewoon heeftScherm(tab[0]).
 function voorraadTabZichtbaar(schermId) {
+  // Logistiek bestelt zelf voor Automatisch-producten (migratie 048): geen Berging-bestellijst.
+  if (schermId === 'berging' && window.CURRENT_USER && window.CURRENT_USER.logistiekMagazijn) return false;
   if (schermId === 'boodschappenlijst') return heeftScherm('boodschappenlijst') && heeftScherm('verplaatsing');
   return heeftScherm(schermId);
 }
@@ -4333,6 +4345,9 @@ function renderTellingResultaat(locatie, kastlocatie, result) {
   if (result.fouten && result.fouten.length) {
     html += '<div class="section-title" style="margin-top:1rem;">' + t('tlUnreadable') + '</div><pre>' + escapeHtml(result.fouten.join('\n')) + '</pre>';
   }
+  if (result.logistiekBeheerd && result.logistiekBeheerd.length) {
+    html += '<p class="form-hint">' + escapeHtml(tf('lgBeheerd', { namen: result.logistiekBeheerd.map(function (r) { return r.naam; }).join(', ') })) + '</p>';
+  }
 
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
@@ -4473,6 +4488,10 @@ function renderInventarisatieControle(voorbeeld) {
       html += '<tr><td><code>' + escapeHtml(r.code) + '</code></td><td>' + escapeHtml(r.omschrijving) + '</td><td>' + r.geteld + '</td></tr>';
     });
     html += '</table>';
+  }
+
+  if (voorbeeld.logistiekBeheerd && voorbeeld.logistiekBeheerd.length) {
+    html += '<p class="form-hint">' + escapeHtml(tf('lgBeheerd', { namen: voorbeeld.logistiekBeheerd.map(function (r) { return r.naam; }).join(', ') })) + '</p>';
   }
 
   if (voorbeeld.nietAangetroffen.length > 0) {
@@ -5290,6 +5309,9 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
     html += '<div class="form-group"><label>' + t('apMin') + naam + '</label><input type="number" min="0" data-key="min_' + slot[0] + '" value="' + escapeAttr(veld('min_' + slot[0]) || '0') + '"></div>';
     html += '<div class="form-group"><label>' + t('apMax') + naam + '</label><input type="number" data-key="max_' + slot[0] + '" value="' + escapeAttr(veld('max_' + slot[0]) || '0') + '"></div>';
     html += kastlocatieVeldHtml('pe', 'locatie_' + slot[0], veld('locatie_' + slot[0]), kastlocatieSuggesties);
+    if (slot[0] === 'berging' && window.CURRENT_USER && window.CURRENT_USER.logistiekMagazijn && String(veld('besteltype') || '').indexOf('Automatisch') !== -1) {
+      html += '<p class="form-hint" style="grid-column:1/-1;">' + t('peLogistiekMagazijn') + '</p>';
+    }
     html += '</div></div>';
   });
   html += '</div>';
@@ -6149,6 +6171,9 @@ function renderBijvullen(voorraad, locRows) {
 
   let html = '<h2>' + t('bvTitle') + '</h2>';
   html += '<p class="form-hint">' + (bergingNaam ? tf('bvHint', { berging: bergingNaam }) : t('bvHintGeenBerging')) + '</p>';
+  if (bergingNaam && window.CURRENT_USER && window.CURRENT_USER.logistiekMagazijn) {
+    html += '<p class="form-hint">' + escapeHtml(tf('bvLogistiek', { berging: bergingNaam })) + '</p>';
+  }
 
   const locatiesMetTekort = Object.keys(perLocatie).sort();
   if (locatiesMetTekort.length === 0) {
@@ -9714,6 +9739,14 @@ function renderScanOntvangstForm(locRows) {
         });
         return;
       }
+      // Geweigerd door de server (bijv. een Automatisch-product in een
+      // magazijn dat door Logistiek beheerd wordt) -- scans laten staan.
+      if (result.success === false && result.error) {
+        btn.disabled = false;
+        errorEl.textContent = result.error;
+        errorEl.style.display = 'block';
+        return;
+      }
       alert(tf('roProcessed', { n: result.verwerkt, m: result.overgeslagen }));
       // : na een geslaagde actie op deze pagina blijven
       // i.p.v. terug naar Home te springen (dat voelde alsof je "telkens
@@ -10832,7 +10865,12 @@ function renderLocatiesBeheer(locRows) {
     const isExtra = String(r.slot).indexOf('extra_') === 0;
     html += '<tr>';
     html += '<td>' + escapeHtml(isExtra ? t('lcAdditional') : (rolLabel[r.slot] || r.slot)) + '</td>';
-    html += '<td><input type="text" class="loc-naam" data-slot="' + r.slot + '" value="' + escapeAttr(r.naam) + '"></td>';
+    html += '<td><input type="text" class="loc-naam" data-slot="' + r.slot + '" value="' + escapeAttr(r.naam) + '">'
+      + (r.slot === 'berging'
+        ? '<label class="inline-check" style="display:block;margin-top:6px;"><input type="checkbox" class="loc-logistiek" data-slot="berging"' + (r.logistiek_automatisch == 1 ? ' checked' : '') + '> ' + t('lcLogistiek') + '</label>'
+          + '<p class="form-hint" style="margin:4px 0 0;">' + t('lcLogistiekHint') + '</p>'
+        : '')
+      + '</td>';
     html += '<td><input type="checkbox" class="loc-actief" data-slot="' + r.slot + '"' + (r.actief == 1 ? ' checked' : '') + '></td>';
     html += '<td><button class="action-btn loc-opslaan" data-slot="' + r.slot + '">' + t('save') + '</button></td>';
     html += '</tr>';
@@ -10856,7 +10894,10 @@ function renderLocatiesBeheer(locRows) {
       const actief = document.querySelector('.loc-actief[data-slot="' + slot + '"]').checked;
       if (!naam) return;
 
-      apiPost('api/locaties.php', { slot: slot, naam: naam, actief: actief }, showLocatiesBeheer, function (err) {
+      const body = { slot: slot, naam: naam, actief: actief };
+      const logistiekEl = document.querySelector('.loc-logistiek[data-slot="' + slot + '"]');
+      if (logistiekEl) body.logistiek_automatisch = logistiekEl.checked;
+      apiPost('api/locaties.php', body, showLocatiesBeheer, function (err) {
         errorEl.textContent = err.error || t('somethingWrong');
         errorEl.style.display = 'block';
       });

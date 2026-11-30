@@ -132,6 +132,28 @@ function artikelMinMax(array $artikel, string $locatie): array {
  *   - Kamer met min = 0: onder de max (par-model, dagelijks bijvullen).
  * Aangevuld wordt altijd tot de max.
  */
+/**
+ * Migratie 048: is de magazijnvoorraad van dit product onbeperkt (want
+ * beheerd door Logistiek)? Alleen als het vinkje op het magazijn aan staat
+ * EN het product besteltype Automatisch heeft. Handmatig bestelde
+ * producten die het team zelf in het magazijn legt, blijven bijgehouden.
+ * $besteltype meegeven als je hem al hebt, anders wordt hij opgezocht.
+ */
+function magazijnOnbeperkt(string $ean, ?string $besteltype = null): bool {
+    if (!logistiekBeheertMagazijn()) return false;
+    if ($besteltype === null) {
+        $stmt = db()->prepare('SELECT besteltype FROM artikelen WHERE ean = :ean');
+        $stmt->execute([':ean' => $ean]);
+        $besteltype = (string) $stmt->fetchColumn();
+    }
+    return str_contains($besteltype, 'Automatisch');
+}
+
+/** Idem, maar alleen als $locatie het magazijn is. */
+function magazijnOnbeperktOp(string $ean, string $locatie, ?string $besteltype = null): bool {
+    return locatieSlotVoorNaam($locatie) === 'berging' && magazijnOnbeperkt($ean, $besteltype);
+}
+
 function locatieHeeftGat(int $huidig, int $min, int $max, bool $isBerging): bool {
     if ($isBerging || $min > 0) return $huidig < $min;
     return $huidig < $max;
@@ -336,6 +358,10 @@ function voorraadStatus(): array {
     foreach ($artikelen as $eanRaw => $artikel) {
         $ean = (string) $eanRaw;
         foreach (actieveLocatieNamen() as $locatie) {
+            // Magazijnvoorraad beheerd door Logistiek (migratie 048): voor
+            // Stocuro bestaat hier geen eigen voorraadpunt -- onbeperkt.
+            if (magazijnOnbeperktOp($ean, $locatie, (string) $artikel['besteltype'])) continue;
+
             [$min, $max] = artikelMinMax($artikel, $locatie);
             $huidig = $netto[$ean][$locatie] ?? 0;
 
@@ -746,6 +772,9 @@ function rondAfOpDoos(int $stuksNodig, ?int $eenhedenPerDoos): array {
 // zelf) omdat dat is wat je nodig hebt om daadwerkelijk te bestellen.
 // =====================================================================
 function getBergingData(): array {
+    // Logistiek beheert het magazijn voor alle Automatisch-producten
+    // (migratie 048) en bestelt die dus zelf -- deze lijst is dan leeg.
+    if (logistiekBeheertMagazijn()) return [];
     $artikelen = artikelenMap();
     // Een artikel dat al in bestelling
     // staat hoeft niet nogmaals in zijn volle behoefte getoond te worden
@@ -913,9 +942,11 @@ function getBoodschappenData(): array {
         // (extern besteld) hoort bij getBestellersData(), niet hier.
         if (!str_contains((string) $row['besteltype'], 'Automatisch')) continue;
 
-        $bergingHuidig = $bergingPerEan[$row['ean']] ?? 0;
-        // Niets in Berging = niets bij te vullen = niet tonen.
-        if ($bergingHuidig <= 0) continue;
+        $onbeperkt = magazijnOnbeperkt((string) $row['ean'], (string) $row['besteltype']);
+        $bergingHuidig = $onbeperkt ? null : ($bergingPerEan[$row['ean']] ?? 0);
+        // Niets in Berging = niets bij te vullen = niet tonen -- behalve als
+        // Logistiek het magazijn beheert (onbeperkt, migratie 048).
+        if (!$onbeperkt && $bergingHuidig <= 0) continue;
 
         $stuksNodig = $row['max'] - $row['huidig'];
 

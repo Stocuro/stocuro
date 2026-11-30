@@ -30,6 +30,10 @@ $user['schermen'] = gebruikerSchermen($user['id'], (bool) $user['is_beheerder'],
 // staat -- een bladwijzer/herlaad naar een specifiek scherm blijft altijd
 // leidend.
 $user['landingScherm'] = gebruikerLandingScherm($user['id'], (bool) $user['is_beheerder'], $isGast);
+// Magazijn voor Automatisch-producten beheerd door Logistiek (migratie 048):
+// de frontend verbergt dan o.a. de Berging-bestellijst.
+require_once __DIR__ . '/includes/locaties.php';
+$user['logistiekMagazijn'] = logistiekBeheertMagazijn();
 ?>
 <!DOCTYPE html>
 <html lang="en">

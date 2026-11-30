@@ -60,6 +60,19 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.48 — Storage managed by Logistics for Automatisch products.** New
+  option on the storage location (Admin → Locations): "Automatisch
+  products are managed by Logistics". When on, the storage stock of
+  products with order type Automatisch is unknown and unlimited: refilling
+  rooms is always possible (no shortage warning), a transfer from storage
+  only books the "in" at the room (unless units you ordered yourself are
+  still there — those go first), the storage order list disappears, and
+  these products are skipped by counts, stock-takes and min/max advice in
+  storage. Receiving such a product into storage is only allowed when it
+  is on order with you (your own extra order); otherwise it is refused
+  with a hint to scan it when refilling the room. Handmatig products are
+  tracked as before (migration 048). Also fixed: receiving an order could
+  roll back a surrounding database transaction.
 - **v1.0.47 — Every location has cabinets, including the cart.** Counting
   always happens per cabinet: the "whole location" option is gone from
   "Run a stock count anytime", and a location without cabinets yet shows

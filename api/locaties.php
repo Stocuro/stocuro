@@ -49,7 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) substr($slot, strlen('extra_'));
         apiTry(fn() => updateLocatieExtra($id, (string) ($body['naam'] ?? ''), (bool) ($body['actief'] ?? true), $user['naam']));
     } else {
-        apiTry(fn() => updateLocatieInstelling($slot, (string) ($body['naam'] ?? ''), (bool) ($body['actief'] ?? true), $user['naam']));
+        apiTry(fn() => updateLocatieInstelling($slot, (string) ($body['naam'] ?? ''), (bool) ($body['actief'] ?? true), $user['naam'],
+            array_key_exists('logistiek_automatisch', $body) ? (bool) $body['logistiek_automatisch'] : null));
     }
 } else {
     apiTry(fn() => alleLocatiesSamengevoegd());

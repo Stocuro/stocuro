@@ -161,8 +161,12 @@ function updateOrdersWithFIFO(string $ean, int $hoeveelheid): int {
     $eanNorm = normalizeEAN($ean);
     $remaining = $hoeveelheid;
 
+    // Alleen een eigen transactie als de aanroeper er nog geen heeft --
+    // anders zou een fout hier (rollBack) de transactie van de aanroeper
+    // afbreken en lopen diens latere boekingen zonder transactie door.
+    $eigenTransactie = !$pdo->inTransaction();
     try {
-        $pdo->beginTransaction();
+        if ($eigenTransactie) $pdo->beginTransaction();
 
         $stmt = $pdo->prepare(
             "SELECT id, hoeveelheid_besteld, hoeveelheid_ontvangen FROM orders
@@ -201,10 +205,10 @@ function updateOrdersWithFIFO(string $ean, int $hoeveelheid): int {
             $remaining -= $toevoegen;
         }
 
-        $pdo->commit();
+        if ($eigenTransactie) $pdo->commit();
         return $remaining;
     } catch (Throwable $e) {
-        $pdo->rollBack();
+        if ($eigenTransactie && $pdo->inTransaction()) $pdo->rollBack();
         logError('FIFO_UPDATE_ERROR', 'N/A', $e->getMessage());
         return -1;
     }

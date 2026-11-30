@@ -809,6 +809,24 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
     $split = splitsBekendOnbekend($lines);
 
+    // Magazijn beheerd door Logistiek (migratie 048): een Automatisch-
+    // product alleen in het magazijn ontvangen als het team het zelf (extra)
+    // heeft besteld -- dan sluit deze ontvangst die bestelling af. Anders
+    // is het Logistieks voorraad en hoort de scan bij het bijvullen.
+    if ($transactieType === 'Ontvangst' && locatieSlotVoorNaam($locatie) === 'berging' && logistiekBeheertMagazijn()) {
+        $onderweg = openOrderResterendPerEan();
+        $geweigerd = [];
+        foreach ($split['bekend'] as $item) {
+            $ean = (string) $item['artikel']['ean'];
+            if (magazijnOnbeperkt($ean) && ($onderweg[$ean] ?? 0) <= 0) $geweigerd[$ean] = $item['artikel']['naam'];
+        }
+        if ($geweigerd) {
+            return ['success' => false, 'error' => 'Niet geboekt: ' . implode(', ', $geweigerd)
+                . ' -- dit wordt in ' . $locatie . ' door Logistiek beheerd en staat niet bij jullie in bestelling. '
+                . 'Haal deze regel(s) weg en scan het product bij het bijvullen van de kamer.'];
+        }
+    }
+
     // Blokkerend : pas boeken als elke
     // onbekende regel een omschrijving heeft. Anders niets verwerken en
     // teruggeven welke regels dat nog missen.
@@ -1374,20 +1392,57 @@ function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocat
     // gebruiker kiest beide locaties al expliciet in het formulier), en
     // er is al bestaande voorraad op die locatie om op te varen
     // (lotenOpVoorraadVoorEanLocatie()/FEFO), vandaar de 'true' hieronder.
-    $itemsMetLocatie = array_map(fn($item) => $item + ['effectieveLocatie' => $vanLocatie], $split['bekend']);
-    $lotUitkomst = losLottenOp($itemsMetLocatie, true, $lotInvoer);
-    if (!empty($lotUitkomst['lotProblemen'])) {
-        return ['success' => false, 'lotOntbrekend' => true, 'lotProblemen' => $lotUitkomst['lotProblemen'], 'verwerkt' => 0];
+    //
+    // Magazijn beheerd door Logistiek (migratie 048): voor een Automatisch-
+    // product dat NIET (meer) in onze eigen magazijnvoorraad zit (die
+    // ontstaat alleen door een eigen extra bestelling), is er niets om
+    // "uit" te boeken -- alleen de "in" op de bestemming, met lot/
+    // vervaldatum uit de scan (net als bij Ontvangst, dus zonder FEFO op
+    // de van-locatie). Ligt er nog eigen extra-besteld materiaal in het
+    // magazijn, dan gaat dat eerst op via de gewone route.
+    $gewoon = [];
+    $onbeperkt = [];
+    $eigenMagazijnVoorraad = [];
+    foreach ($split['bekend'] as $item) {
+        $ean = (string) $item['artikel']['ean'];
+        if (magazijnOnbeperktOp($ean, $vanLocatie)) {
+            $eigenMagazijnVoorraad[$ean] ??= (huidigeVoorraadPerLocatie($ean)[$vanLocatie] ?? 0);
+            if ($eigenMagazijnVoorraad[$ean] >= $item['artikel']['hoeveelheid']) {
+                $eigenMagazijnVoorraad[$ean] -= $item['artikel']['hoeveelheid'];
+                $gewoon[] = $item + ['effectieveLocatie' => $vanLocatie];
+            } else {
+                $onbeperkt[] = $item + ['effectieveLocatie' => $naarLocatie];
+            }
+        } else {
+            $gewoon[] = $item + ['effectieveLocatie' => $vanLocatie];
+        }
     }
+    $lotUitkomst = losLottenOp($gewoon, true, $lotInvoer);
+    $lotOnbeperkt = losLottenOp($onbeperkt, false, $lotInvoer);
+    $lotProblemen = array_merge($lotUitkomst['lotProblemen'], $lotOnbeperkt['lotProblemen']);
+    if (!empty($lotProblemen)) {
+        return ['success' => false, 'lotOntbrekend' => true, 'lotProblemen' => $lotProblemen, 'verwerkt' => 0];
+    }
+    $alleItems = array_merge(
+        array_map(fn($i) => $i + ['magazijnOnbeperkt' => false], $lotUitkomst['resolved']),
+        array_map(fn($i) => $i + ['magazijnOnbeperkt' => true], $lotOnbeperkt['resolved'])
+    );
 
     $verwerkt = 0;
-    foreach ($lotUitkomst['resolved'] as $item) {
+    foreach ($alleItems as $item) {
         $artikel = $item['artikel'];
         $line = $item['line'];
 
         $extraNotitie = $item['lotNotitie'] !== null ? ' ' . $item['lotNotitie'] : '';
         $opmerkingUit = "Verplaatst naar $naarLocatie - $reden. $opmerking" . $extraNotitie;
-        $opmerkingIn = "Verplaatst van $vanLocatie - $reden. $opmerking" . $extraNotitie;
+        $opmerkingIn = "Verplaatst van $vanLocatie - $reden. $opmerking" . $extraNotitie
+            . ($item['magazijnOnbeperkt'] ? ' (magazijn beheerd door Logistiek)' : '');
+
+        if ($item['magazijnOnbeperkt']) {
+            insertTransactieRegel($tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $naarLocatie, 'Verplaatsing in', $artikel['hoeveelheid'], $artikel['prijs'], null, null, $opmerkingIn, $line, $artikel['naam'], $gebruikerNaam, $batchId);
+            $verwerkt++;
+            continue;
+        }
 
         // $artikel['hoeveelheid']: dekt zowel een hele,
         // ongeopende doos die in één keer verplaatst wordt (scan de
