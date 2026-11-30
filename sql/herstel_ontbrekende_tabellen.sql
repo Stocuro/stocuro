@@ -67,8 +67,11 @@ CREATE TABLE IF NOT EXISTS artikelen (
   besteltype ENUM('Automatisch','Handmatig','Eenmalig') NOT NULL DEFAULT 'Automatisch',
   status ENUM('Actief','Niet leverbaar','Niet meer in gebruik') NOT NULL DEFAULT 'Actief',
   vervangend_artikel_id INT NULL,
+  min_ik INT NOT NULL DEFAULT 0,
   max_ik INT NOT NULL DEFAULT 0,
+  min_hybok INT NOT NULL DEFAULT 0,
   max_hybok INT NOT NULL DEFAULT 0,
+  min_kar INT NOT NULL DEFAULT 0,
   max_kar INT NOT NULL DEFAULT 0,
   min_berging INT NOT NULL DEFAULT 0,
   max_berging INT NOT NULL DEFAULT 0,
@@ -327,13 +330,14 @@ CREATE TABLE IF NOT EXISTS locaties_extra (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
--- artikel_locatie_extra (007, bijgewerkt door 031 -- min_aantal is
--- daarin VERWIJDERD, komt hieronder bewust niet meer voor)
+-- artikel_locatie_extra (007, bijgewerkt door 031 en 044 -- min_aantal
+-- is in 031 verwijderd en in 044 weer toegevoegd, nu optioneel)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS artikel_locatie_extra (
   id INT PRIMARY KEY AUTO_INCREMENT,
   ean CHAR(14) NOT NULL,
   locatie_extra_id INT NOT NULL,
+  min_aantal INT NOT NULL DEFAULT 0,
   max_aantal INT NOT NULL DEFAULT 0,
   kastlocatie VARCHAR(100) NULL,
   UNIQUE KEY uniq_ean_locatie (ean, locatie_extra_id),

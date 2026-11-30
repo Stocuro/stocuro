@@ -14,7 +14,7 @@
  * worden vergeleken). Dat gedrag verandert niet.
  *
  * Extra locaties gedragen zich altijd als een gewone algemene locatie
- * (zoals 'ik'/'hybok'): eigen min/max per artikel, meegenomen als
+ * (zoals 'ik'/'hybok'): eigen min/max per artikel (min optioneel, migratie 044), meegenomen als
  * bestembestemming in de boodschappenlijst, nooit een aanvulbron. Hun
  * min/max staat niet als kolom op `artikelen` (dat zou een nieuwe kolom
  * per locatie vereisen, niet schaalbaar) maar in een aparte tabel
@@ -148,43 +148,44 @@ function updateLocatieExtra(int $id, string $naam, bool $actief, ?string $gebrui
  * dit wordt aangeroepen vanuit artikelMinMax() binnen een dubbele lus
  * over elk artikel x elke actieve locatie (voorraadStatus()).
  *
- * Extra locaties gedragen zich altijd
- * als een kamer (nooit als aanvulbron, zie de bestandskop hierboven) en
- * worden dus ook gegarandeerd dezelfde dag tot hun maximum bijgevuld --
- * hetzelfde argument als bij de vier vaste slots (zie artikelMinMax() in
- * includes/voorraad.php). artikel_locatie_extra.min_aantal is daarom
- * verwijderd; min is hier altijd 0 door constructie.
+ * Extra locaties gedragen zich als een kamer (nooit als aanvulbron):
+ * min is optioneel (0 = bijvullen tot max zodra er iets ontbreekt), zie
+ * locatieHeeftGat() in includes/voorraad.php.
  */
 function artikelLocatieExtraMinMax(string $ean, string $locatieNaam): array {
-    static $cache = null;
-    if ($cache === null) {
-        $cache = [];
-        $rows = db()->query(
-            'SELECT ale.ean, le.naam AS locatie_naam, ale.max_aantal
-             FROM artikel_locatie_extra ale
-             JOIN locaties_extra le ON le.id = ale.locatie_extra_id'
-        )->fetchAll();
-        foreach ($rows as $r) {
-            $cache[$r['ean']][$r['locatie_naam']] = [0, (int) $r['max_aantal']];
-        }
-    }
-    return $cache[$ean][$locatieNaam] ?? [0, 0];
+    $rij = artikelLocatieExtraCache()[$ean][$locatieNaam] ?? null;
+    return $rij ? [$rij['min'], $rij['max']] : [0, 0];
 }
 
 function artikelLocatieExtraKastlocatie(string $ean, string $locatieNaam): string {
+    return artikelLocatieExtraCache()[$ean][$locatieNaam]['kast'] ?? '';
+}
+
+/**
+ * Gedeelde per-request cache van artikel_locatie_extra (max + kastlocatie
+ * per ean+locatienaam). $vernieuw = true leegt de cache: nodig na een
+ * schrijfactie die in HETZELFDE verzoek nog gelezen wordt, zoals de
+ * Inventarisatie (includes/inventarisatie.php), die eerst de kastlocatie
+ * zet en daarna de telling draait.
+ */
+function artikelLocatieExtraCache(bool $vernieuw = false): array {
     static $cache = null;
+    if ($vernieuw) {
+        $cache = null;
+        return [];
+    }
     if ($cache === null) {
         $cache = [];
         $rows = db()->query(
-            'SELECT ale.ean, le.naam AS locatie_naam, ale.kastlocatie
+            'SELECT ale.ean, le.naam AS locatie_naam, ale.min_aantal, ale.max_aantal, ale.kastlocatie
              FROM artikel_locatie_extra ale
              JOIN locaties_extra le ON le.id = ale.locatie_extra_id'
         )->fetchAll();
         foreach ($rows as $r) {
-            $cache[$r['ean']][$r['locatie_naam']] = (string) ($r['kastlocatie'] ?? '');
+            $cache[$r['ean']][$r['locatie_naam']] = ['min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'kast' => (string) ($r['kastlocatie'] ?? '')];
         }
     }
-    return $cache[$ean][$locatieNaam] ?? '';
+    return $cache;
 }
 
 /**
@@ -194,7 +195,7 @@ function artikelLocatieExtraKastlocatie(string $ean, string $locatieNaam): strin
  */
 function getArtikelLocatieExtraOverzicht(string $ean): array {
     $stmt = db()->prepare(
-        'SELECT locatie_extra_id, max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean'
+        'SELECT locatie_extra_id, min_aantal, max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean'
     );
     $stmt->execute([':ean' => $ean]);
     $bestaand = [];
@@ -207,6 +208,7 @@ function getArtikelLocatieExtraOverzicht(string $ean): array {
         $result[] = [
             'locatie_extra_id' => (int) $loc['id'],
             'locatie_naam' => $loc['naam'],
+            'min_aantal' => $b ? (int) $b['min_aantal'] : 0,
             'max_aantal' => $b ? (int) $b['max_aantal'] : 0,
             'kastlocatie' => $b['kastlocatie'] ?? null,
         ];
@@ -214,16 +216,16 @@ function getArtikelLocatieExtraOverzicht(string $ean): array {
     return $result;
 }
 
-// Geen $min-parameter meer -- extra
-// locaties gedragen zich als een kamer (zie artikelLocatieExtraMinMax()
-// hierboven), min_aantal is verwijderd uit artikel_locatie_extra.
-function setArtikelLocatieExtra(string $ean, int $locatieExtraId, int $max, ?string $kastlocatie): void {
+// $min (migratie 044, optionele kamer-min): null = bestaande min
+// ongemoeid laten (0 bij een nieuwe rij).
+function setArtikelLocatieExtra(string $ean, int $locatieExtraId, int $max, ?string $kastlocatie, ?int $min = null): void {
     db()->prepare(
-        'INSERT INTO artikel_locatie_extra (ean, locatie_extra_id, max_aantal, kastlocatie)
-         VALUES (:ean, :loc, :max, :kastlocatie)
+        'INSERT INTO artikel_locatie_extra (ean, locatie_extra_id, min_aantal, max_aantal, kastlocatie)
+         VALUES (:ean, :loc, :min, :max, :kastlocatie)
          ON DUPLICATE KEY UPDATE max_aantal = VALUES(max_aantal), kastlocatie = VALUES(kastlocatie)'
+         . ($min !== null ? ', min_aantal = VALUES(min_aantal)' : '')
     )->execute([
-        ':ean' => $ean, ':loc' => $locatieExtraId,
+        ':ean' => $ean, ':loc' => $locatieExtraId, ':min' => max(0, (int) $min),
         ':max' => max(0, $max), ':kastlocatie' => $kastlocatie,
     ]);
 }

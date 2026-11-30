@@ -30,6 +30,7 @@ const API_MAP = {
   // Kastlocatie-keuzelijst voor de "opnieuw telling
   // uitvoeren"-actie, zie kastlocatiesVoorLocatie() in includes/locaties.php.
   getKastlocatiesVoorLocatie:      { method: 'GET',  url: 'api/telling.php', params: ['locatie', 'actie'] },
+  getInventarisatieKastlocaties:   { method: 'GET',  url: 'api/inventarisatie.php', params: ['locatie'] },
   getProductDetail:             { method: 'GET',  url: 'api/product_detail.php', params: ['ean'] },
   getArtikelEditData:           { method: 'GET',  url: 'api/product_edit.php', params: ['ean'] },
   updateArtikelVeld:            { method: 'POST', url: 'api/product_edit.php', params: ['ean', 'updates'] },
@@ -630,6 +631,35 @@ const TRANSLATIONS = {
     tkOntbrekendeBatchGeen: 'No stock is missing batch/expiry data.',
     gs1HintNogBatch: 'Scan the batch/expiry code for this product too.',
     gs1HintDoorgaan: 'Continue without it',
+    ivTitel: '📦 Stock-take',
+    ivKaartHint: 'Pick a location and cabinet and scan everything in it. For each scanned product this sets the cabinet location and the max (the counted amount, adjustable before saving) and books the stock. You can also set a min in the review step.',
+    ivStart: 'Start stock-take',
+    ivKastLabel: 'Cabinet location',
+    ivNieuweKast: 'or new cabinet:',
+    ivNieuweKastPlaceholder: 'e.g. A3',
+    ivKarHint: 'The cart is mobile and has no cabinet locations -- only the max is set.',
+    ivScanHint: 'Scan every item in this cabinet, one scan per unit (a box barcode counts as the whole box).',
+    ivControleren: 'Review',
+    ivKiesKast: 'Choose an existing cabinet or type a new one.',
+    ivControleTitel: 'Review before saving',
+    ivControleHint: 'The new max is the counted amount -- change it if the cabinet is not at its desired level right now. Nothing is saved until you press Save.',
+    ivColNieuweMax: 'New max',
+    ivColMin: 'Min',
+    ivOngeldig: 'Check the numbers: min and max must be 0 or more, and the min cannot be higher than the max.',
+    ivMinHint: 'Min: leave empty to keep the current min. 0 = refill to max as soon as anything is missing; higher = only refill once stock drops below the min.',
+    ivColHuidigeKast: 'Current cabinet',
+    ivAndereKast: 'moves from {kast}',
+    ivNieuweArtikelen: 'New products (created on save, max = counted)',
+    ivNietAangetroffen: 'In this cabinet but not scanned',
+    ivNietAangetroffenHint: 'Tick "remove cabinet" for products that belong elsewhere: their stock is left alone. Products that stay in this cabinet are treated as used up: their stock at this location is booked to 0.',
+    ivWeghalen: 'Remove cabinet',
+    ivTerug: 'Back to scanning',
+    ivOpslaan: 'Save',
+    ivKlaar: 'Stock-take saved: {n} product(s) updated, {c} stock correction(s) booked.',
+    ivWeggehaald: '{n} cabinet location(s) removed.',
+    ivVolgendeKast: 'Next cabinet',
+    ivNaarTaken: 'Back to Tasks',
+    ivNiets: 'No known products scanned.',
     tkOnbekend: '❓ Unknown scans',
     tkOnbekendHint: "Barcodes scanned that didn't match any known product, with the description the scanner typed in. Resolve them on the Unknown Products screen.",
     tkOnbekendGeen: 'No unknown barcodes right now.',
@@ -782,6 +812,7 @@ const TRANSLATIONS = {
     peSectionIdentification: 'Identification',
     peSectionOrderData: 'Order data',
     peSectionStock: 'Stock: Min/Max & shelf location per room',
+    peMinKamerHint: 'Min 0 = refill to max as soon as anything is missing. Set a min (e.g. for needles, syringes, gowns) to only refill once stock drops below it -- then it is topped up to the max again.',
     peSectionExtraLocations: 'Additional locations',
     peKastlocatie: 'Shelf location',
     // Kastlocatie als dropdown-met-
@@ -1695,6 +1726,35 @@ const TRANSLATIONS = {
     tkOntbrekendeBatchGeen: 'Geen voorraad met ontbrekende batch-/vervaldatumgegevens.',
     gs1HintNogBatch: 'Scan ook de batch-/vervaldatumcode voor dit product.',
     gs1HintDoorgaan: 'Toch doorgaan zonder',
+    ivTitel: '📦 Inventarisatie',
+    ivKaartHint: 'Kies een locatie en kastlocatie en scan alles wat erin ligt. Voor elk gescand product worden de kastlocatie en de max (het getelde aantal, aan te passen vóór opslaan) vastgelegd en wordt de voorraad geboekt. Een min kun je in het controlescherm meteen meegeven.',
+    ivStart: 'Inventarisatie starten',
+    ivKastLabel: 'Kastlocatie',
+    ivNieuweKast: 'of nieuwe kast:',
+    ivNieuweKastPlaceholder: 'bijv. A3',
+    ivKarHint: 'De kar is mobiel en heeft geen kastlocaties -- alleen de max wordt gezet.',
+    ivScanHint: 'Scan alles in deze kast, één scan per stuk (een doosbarcode telt als de hele doos).',
+    ivControleren: 'Controleren',
+    ivKiesKast: 'Kies een bestaande kast of typ een nieuwe.',
+    ivControleTitel: 'Controleren vóór opslaan',
+    ivControleHint: 'De nieuwe max is het getelde aantal -- pas hem aan als de kast nu niet op het gewenste niveau ligt. Er wordt pas iets opgeslagen als je op Opslaan drukt.',
+    ivColNieuweMax: 'Nieuwe max',
+    ivColMin: 'Min',
+    ivOngeldig: 'Controleer de aantallen: min en max moeten 0 of meer zijn, en de min mag niet hoger zijn dan de max.',
+    ivMinHint: 'Min: leeg laten = huidige min blijft staan. 0 = aanvullen tot max zodra er iets ontbreekt; hoger = pas aanvullen als de voorraad onder de min zakt.',
+    ivColHuidigeKast: 'Huidige kast',
+    ivAndereKast: 'verhuist van {kast}',
+    ivNieuweArtikelen: 'Nieuwe producten (worden bij opslaan aangemaakt, max = geteld)',
+    ivNietAangetroffen: 'Staat in deze kast maar niet gescand',
+    ivNietAangetroffenHint: 'Vink "kast weghalen" aan voor producten die ergens anders horen: hun voorraad blijft dan ongemoeid. Producten die in deze kast blijven, gelden als op: hun voorraad op deze locatie wordt naar 0 geboekt.',
+    ivWeghalen: 'Kast weghalen',
+    ivTerug: 'Terug naar scannen',
+    ivOpslaan: 'Opslaan',
+    ivKlaar: 'Inventarisatie opgeslagen: {n} product(en) bijgewerkt, {c} voorraadcorrectie(s) geboekt.',
+    ivWeggehaald: '{n} kastlocatie(s) weggehaald.',
+    ivVolgendeKast: 'Volgende kast',
+    ivNaarTaken: 'Terug naar Taken',
+    ivNiets: 'Geen bekende producten gescand.',
     tkOnbekend: '❓ Onbekende scans',
     tkOnbekendHint: 'Gescande barcodes die niet bij een bekend product hoorden, met de omschrijving die de scanner heeft ingevuld. Los ze op via het scherm Onbekende Producten.',
     tkOnbekendGeen: 'Op dit moment geen onbekende barcodes.',
@@ -1836,6 +1896,7 @@ const TRANSLATIONS = {
     peSectionIdentification: 'Identificatie',
     peSectionOrderData: 'Besteldata',
     peSectionStock: 'Voorraad: Min/Max & kastlocatie per kamer',
+    peMinKamerHint: 'Min 0 = aanvullen tot max zodra er iets ontbreekt. Stel een min in (bijv. voor naalden, spuiten, jassen) om pas aan te vullen als de voorraad daaronder zakt -- dan wordt weer tot de max aangevuld.',
     peSectionExtraLocations: 'Extra locaties',
     peKastlocatie: 'Kastlocatie',
     peKastlocatieNone: '(geen)',
@@ -2643,6 +2704,7 @@ const ROUTE_DISPATCH = {
   'taken-beheerder': function () { showTaken(); },
   'taken-laborant': function () { showTaken(); },
   'telling': function (param) { showTelling(param); },
+  'inventarisatie': function () { showInventarisatie(); },
   'afboekingen': function () { showAfboekingen(); },
   'product': function (param) { showProductDetail(param); },
   'product-edit': function (param) { showProductEdit(param); },
@@ -3813,7 +3875,13 @@ function takenLaborantHtml(data, locRows) {
 }
 
 function takenBeheerderHtml(data) {
-  let html = '<div class="section-title">' + t('tkOnbekend') + '</div>';
+  // Inventarisatie: geen afgeleide taak maar een hulpmiddel dat je zelf
+  // start, daarom een vaste kaart bovenaan -- zie includes/inventarisatie.php.
+  let html = '<div class="section-title">' + t('ivTitel') + '</div>';
+  html += '<p class="form-hint">' + t('ivKaartHint') + '</p>';
+  html += '<div class="edit-actions"><button class="edit-save" id="inventarisatieStartBtn">' + t('ivStart') + '</button></div>';
+
+  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkOnbekend') + '</div>';
   html += '<p class="form-hint">' + t('tkOnbekendHint') + '</p>';
   if (!data.onbekendeScans || data.onbekendeScans.length === 0) {
     html += '<p class="empty">' + t('tkOnbekendGeen') + '</p>';
@@ -3901,6 +3969,7 @@ function renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder,
   if (gaScannenBtn) gaScannenBtn.addEventListener('click', showVervalAfboeken);
   const gaOnbekendBtn = document.getElementById('takenGaOnbekendBtn');
   if (gaOnbekendBtn) gaOnbekendBtn.addEventListener('click', showOnbekendeProducten);
+  wire('inventarisatieStartBtn', function () { showInventarisatie(); });
   document.querySelectorAll('.taak-tellen-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { showTelling(this.getAttribute('data-locatie')); });
   });
@@ -4232,6 +4301,254 @@ function renderTellingResultaat(locatie, kastlocatie, result) {
 
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
+}
+
+// -----------------------------------------------------------------
+// Inventarisatie (Beheerder-taken): één kast leegscannen en daarmee voor
+// elk gescand product de kastlocatie + max vastleggen en de voorraad
+// boeken. Twee stappen: Controleren (niets opgeslagen) en Opslaan. Zie
+// includes/inventarisatie.php.
+// -----------------------------------------------------------------
+let inventarisatieStaat = null;
+
+function showInventarisatie(vorigeLocatie) {
+  setRoute('inventarisatie');
+  currentPage = 'inventarisatie';
+  document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
+  fetchLocaties(function (locRows) { renderInventarisatieForm(locRows, vorigeLocatie || null); });
+}
+
+function inventarisatieIsKar(locRows, locatie) {
+  return (locRows || []).some(function (r) { return r.naam === locatie && r.slot === 'kar'; });
+}
+
+function renderInventarisatieForm(locRows, startLocatie) {
+  const locaties = actieveLocatieNamen(locRows || []);
+  const gekozen = startLocatie && locaties.indexOf(startLocatie) !== -1 ? startLocatie : locaties[0];
+  inventarisatieStaat = { locRows: locRows, locatie: gekozen, kast: '', gs1: '', omschrijvingen: {}, lotInvoer: {} };
+
+  let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('ivTitel') + '</h2>';
+  html += '<div id="formError" class="login-error" style="display:none;"></div>';
+  html += '<div class="form-group"><label>' + t('colLocation') + '</label>' + keuzeknoppenHtml('ivLocatie', locaties, gekozen) + '</div>';
+  html += '<div class="form-group" id="ivKastGroep"><label>' + t('ivKastLabel') + '</label><div id="ivKastPaneel"></div>'
+    + '<div style="margin-top:0.5rem;"><label for="ivNieuweKast" style="display:inline;font-weight:normal;">' + t('ivNieuweKast') + '</label> '
+    + '<input type="text" id="ivNieuweKast" maxlength="100" placeholder="' + escapeAttr(t('ivNieuweKastPlaceholder')) + '" style="width:12rem;"></div></div>';
+  html += '<p class="form-hint" id="ivKarHint" style="display:none;">' + t('ivKarHint') + '</p>';
+  html += '<p class="form-hint">' + t('ivScanHint') + '</p>';
+  html += '<div class="form-group"><label>' + t('tlScansLabel') + '</label><textarea id="ivGs1" rows="10" placeholder="Scan hier..."></textarea><div id="ivGs1Hint" class="gs1-hint" style="display:none;"></div></div>';
+  html += '<div id="onbekendPaneel"></div>';
+  html += '<div class="edit-actions"><button class="edit-save" id="ivControleren">' + t('ivControleren') + '</button></div>';
+
+  document.getElementById('content').innerHTML = html;
+  wire('backBtn', goBack);
+  initGs1ScanHint('ivGs1', 'ivGs1Hint');
+
+  function laadKasten(locatie) {
+    inventarisatieStaat.locatie = locatie;
+    inventarisatieStaat.kast = '';
+    const isKar = inventarisatieIsKar(locRows, locatie);
+    document.getElementById('ivKastGroep').style.display = isKar ? 'none' : '';
+    document.getElementById('ivKarHint').style.display = isKar ? '' : 'none';
+    document.getElementById('ivNieuweKast').value = '';
+    const paneel = document.getElementById('ivKastPaneel');
+    if (isKar) { paneel.innerHTML = ''; return; }
+    paneel.innerHTML = '<p class="form-hint">' + t('loading') + '</p>';
+    StocuroRun.withSuccessHandler(function (kasten) {
+      const p = document.getElementById('ivKastPaneel');
+      if (!p || inventarisatieStaat.locatie !== locatie) return;
+      p.innerHTML = keuzeknoppenHtml('ivKast', kasten || [], '');
+      bindKeuzeknoppen('ivKast', function (waarde) {
+        inventarisatieStaat.kast = waarde;
+        document.getElementById('ivNieuweKast').value = '';
+      });
+    }).withFailureHandler(function () {
+      const p = document.getElementById('ivKastPaneel');
+      if (p) p.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>';
+    }).getInventarisatieKastlocaties(locatie);
+  }
+
+  bindKeuzeknoppen('ivLocatie', laadKasten);
+  if (gekozen) laadKasten(gekozen);
+
+  document.getElementById('ivNieuweKast').addEventListener('input', function () {
+    const v = this.value.trim();
+    if (v === '') return;
+    inventarisatieStaat.kast = v;
+    const knoppen = document.getElementById('ivKastKnoppen');
+    if (knoppen) knoppen.querySelectorAll('.keuzeknop').forEach(function (b) { b.classList.remove('active'); });
+  });
+
+  const btn = document.getElementById('ivControleren');
+  function doControleren(omschrijvingen) {
+    const errorEl = document.getElementById('formError');
+    errorEl.style.display = 'none';
+    const staat = inventarisatieStaat;
+    const nieuweKast = document.getElementById('ivNieuweKast').value.trim();
+    if (nieuweKast !== '') staat.kast = nieuweKast;
+    staat.gs1 = document.getElementById('ivGs1').value;
+    staat.omschrijvingen = omschrijvingen || {};
+    if (!inventarisatieIsKar(locRows, staat.locatie) && !staat.kast) {
+      errorEl.textContent = t('ivKiesKast');
+      errorEl.style.display = 'block';
+      return;
+    }
+    btn.disabled = true;
+    apiPost('api/inventarisatie.php', {
+      actie: 'voorbeeld', locatie: staat.locatie, kastlocatie: staat.kast,
+      gs1_raw: staat.gs1, omschrijvingen: staat.omschrijvingen,
+    }, function (result) {
+      btn.disabled = false;
+      if (result.onbekend) {
+        toonOnbekendeBarcodesPaneel('onbekendPaneel', result.onbekendeRegels, function (oms) { doControleren(oms); });
+        return;
+      }
+      renderInventarisatieControle(result);
+    }, function (err) {
+      btn.disabled = false;
+      errorEl.textContent = err.error || t('somethingWrong');
+      errorEl.style.display = 'block';
+    });
+  }
+  btn.addEventListener('click', function () { doControleren({}); });
+}
+
+function inventarisatieTitel(staat) {
+  return t('ivTitel') + ' — ' + escapeHtml(staat.locatie) + (staat.kast ? ' – ' + escapeHtml(staat.kast) : '');
+}
+
+function renderInventarisatieControle(voorbeeld) {
+  const staat = inventarisatieStaat;
+  let html = '<h2>' + inventarisatieTitel(staat) + '</h2>';
+  html += '<div class="section-title">' + t('ivControleTitel') + '</div>';
+  html += '<p class="form-hint">' + t('ivControleHint') + '</p>';
+  html += '<p class="form-hint">' + t('ivMinHint') + '</p>';
+  html += '<div id="formError" class="login-error" style="display:none;"></div>';
+
+  if (voorbeeld.regels.length === 0 && voorbeeld.nieuweArtikelen.length === 0) {
+    html += '<p class="empty">' + t('ivNiets') + '</p>';
+  } else if (voorbeeld.regels.length > 0) {
+    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colCounted') + '</th><th>' + t('colMax') + '</th><th>' + t('ivColNieuweMax') + '</th><th>' + t('ivColMin') + '</th>'
+      + (voorbeeld.isKar ? '' : '<th>' + t('ivColHuidigeKast') + '</th>') + '</tr>';
+    voorbeeld.regels.forEach(function (r) {
+      let kastCel = escapeHtml(r.huidigeKast || '-');
+      if (r.andereKast) kastCel = '<span class="kastlocatie-badge" style="background:#fff3cd;color:#856404;">⚠️ ' + escapeHtml(tf('ivAndereKast', { kast: r.huidigeKast })) + '</span>';
+      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + r.geteld + '</td><td>' + r.huidigeMax + '</td>'
+        + '<td><input type="number" min="0" step="1" class="iv-max" data-ean="' + escapeAttr(r.ean) + '" value="' + r.geteld + '" style="width:5rem;"></td>'
+        + '<td><input type="number" min="0" step="1" class="iv-min" data-ean="' + escapeAttr(r.ean) + '" placeholder="' + r.huidigeMin + '" style="width:5rem;"></td>'
+        + (voorbeeld.isKar ? '' : '<td>' + kastCel + '</td>') + '</tr>';
+    });
+    html += '</table>';
+  }
+
+  if (voorbeeld.nieuweArtikelen.length > 0) {
+    html += '<div class="section-title" style="margin-top:1rem;">' + t('ivNieuweArtikelen') + '</div>';
+    html += '<table><tr><th>' + t('colBarcode') + '</th><th>' + t('colProduct') + '</th><th>' + t('colCounted') + '</th></tr>';
+    voorbeeld.nieuweArtikelen.forEach(function (r) {
+      html += '<tr><td><code>' + escapeHtml(r.code) + '</code></td><td>' + escapeHtml(r.omschrijving) + '</td><td>' + r.geteld + '</td></tr>';
+    });
+    html += '</table>';
+  }
+
+  if (voorbeeld.nietAangetroffen.length > 0) {
+    html += '<div class="section-title" style="margin-top:1rem;">' + t('ivNietAangetroffen') + '</div>';
+    html += '<p class="form-hint">' + t('ivNietAangetroffenHint') + '</p>';
+    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMax') + '</th><th>' + t('ivWeghalen') + '</th></tr>';
+    voorbeeld.nietAangetroffen.forEach(function (r) {
+      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + r.huidigeMax + '</td>'
+        + '<td><input type="checkbox" class="iv-weghalen" data-ean="' + escapeAttr(r.ean) + '"></td></tr>';
+    });
+    html += '</table>';
+  }
+
+  html += '<div id="lotPaneel"></div>';
+  html += '<div class="edit-actions"><button class="action-btn" id="ivTerug">' + t('ivTerug') + '</button> '
+    + '<button class="edit-save" id="ivOpslaan"' + (voorbeeld.regels.length === 0 && voorbeeld.nieuweArtikelen.length === 0 ? ' disabled' : '') + '>' + t('ivOpslaan') + '</button></div>';
+
+  document.getElementById('content').innerHTML = html;
+
+  document.getElementById('ivTerug').addEventListener('click', function () {
+    const bewaard = inventarisatieStaat;
+    renderInventarisatieForm(bewaard.locRows, bewaard.locatie);
+    // Scans en gekozen kast terugzetten, zodat er niets opnieuw gescand hoeft te worden.
+    inventarisatieStaat.kast = bewaard.kast;
+    document.getElementById('ivGs1').value = bewaard.gs1;
+    if (bewaard.kast) document.getElementById('ivNieuweKast').value = bewaard.kast;
+  });
+
+  const btn = document.getElementById('ivOpslaan');
+  function doOpslaan(lotInvoer) {
+    const errorEl = document.getElementById('formError');
+    errorEl.style.display = 'none';
+    const max = {};
+    let ongeldig = false;
+    document.querySelectorAll('.iv-max').forEach(function (inp) {
+      const n = parseInt(inp.value, 10);
+      if (isNaN(n) || n < 0) ongeldig = true; else max[inp.getAttribute('data-ean')] = n;
+    });
+    const min = {};
+    document.querySelectorAll('.iv-min').forEach(function (inp) {
+      if (inp.value.trim() === '') return;
+      const n = parseInt(inp.value, 10);
+      const ean = inp.getAttribute('data-ean');
+      if (isNaN(n) || n < 0 || (max[ean] !== undefined && n > max[ean])) ongeldig = true; else min[ean] = n;
+    });
+    if (ongeldig) {
+      errorEl.textContent = t('ivOngeldig');
+      errorEl.style.display = 'block';
+      return;
+    }
+    const weghalen = [];
+    document.querySelectorAll('.iv-weghalen:checked').forEach(function (cb) { weghalen.push(cb.getAttribute('data-ean')); });
+    btn.disabled = true;
+    apiPost('api/inventarisatie.php', {
+      actie: 'verwerk', locatie: staat.locatie, kastlocatie: staat.kast, gs1_raw: staat.gs1,
+      omschrijvingen: staat.omschrijvingen, lot_invoer: lotInvoer || {}, max: max, min: min, weghalen: weghalen,
+    }, function (result) {
+      if (result.lotOntbrekend) {
+        btn.disabled = false;
+        toonLotOntbrekendPaneel('lotPaneel', result.lotProblemen, function (li) { doOpslaan(li); });
+        return;
+      }
+      if (!result.success) {
+        btn.disabled = false;
+        errorEl.textContent = result.error || t('somethingWrong');
+        errorEl.style.display = 'block';
+        return;
+      }
+      renderInventarisatieResultaat(result);
+    }, function (err) {
+      btn.disabled = false;
+      errorEl.textContent = err.error || t('somethingWrong');
+      errorEl.style.display = 'block';
+    });
+  }
+  btn.addEventListener('click', function () { doOpslaan({}); });
+}
+
+function renderInventarisatieResultaat(result) {
+  const staat = inventarisatieStaat;
+  let html = '<h2>' + inventarisatieTitel(staat) + '</h2>';
+  html += '<p class="form-hint">' + tf('ivKlaar', { n: (result.maxGezet || []).length, c: result.verwerkt })
+    + (result.weggehaald ? ' ' + tf('ivWeggehaald', { n: result.weggehaald }) : '') + '</p>';
+
+  const afwijkingen = (result.regels || []).filter(function (r) { return r.verschil !== 0; });
+  if (afwijkingen.length > 0) {
+    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colSystem') + '</th><th>' + t('colCounted') + '</th><th>' + t('colDifference') + '</th></tr>';
+    afwijkingen.forEach(function (r) {
+      const teken = r.verschil > 0 ? '+' + r.verschil : String(r.verschil);
+      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeem + '</td><td>' + r.geteld + '</td><td>' + teken + '</td></tr>';
+    });
+    html += '</table>';
+  }
+  if (result.fouten && result.fouten.length) {
+    html += '<div class="section-title" style="margin-top:1rem;">' + t('tlUnreadable') + '</div><pre>' + escapeHtml(result.fouten.join('\n')) + '</pre>';
+  }
+  html += '<div class="edit-actions"><button class="action-btn" id="ivNaarTaken">' + t('ivNaarTaken') + '</button> '
+    + '<button class="edit-save" id="ivVolgende">' + t('ivVolgendeKast') + '</button></div>';
+
+  document.getElementById('content').innerHTML = html;
+  document.getElementById('ivNaarTaken').addEventListener('click', function () { showTaken(); });
+  document.getElementById('ivVolgende').addEventListener('click', function () { showInventarisatie(staat.locatie); });
 }
 
 // -----------------------------------------------------------------
@@ -4935,19 +5252,16 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
     + '</div>';
   html += '</div>';
 
-  // --- Voorraad: Min/Max + kastlocatie per kamer. ---
-  // Kamers (ik/hybok/kar) hebben geen
-  // minimum meer -- ze worden gegarandeerd dezelfde dag tot hun maximum
-  // bijgevuld vanuit Berging, dus alleen het Max-veld wordt nog getoond.
-  // Berging (de enige locatie die op een externe leverancier wacht)
-  // behoudt zowel Min als Max.
+  // --- Voorraad: Min/Max + kastlocatie per locatie. ---
+  // Elke locatie heeft een Min en Max. Bij kamers is de Min optioneel
+  // (migratie 044): 0 = bijvullen tot max zodra er iets ontbreekt, > 0 =
+  // pas bijvullen als de voorraad onder de min zakt.
   html += '<div class="edit-section-box"><div class="section-title">' + t('peSectionStock') + '</div>';
+  html += '<p class="form-hint">' + t('peMinKamerHint') + '</p>';
   [['ik', 'Room A'], ['hybok', 'Room B'], ['kar', 'Cart'], ['berging', 'Storage']].forEach(function (slot) {
     const naam = escapeHtml(naamVoorSlot[slot[0]] || slot[1]);
     html += '<div class="edit-room-group"><div class="edit-room-title">' + naam + '</div><div class="edit-grid">';
-    if (slot[0] === 'berging') {
-      html += '<div class="form-group"><label>' + t('apMin') + naam + '</label><input type="number" data-key="min_' + slot[0] + '" value="' + escapeAttr(veld('min_' + slot[0]) || '0') + '"></div>';
-    }
+    html += '<div class="form-group"><label>' + t('apMin') + naam + '</label><input type="number" min="0" data-key="min_' + slot[0] + '" value="' + escapeAttr(veld('min_' + slot[0]) || '0') + '"></div>';
     html += '<div class="form-group"><label>' + t('apMax') + naam + '</label><input type="number" data-key="max_' + slot[0] + '" value="' + escapeAttr(veld('max_' + slot[0]) || '0') + '"></div>';
     if (slot[0] !== 'kar') {
       html += kastlocatieVeldHtml('pe', 'locatie_' + slot[0], veld('locatie_' + slot[0]), kastlocatieSuggesties);
@@ -5203,9 +5517,9 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
         showArtikelToevoegen(null, {
           categorie: data.categorie,
           besteltype: veld('besteltype'),
-          max_ik: veld('max_ik'),
-          max_hybok: veld('max_hybok'),
-          max_kar: veld('max_kar'),
+          min_ik: veld('min_ik'), max_ik: veld('max_ik'),
+          min_hybok: veld('min_hybok'), max_hybok: veld('max_hybok'),
+          min_kar: veld('min_kar'), max_kar: veld('max_kar'),
           min_berging: veld('min_berging'), max_berging: veld('max_berging'),
           producent: veld('producent'), prijs: veld('prijs'),
         }, data.ean);
@@ -10049,16 +10363,14 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
     + '</div>';
   html += '</div>';
 
-  // --- Voorraad: Min/Max per kamer, zelfde room-group-stijl als het bewerkscherm. ---
-  // Kamers (ik/hybok/kar) hebben geen
-  // minimum meer -- alleen Berging (naMinBerging) behoudt het Min-veld.
+  // --- Voorraad: Min/Max per locatie, zelfde room-group-stijl als het bewerkscherm. ---
+  // Min bij kamers is optioneel (migratie 044), zie renderProductEdit().
   html += '<div class="edit-section-box"><div class="section-title">' + t('apMinMax') + '</div>';
+  html += '<p class="form-hint">' + t('peMinKamerHint') + '</p>';
   [['ik', 'Room A', 'naMinIk', 'naMaxIk'], ['hybok', 'Room B', 'naMinHybok', 'naMaxHybok'], ['kar', 'Cart', 'naMinKar', 'naMaxKar'], ['berging', 'Storage', 'naMinBerging', 'naMaxBerging']].forEach(function (slot) {
     const naam = escapeHtml(naamVoorSlot[slot[0]] || slot[1]);
     html += '<div class="edit-room-group"><div class="edit-room-title">' + naam + '</div><div class="edit-grid">';
-    if (slot[0] === 'berging') {
-      html += '<div class="form-group"><label>' + t('apMin') + naam + '</label><input type="number" id="' + slot[2] + '" value="' + mm('min_' + slot[0]) + '"></div>';
-    }
+    html += '<div class="form-group"><label>' + t('apMin') + naam + '</label><input type="number" min="0" id="' + slot[2] + '" value="' + mm('min_' + slot[0]) + '"></div>';
     html += '<div class="form-group"><label>' + t('apMax') + naam + '</label><input type="number" id="' + slot[3] + '" value="' + mm('max_' + slot[0]) + '"></div>';
     // Kastlocatie-dropdown ook al bij
     // het aanmaken beschikbaar (stond eerder alleen op het bewerkscherm) --
@@ -10199,11 +10511,9 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
       productnaam: document.getElementById('naNaam').value,
       categorie: document.getElementById('naCategorie').value,
       besteltype: document.getElementById('naBesteltype').value,
-      // Geen naMinIk/naMinHybok/naMinKar meer -- kamers
-      // hebben geen minimum-veld meer op dit formulier.
-      max_ik: document.getElementById('naMaxIk').value,
-      max_hybok: document.getElementById('naMaxHybok').value,
-      max_kar: document.getElementById('naMaxKar').value,
+      min_ik: document.getElementById('naMinIk').value, max_ik: document.getElementById('naMaxIk').value,
+      min_hybok: document.getElementById('naMinHybok').value, max_hybok: document.getElementById('naMaxHybok').value,
+      min_kar: document.getElementById('naMinKar').value, max_kar: document.getElementById('naMaxKar').value,
       min_berging: document.getElementById('naMinBerging').value, max_berging: document.getElementById('naMaxBerging').value,
       locatie_ik: kastlocatieWaardes.locatie_ik, locatie_hybok: kastlocatieWaardes.locatie_hybok, locatie_berging: kastlocatieWaardes.locatie_berging,
       producent: producentWaarde,

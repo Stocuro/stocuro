@@ -155,13 +155,9 @@ function getVoorraadTabel(): array {
         $artikel = $artikelen[$ean] ?? [];
         $isBerging = locatieSlotVoorNaam($loc) === 'berging';
         $isActief = ($row['status'] ?? 'Actief') === 'Actief';
-        // Kamers hebben geen eigen
-        // minimum meer (ze worden gegarandeerd dezelfde dag tot hun
-        // maximum bijgevuld vanuit Berging) -- "heeft een gat" betekent
-        // voor een kamer dus simpelweg "zit niet op het maximum", en voor
-        // Berging (die wél een echt reorder-minimum heeft) blijft het
-        // "zit onder het minimum".
-        $heeftGat = $isBerging ? ($row['huidig'] < $row['min']) : ($row['huidig'] < $row['max']);
+        // Berging: onder de min. Kamer: onder de min als die is ingesteld,
+        // anders onder de max -- zie locatieHeeftGat() in voorraad.php.
+        $heeftGat = locatieHeeftGat((int) $row['huidig'], (int) $row['min'], (int) $row['max'], $isBerging);
 
         $verval = $vervalPerEanLocatie[$ean][$loc] ?? null;
         $verplaats = $verplaatsPerEanLocatie[$ean][$loc] ?? null;

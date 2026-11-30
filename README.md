@@ -60,6 +60,21 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.43 — Optional min per room.** Every location now has a min again
+  (migration 044), not just storage. Min 0 (the default, so nothing changes
+  for existing products) keeps the par model: anything below the max is
+  low and gets refilled. With a min set (e.g. needles, syringes, gowns that
+  are used all week), a product is only low and on the refill list once
+  stock drops below the min, and is then topped up to the max. The min can
+  be set on the product page, in Add Product and in the stock-take review.
+- **v1.0.42 — Stock-take on the admin Tasks screen.** Pick a location and
+  an existing or new cabinet location, scan everything in it, review, and
+  save. Every scanned product gets that cabinet location and a max equal to
+  the counted amount (adjustable in the review step); the stock is booked
+  the same way as a cabinet count. The min is left unchanged. Products
+  registered in the cabinet but not scanned are listed: remove their
+  cabinet location (stock untouched) or keep it (stock booked to 0). The
+  cart has no cabinets, so there only the max is set.
 - **v1.0.41 — Length added to the product sort order.** Products with the
   same manufacturer, category and diameter are now sorted by length (the
   `lengte_mm`/`lengte_cm` specification, numerically) before the name.

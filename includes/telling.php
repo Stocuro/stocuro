@@ -142,8 +142,11 @@ function tellingLotSleutel(string $ean, ?string $lot, ?string $vervaldatumSql): 
  *     kast-telling is per definitie geen volledige fysieke telling van de
  *     hele locatie, dus mag de periodieke Kastcontrole-taak niet laten
  *     verdwijnen).
+ *
+ * $opmerkingBron: alleen de tekst in de opmerking van de correctieboeking
+ * ('Kastcontrole' of 'Inventarisatie', zie includes/inventarisatie.php).
  */
-function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = []): array {
+function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = [], string $opmerkingBron = 'Kastcontrole'): array {
     if (!in_array($locatie, actieveLocatieNamen(), true)) {
         throw new RuntimeException('Onbekende of inactieve locatie');
     }
@@ -308,7 +311,7 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         $lotToelichting = ($lot !== null || $vervaldatumSql !== null)
             ? ' (lot: ' . ($lot ?? '-') . ', vervaldatum: ' . ($vervaldatumSql ?? '-') . ')'
             : '';
-        $opmerking = "Kastcontrole door $gebruikerNaam: systeem $systeemAantal, geteld $geteldAantal$lotToelichting.";
+        $opmerking = "$opmerkingBron door $gebruikerNaam: systeem $systeemAantal, geteld $geteldAantal$lotToelichting.";
         insertTransactieRegel(
             $tijdstempel, $ean, $lot, $vervaldatumSql, $locatie, $type, abs($diff),
             (float) $artikel['prijs'], null, null, $opmerking, null, $artikel['productnaam'], $gebruikerNaam

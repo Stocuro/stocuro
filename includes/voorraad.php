@@ -106,17 +106,11 @@ function sorteerArtikelRijen(array $rijen, ?array $artikelen = null, ?callable $
  * Min/max voor een artikel op een specifieke locatie. Poort van de
  * IF(locatie=...)-ketens in de oude Voorraad-Status-formules (kolom F/G).
  *
- * Kamers (elke locatie behalve
- * 'berging') worden gegarandeerd dezelfde dag vanuit Storage tot hun
- * maximum bijgevuld -- een eigen reorder-minimum heeft daar dus nooit een
- * functie gehad en de kolommen (min_ik/min_hybok/min_kar,
- * artikel_locatie_extra.min_aantal) zijn verwijderd. Min blijft hier 0 voor
- * die locaties (geen aparte kolom meer om uit te lezen); alle bestaande
- * code die [$min, $max] destructureert blijft daardoor gewoon werken --
- * $min is voor kamers voortaan altijd 0 door constructie, in plaats van
- * toevallig altijd 0 door lege data. Alleen 'berging' behoudt een echt
- * ingesteld minimum (het enige reorder-punt in het systeem, zie
- * includes/minmax.php).
+ * Elke locatie heeft (sinds migratie 044 weer) een min en een max. Voor
+ * Berging is de min het echte bestelpunt bij de leverancier. Voor kamers
+ * (alle andere locaties) is de min optioneel: 0 = "par"-model (alles onder
+ * de max is een gat), > 0 = pas bijvullen als de voorraad onder de min
+ * zakt, en dan tot de max -- zie locatieHeeftGat() hieronder.
  */
 function artikelMinMax(array $artikel, string $locatie): array {
     $slot = locatieSlotVoorNaam($locatie);
@@ -124,13 +118,23 @@ function artikelMinMax(array $artikel, string $locatie): array {
     // Toegevoegde extra locatie, opgezocht in een aparte
     // tabel i.p.v. een vaste kolom op artikelen.
     if ($slot === null) return artikelLocatieExtraMinMax($artikel['ean'], $locatie);
-    return match ($slot) {
-        'ik' => [0, (int) $artikel['max_ik']],
-        'hybok' => [0, (int) $artikel['max_hybok']],
-        'kar' => [0, (int) $artikel['max_kar']],
-        'berging' => [(int) $artikel['min_berging'], (int) $artikel['max_berging']],
-        default => [0, 0],
-    };
+    if (!in_array($slot, ['ik', 'hybok', 'kar', 'berging'], true)) return [0, 0];
+    return [(int) ($artikel['min_' . $slot] ?? 0), (int) ($artikel['max_' . $slot] ?? 0)];
+}
+
+/**
+ * Moet deze locatie (aan)gevuld worden? Eén plek voor de regel, gebruikt
+ * door de voorraadtabel (includes/voorraad_tabel.php) en Bijvullen
+ * (getBoodschappenData() hieronder).
+ *   - Berging: onder de min (bestelpunt).
+ *   - Kamer met min > 0: onder de min (bijv. naalden/spuiten waar de
+ *     hele week mee gewerkt wordt -- niet na elk stuk aanvullen).
+ *   - Kamer met min = 0: onder de max (par-model, dagelijks bijvullen).
+ * Aangevuld wordt altijd tot de max.
+ */
+function locatieHeeftGat(int $huidig, int $min, int $max, bool $isBerging): bool {
+    if ($isBerging || $min > 0) return $huidig < $min;
+    return $huidig < $max;
 }
 
 /**
@@ -355,7 +359,8 @@ function voorraadStatus(): array {
             if ($huidig === 0) {
                 $status = 'LEEG';
             } elseif ($min > 0) {
-                // Berging: echt ingesteld reorder-minimum.
+                // Min ingesteld: Berging (bestelpunt) of een kamer met
+                // een eigen min (migratie 044) -- pas Laag onder de min.
                 if ($huidig < $min) $status = 'LAAG';
                 elseif ($max > 0 && $huidig > $max) $status = 'HOOG';
             } elseif ($max > 0) {
@@ -902,7 +907,7 @@ function getBoodschappenData(): array {
 
     foreach ($status as $row) {
         if (!in_array($row['locatie'], $locatiesBestelling, true)) continue;
-        if ($row['huidig'] >= $row['min']) continue;
+        if (!locatieHeeftGat((int) $row['huidig'], (int) $row['min'], (int) $row['max'], false)) continue;
         // Zelfde uitsluiting als getBergingData() hierboven.
         if (($row['status'] ?? 'Actief') !== 'Actief') continue;
         // Alleen de bijvul-kant (intern, vanuit Berging) -- Handmatig

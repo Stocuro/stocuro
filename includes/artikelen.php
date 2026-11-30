@@ -91,14 +91,13 @@ const ARTIKEL_EDIT_FIELDS = [
     'gs1_raw' => 'GS1-barcode (ruwe scan)',
     'categorie' => 'Categorie',
     'besteltype' => 'Besteltype',
-    // Kamers (IK/Hybride OK/Kar) hebben
-    // geen minimum-kolom meer -- ze worden gegarandeerd dezelfde dag tot
-    // hun maximum bijgevuld vanuit Berging, dus een reorder-minimum heeft
-    // daar nooit een functie gehad. Alleen Berging (de enige locatie die op
-    // een externe leverancier wacht) behoudt min+max.
-    'max_ik' => 'Max IK',
-    'max_hybok' => 'Max Hybride OK',
-    'max_kar' => 'Max Kar',
+    // Kamers (IK/Hybride OK/Kar) hebben sinds migratie 044 weer een
+    // OPTIONELE min: 0 = bijvullen tot max zodra er iets ontbreekt, > 0 =
+    // pas bijvullen onder de min (zie locatieHeeftGat() in voorraad.php).
+    // Berging: min is het bestelpunt bij de leverancier.
+    'min_ik' => 'Min IK', 'max_ik' => 'Max IK',
+    'min_hybok' => 'Min Hybride OK', 'max_hybok' => 'Max Hybride OK',
+    'min_kar' => 'Min Kar', 'max_kar' => 'Max Kar',
     'min_berging' => 'Min Berging', 'max_berging' => 'Max Berging',
     // : kastlocatie (schapaanduiding) per kamer -- eerder alleen
     // in te vullen via het migratiescript, nooit handmatig op dit scherm.
@@ -280,10 +279,9 @@ function getArtikelEditData(string $ean): array {
     // hoeft het bewerk-formulier zelf (renderProductEdit in app.js) niets
     // te weten van extra locaties -- het rendert gewoon elk veld dat hier
     // in commonFields staat.
-    // Geen extra_min_{id} meer -- extra
-    // locaties gedragen zich als een kamer (zie includes/locaties.php),
-    // dus alleen nog een maximum, geen minimum.
+    // extra_min_{id}: optionele kamer-min (migratie 044).
     foreach (getArtikelLocatieExtraOverzicht($artikel['ean']) as $loc) {
+        $commonFields[] = ['key' => 'extra_min_' . $loc['locatie_extra_id'], 'label' => 'Min ' . $loc['locatie_naam'], 'value' => (string) $loc['min_aantal']];
         $commonFields[] = ['key' => 'extra_max_' . $loc['locatie_extra_id'], 'label' => 'Max ' . $loc['locatie_naam'], 'value' => (string) $loc['max_aantal']];
     }
 
@@ -713,10 +711,8 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
         $params = [':id' => $artikel['id']];
         $specsChanged = false;
         $written = 0;
-        // locatieExtraId => max -- verzameld tijdens de lus, pas na de lus
-        // in artikel_locatie_extra weggeschreven. Geen 'min' meer -- extra
-        // locaties gedragen zich als een kamer (zie includes/locaties.php),
-        // alleen nog een maximum.
+        // locatieExtraId => ['min' => ?, 'max' => ?] -- verzameld tijdens de
+        // lus, pas na de lus in artikel_locatie_extra weggeschreven.
         $extraLocatieUpdates = [];
 
         foreach ($updates as $key => $value) {
@@ -743,8 +739,8 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
                 $specs[$key] = $value;
                 $specsChanged = true;
                 $written++;
-            } elseif (preg_match('/^extra_max_(\d+)$/', (string) $key, $m)) {
-                $extraLocatieUpdates[(int) $m[1]] = max(0, (int) $value);
+            } elseif (preg_match('/^extra_(min|max)_(\d+)$/', (string) $key, $m)) {
+                $extraLocatieUpdates[(int) $m[2]][$m[1]] = max(0, (int) $value);
                 $written++;
             }
         }
@@ -761,14 +757,19 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
             $pdo->prepare($sql)->execute($params);
         }
 
-        foreach ($extraLocatieUpdates as $locatieExtraId => $max) {
+        foreach ($extraLocatieUpdates as $locatieExtraId => $waarden) {
             $bestaandStmt = $pdo->prepare(
-                'SELECT kastlocatie FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc'
+                'SELECT max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc'
             );
             $bestaandStmt->execute([':ean' => $eanNorm, ':loc' => $locatieExtraId]);
             $bestaand = $bestaandStmt->fetch();
 
-            setArtikelLocatieExtra($eanNorm, $locatieExtraId, $max, $bestaand['kastlocatie'] ?? null);
+            setArtikelLocatieExtra(
+                $eanNorm, $locatieExtraId,
+                $waarden['max'] ?? (int) ($bestaand['max_aantal'] ?? 0),
+                $bestaand['kastlocatie'] ?? null,
+                $waarden['min'] ?? null
+            );
         }
 
         if ($gebruikerNaam !== null) {
@@ -1124,24 +1125,24 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
         ? $data['lot_tracking'] : 'automatisch';
 
     try {
-        // Min_ik/min_hybok/min_kar
-        // bestaan niet meer (kamers hebben geen eigen minimum meer, zie
-        // artikelMinMax() in includes/voorraad.php) -- alleen min_berging
-        // blijft een echt reorder-minimum.
+        // min_ik/min_hybok/min_kar: optionele kamer-min (migratie 044).
         db()->prepare(
             'INSERT INTO artikelen
                 (ean, doos_ean, eenheden_per_doos, productnaam, gs1_raw, foto_link, categorie, besteltype,
-                 max_ik, max_hybok, max_kar, min_berging, max_berging,
+                 min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
                  locatie_ik, locatie_berging, locatie_hybok, artikelref, logistiek_code, producent, prijs, specs, lot_tracking)
              VALUES
                 (:ean, :doos_ean, :eenheden_per_doos, :naam, :gs1_raw, :foto, :cat, :besteltype,
-                 :max_ik, :max_hybok, :max_kar, :min_berging, :max_berging,
+                 :min_ik, :max_ik, :min_hybok, :max_hybok, :min_kar, :max_kar, :min_berging, :max_berging,
                  :loc_ik, :loc_berging, :loc_hybok, :artikelref, :logistiek_code, :producent, :prijs, :specs, :lot_tracking)'
         )->execute([
             ':ean' => $ean, ':doos_ean' => $doosEan, ':eenheden_per_doos' => $eenhedenPerDoos,
             ':naam' => $productnaam, ':gs1_raw' => $data['gs1_raw'] ?? null,
             ':foto' => $data['foto_link'] ?? null, ':cat' => $categorie,
             ':besteltype' => $data['besteltype'] ?? 'Automatisch',
+            ':min_ik' => max(0, (int) ($data['min_ik'] ?? 0)),
+            ':min_hybok' => max(0, (int) ($data['min_hybok'] ?? 0)),
+            ':min_kar' => max(0, (int) ($data['min_kar'] ?? 0)),
             ':max_ik' => (int) ($data['max_ik'] ?? 0),
             ':max_hybok' => (int) ($data['max_hybok'] ?? 0),
             ':max_kar' => (int) ($data['max_kar'] ?? 0),
@@ -1198,10 +1199,10 @@ function kopieerArtikelExtras(string $bronEan, string $nieuwEan): void {
               WHERE nieuw.ean = :nieuw'
         )->execute([':bron' => $bronEan, ':nieuw' => $nieuwEan]);
 
-        $stmt = db()->prepare('SELECT locatie_extra_id, max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean');
+        $stmt = db()->prepare('SELECT locatie_extra_id, min_aantal, max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean');
         $stmt->execute([':ean' => $bronEan]);
         foreach ($stmt->fetchAll() as $r) {
-            setArtikelLocatieExtra($nieuwEan, (int) $r['locatie_extra_id'], (int) $r['max_aantal'], $r['kastlocatie']);
+            setArtikelLocatieExtra($nieuwEan, (int) $r['locatie_extra_id'], (int) $r['max_aantal'], $r['kastlocatie'], (int) $r['min_aantal']);
         }
     } catch (Throwable $e) {
         logError('ARTIKEL_DUPLICEREN_ERROR', $nieuwEan, $e->getMessage());

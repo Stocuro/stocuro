@@ -449,9 +449,10 @@ function getMinMaxAdviesOverzicht(?string $alleenEan = null, bool $inclusiefAlle
  * (api/minmax_advies.php, POST), zie de bestandskop hierboven.
  *
  * Kamers (elke locatie behalve
- * 'berging', inclusief extra locaties) hebben geen minimum-kolom meer --
- * $min wordt voor die locaties genegeerd (alleen max_$slot resp.
- * extra_max_$id wordt geschreven). Alleen Berging schrijft nog beide.
+ * 'berging', inclusief extra locaties): het advies rekent alleen een max
+ * uit (dagvoorraad), dus alleen max_$slot resp. extra_max_$id wordt
+ * geschreven -- een handmatig ingestelde kamer-min (migratie 044) blijft
+ * ongemoeid. Alleen Berging schrijft beide.
  */
 function applyMinMaxAdvies(string $ean, string $locatie, int $min, int $max, ?string $gebruikerNaam = null): array {
     $min = max(0, $min);

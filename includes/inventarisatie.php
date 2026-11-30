@@ -1,0 +1,288 @@
+<?php
+/**
+ * Inventarisatie (Beheerder-takenscherm): één kast in één locatie
+ * leegscannen om in één keer vast te leggen hoe het HOORT te zijn.
+ *
+ * Verschil met de kastcontrole (includes/telling.php): de kastcontrole
+ * vergelijkt de scan met wat er volgens het systeem in de kast hoort te
+ * liggen en corrigeert de voorraad. De inventarisatie doet dat óók
+ * (verwerkTelling() wordt gewoon hergebruikt), maar legt daarnaast voor
+ * elk gescand product vast:
+ *   - de kastlocatie = de gekozen kast (een product heeft per locatie
+ *     maar één kastlocatie, dus een product dat eerder in een andere kast
+ *     stond wordt "verhuisd" -- de controlestap waarschuwt daarvoor);
+ *   - de max = het getelde aantal, tenzij in de controlestap aangepast.
+ * De min wordt alleen gezet als die in de controlestap is ingevuld (leeg =
+ * huidige min blijft staan), zie locatieHeeftGat() in voorraad.php.
+ *
+ * Twee stappen, zelfde scanblok:
+ *   1. inventarisatieVoorbeeld(): niets opslaan, alleen tonen wat er zou
+ *      veranderen (getelde aantallen, huidige max/kast, producten die wel
+ *      in deze kast geregistreerd staan maar niet gescand zijn).
+ *   2. verwerkInventarisatie(): alles opslaan in één DB-transactie.
+ *
+ * Niet-aangetroffen producten (kastlocatie = deze kast, niet gescand):
+ *   - "kastlocatie weghalen" aangevinkt -> kastlocatie wordt leeg gemaakt
+ *     VÓÓR de telling, dus de telling laat hun voorraad ongemoeid (ligt
+ *     kennelijk ergens anders);
+ *   - niet aangevinkt -> ze horen in deze kast maar zijn op: de telling
+ *     boekt hun voorraad op deze locatie naar 0 (zelfde gedrag als de
+ *     kastcontrole).
+ *
+ * De Kar is mobiel en heeft geen kastlocaties: daar is de inventarisatie
+ * de hele kar (verwerkTelling() zonder kast-scope, die dan ook
+ * laatst_geteld_op zet) en wordt alleen de max gezet.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/locaties.php';
+require_once __DIR__ . '/voorraad.php';
+require_once __DIR__ . '/transacties.php';
+require_once __DIR__ . '/telling.php';
+require_once __DIR__ . '/audit.php';
+
+function inventarisatieIsKar(string $locatie): bool {
+    return locatieSlotVoorNaam($locatie) === 'kar';
+}
+
+/** Valideert locatie + kast; geeft de genormaliseerde kast terug (null bij de Kar). */
+function inventarisatieValideer(string $locatie, ?string $kastlocatie): ?string {
+    if (!in_array($locatie, actieveLocatieNamen(), true)) {
+        throw new RuntimeException('Onbekende of inactieve locatie');
+    }
+    if (inventarisatieIsKar($locatie)) return null;
+    $kast = trim((string) $kastlocatie);
+    if ($kast === '') throw new RuntimeException('Kies of maak een kastlocatie');
+    if (mb_strlen($kast) > 100) throw new RuntimeException('Kastlocatie is te lang');
+    return $kast;
+}
+
+/** Huidige max voor één artikel op een locatie (vaste slot-kolom of artikel_locatie_extra). */
+function inventarisatieHuidigeMax(array $artikel, string $locatie): int {
+    return artikelMinMax($artikel, $locatie)[1];
+}
+
+function inventarisatieHuidigeMin(array $artikel, string $locatie): int {
+    return artikelMinMax($artikel, $locatie)[0];
+}
+
+/** Kastlocatie zoals opgeslagen (leeg bij de Kar, i.p.v. de weergavetekst van artikelKastlocatie()). */
+function inventarisatieHuidigeKast(array $artikel, string $locatie): string {
+    if (inventarisatieIsKar($locatie)) return '';
+    return artikelKastlocatie($artikel, $locatie);
+}
+
+/**
+ * Schrijft min, max en/of kastlocatie voor één artikel op één locatie.
+ * $max/$min === null laat die ongemoeid; $kast === false laat de
+ * kastlocatie ongemoeid, null/'' maakt hem leeg.
+ */
+function inventarisatieZet(string $ean, string $locatie, ?int $max, string|null|false $kast, ?int $min = null): void {
+    $slot = locatieSlotVoorNaam($locatie);
+    if ($slot === null) {
+        $id = locatieExtraIdVoorNaam($locatie);
+        if ($id === null) throw new RuntimeException('Onbekende locatie');
+        $huidig = artikelLocatieExtraCache()[$ean][$locatie] ?? ['max' => 0, 'kast' => ''];
+        $nieuweKast = $kast === false ? ($huidig['kast'] !== '' ? $huidig['kast'] : null) : (($kast ?? '') !== '' ? $kast : null);
+        setArtikelLocatieExtra($ean, $id, $max ?? $huidig['max'], $nieuweKast, $min);
+        artikelLocatieExtraCache(true);
+        return;
+    }
+
+    $sets = [];
+    $params = [':ean' => $ean];
+    if ($max !== null) {
+        $sets[] = 'max_' . $slot . ' = :max';
+        $params[':max'] = max(0, $max);
+    }
+    if ($min !== null) {
+        $sets[] = 'min_' . $slot . ' = :min';
+        $params[':min'] = max(0, $min);
+    }
+    if ($kast !== false && $slot !== 'kar') {
+        $sets[] = 'locatie_' . $slot . ' = :kast';
+        $params[':kast'] = ($kast ?? '') !== '' ? $kast : null;
+    }
+    if (!$sets) return;
+    db()->prepare('UPDATE artikelen SET ' . implode(', ', $sets) . ' WHERE ean = :ean')->execute($params);
+}
+
+/**
+ * Stap 1: wat zou er veranderen? Slaat niets op.
+ *
+ * Onbekende regels zonder omschrijving -> zelfde 'onbekend'-antwoord als
+ * verwerkTelling(), zodat de frontend hetzelfde omschrijvingenpaneel kan
+ * tonen. Onbekende regels MET omschrijving worden pas bij stap 2
+ * aangemaakt; hier staan ze als 'nieuweArtikelen' (max = getelde aantal).
+ */
+function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $gs1RawBlock, array $omschrijvingen = []): array {
+    $kast = inventarisatieValideer($locatie, $kastlocatie);
+
+    $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
+    $split = splitsBekendOnbekend($lines);
+
+    $ontbrekend = ontbrekendeOmschrijvingen($split['onbekend'], $omschrijvingen);
+    if (!empty($ontbrekend)) {
+        return ['success' => false, 'onbekend' => true, 'onbekendeRegels' => $ontbrekend];
+    }
+
+    $artikelen = artikelenMap();
+    $geteld = [];
+    foreach ($split['bekend'] as $item) {
+        $ean = (string) $item['artikel']['ean'];
+        $geteld[$ean] = ($geteld[$ean] ?? 0) + (int) $item['artikel']['hoeveelheid'];
+    }
+
+    $systeem = [];
+    foreach (voorraadStatus() as $r) {
+        if ($r['locatie'] === $locatie) $systeem[(string) $r['ean']] = (int) $r['huidig'];
+    }
+
+    $regels = [];
+    foreach ($geteld as $ean => $aantal) {
+        $ean = (string) $ean;
+        $artikel = $artikelen[$ean] ?? null;
+        if ($artikel === null) continue;
+        $huidigeKast = inventarisatieHuidigeKast($artikel, $locatie);
+        $regels[] = [
+            'ean' => $ean,
+            'naam' => $artikel['productnaam'],
+            'geteld' => $aantal,
+            'huidigeMin' => inventarisatieHuidigeMin($artikel, $locatie),
+            'huidigeMax' => inventarisatieHuidigeMax($artikel, $locatie),
+            'huidigeKast' => $huidigeKast,
+            'andereKast' => $kast !== null && $huidigeKast !== '' && $huidigeKast !== $kast,
+            'systeemVoorraad' => $systeem[$ean] ?? 0,
+        ];
+    }
+    $regels = sorteerArtikelRijen($regels, $artikelen);
+
+    $nietAangetroffen = [];
+    if ($kast !== null) {
+        foreach ($artikelen as $ean => $artikel) {
+            $ean = (string) $ean;
+            if (isset($geteld[$ean])) continue;
+            if (artikelKastlocatie($artikel, $locatie) !== $kast) continue;
+            $nietAangetroffen[] = [
+                'ean' => $ean,
+                'naam' => $artikel['productnaam'],
+                'huidigeMax' => inventarisatieHuidigeMax($artikel, $locatie),
+                'systeemVoorraad' => $systeem[$ean] ?? 0,
+            ];
+        }
+        $nietAangetroffen = sorteerArtikelRijen($nietAangetroffen, $artikelen);
+    }
+
+    $nieuw = [];
+    foreach ($split['onbekend'] as $item) {
+        $sleutel = trim($item['line']);
+        $oms = trim((string) ($omschrijvingen[$sleutel] ?? ''));
+        $id = $item['parsed']['ean'] !== '' ? $item['parsed']['ean'] : $sleutel;
+        if (!isset($nieuw[$id])) $nieuw[$id] = ['code' => $id, 'omschrijving' => $oms, 'geteld' => 0];
+        $nieuw[$id]['geteld']++;
+    }
+
+    return [
+        'success' => true,
+        'locatie' => $locatie,
+        'kastlocatie' => $kast,
+        'isKar' => $kast === null,
+        'regels' => $regels,
+        'nietAangetroffen' => $nietAangetroffen,
+        'nieuweArtikelen' => array_values($nieuw),
+    ];
+}
+
+/**
+ * Stap 2: opslaan. $maxPerEan: ean -> max uit de controlestap (ontbreekt
+ * een ean, dan geldt het getelde aantal). $minPerEan: ean -> min (alleen
+ * ingevulde velden; ontbreekt een ean, dan blijft de min staan). $weghalen: eans uit
+ * 'nietAangetroffen' waarvan de kastlocatie leeg moet.
+ *
+ * Alles in één transactie: geeft de telling een 'onbekend'/'lotOntbrekend'
+ * terug (frontend vraagt dan om aanvulling en dient opnieuw in), dan
+ * wordt alles teruggedraaid zodat er geen half verwerkte inventarisatie
+ * achterblijft.
+ */
+function verwerkInventarisatie(
+    string $locatie, ?string $kastlocatie, string $gs1RawBlock, string $gebruikerNaam,
+    array $omschrijvingen = [], array $lotInvoer = [], array $maxPerEan = [], array $weghalen = [],
+    array $minPerEan = []
+): array {
+    $kast = inventarisatieValideer($locatie, $kastlocatie);
+    foreach ($minPerEan as $ean => $min) {
+        $max = $maxPerEan[$ean] ?? null;
+        if ($max !== null && (int) $min > (int) $max) {
+            throw new RuntimeException('De min mag niet hoger zijn dan de max');
+        }
+    }
+
+    $pdo = db();
+    $eigenTransactie = !$pdo->inTransaction();
+    if ($eigenTransactie) $pdo->beginTransaction();
+
+    try {
+        $artikelen = artikelenMap();
+
+        // 1. Kastlocatie van de gescande (bekende) producten alvast op deze
+        //    kast zetten, zodat verwerkTelling() ze niet als "hoort in een
+        //    andere kast" overslaat en ze aan de systeemkant meetelt.
+        $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
+        $gescand = [];
+        foreach (splitsBekendOnbekend($lines)['bekend'] as $item) {
+            $gescand[(string) $item['artikel']['ean']] = true;
+        }
+        if ($kast !== null) {
+            foreach (array_keys($gescand) as $ean) {
+                inventarisatieZet((string) $ean, $locatie, null, $kast);
+            }
+            // 2. Niet-aangetroffen producten waarvan de kast weg moet --
+            //    vóór de telling, dan blijft hun voorraad ongemoeid.
+            $weggehaald = 0;
+            foreach ($weghalen as $ean) {
+                $ean = (string) $ean;
+                $artikel = $artikelen[$ean] ?? null;
+                if ($artikel === null || isset($gescand[$ean])) continue;
+                if (artikelKastlocatie($artikel, $locatie) !== $kast) continue;
+                inventarisatieZet($ean, $locatie, null, null);
+                $weggehaald++;
+            }
+        }
+
+        // 3. Voorraad boeken via de gewone kastcontrole-logica.
+        $telling = verwerkTelling($locatie, $gs1RawBlock, $gebruikerNaam, $omschrijvingen, $kast, $lotInvoer, 'Inventarisatie');
+        if (empty($telling['success'])) {
+            if ($eigenTransactie) $pdo->rollBack();
+            artikelLocatieExtraCache(true);
+            return $telling;
+        }
+
+        // 4. Max (en kast, ook voor net aangemaakte artikelen) vastleggen.
+        $maxGezet = [];
+        foreach ($telling['regels'] as $regel) {
+            if ((int) $regel['geteld'] <= 0) continue;
+            $ean = (string) $regel['ean'];
+            $max = array_key_exists($ean, $maxPerEan) ? max(0, (int) $maxPerEan[$ean]) : (int) $regel['geteld'];
+            $min = array_key_exists($ean, $minPerEan) && $minPerEan[$ean] !== null && $minPerEan[$ean] !== ''
+                ? max(0, (int) $minPerEan[$ean]) : null;
+            inventarisatieZet($ean, $locatie, $max, $kast ?? false, $min);
+            $maxGezet[] = ['ean' => $ean, 'naam' => $regel['naam'], 'max' => $max, 'min' => $min];
+        }
+
+        $details = 'Locatie ' . $locatie . ($kast !== null ? ', kast ' . $kast : '')
+            . ': ' . count($maxGezet) . ' product(en) max/kastlocatie gezet'
+            . ($kast !== null && !empty($weggehaald) ? ', ' . $weggehaald . ' kastlocatie(s) weggehaald' : '')
+            . ', ' . $telling['verwerkt'] . ' voorraadcorrectie(s).';
+        logAudit($gebruikerNaam, 'Inventarisatie', 'locatie', $locatie, $details);
+
+        if ($eigenTransactie) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($eigenTransactie && $pdo->inTransaction()) $pdo->rollBack();
+        artikelLocatieExtraCache(true);
+        throw $e;
+    }
+
+    return $telling + ['maxGezet' => $maxGezet, 'weggehaald' => $weggehaald ?? 0];
+}
