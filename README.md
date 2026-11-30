@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.49 — Rename cabinets under Admin → Locations.** A new Cabinets
+  section lists the cabinets per location with their number of products.
+  Renaming a cabinet only applies within its location, updates the
+  cabinet location of every product in it and keeps its last count date.
+  Renaming to a name that already exists in that location merges the two
+  (after confirmation; the most recent count date is kept).
 - **v1.0.48 — Storage managed by Logistics for Automatisch products.** New
   option on the storage location (Admin → Locations): "Automatisch
   products are managed by Logistics". When on, the storage stock of

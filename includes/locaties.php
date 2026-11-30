@@ -395,6 +395,100 @@ function kastLaatstGeteldMap(): array {
     return $map;
 }
 
+/**
+ * Waar staat de kastlocatie van een locatie opgeslagen? Vast slot: kolom
+ * op artikelen; extra locatie: artikel_locatie_extra.kastlocatie.
+ * @return array{tabel:string, kolom:string, waar:string, params:array}|null
+ */
+function kastOpslag(string $locatieNaam): ?array {
+    $slot = locatieSlotVoorNaam($locatieNaam);
+    if ($slot !== null) {
+        if (!in_array($slot, ['ik', 'hybok', 'kar', 'berging'], true)) return null;
+        return ['tabel' => 'artikelen', 'kolom' => 'locatie_' . $slot, 'waar' => '1 = 1', 'params' => []];
+    }
+    $id = locatieExtraIdVoorNaam($locatieNaam);
+    if ($id === null) return null;
+    return ['tabel' => 'artikel_locatie_extra', 'kolom' => 'kastlocatie', 'waar' => 'locatie_extra_id = :loc', 'params' => [':loc' => $id]];
+}
+
+/**
+ * Beheer -> Locaties: alle kasten per actieve locatie, met het aantal
+ * producten dat er een kastlocatie heeft. Bewust ALLE producten (ook
+ * Automatisch in een door Logistiek beheerd magazijn) -- dit is het
+ * naambeheer, niet de tellijst.
+ * @return list<array{locatie:string, kasten:list<array{naam:string, aantal:int}>}>
+ */
+function kastenOverzicht(): array {
+    $result = [];
+    foreach (actieveLocatieNamen() as $locatie) {
+        $o = kastOpslag($locatie);
+        if ($o === null) continue;
+        $stmt = db()->prepare(
+            "SELECT {$o['kolom']} AS naam, COUNT(*) AS aantal FROM {$o['tabel']}
+             WHERE {$o['waar']} AND {$o['kolom']} IS NOT NULL AND {$o['kolom']} <> ''
+             GROUP BY {$o['kolom']}"
+        );
+        $stmt->execute($o['params']);
+        $kasten = array_map(fn($r) => ['naam' => (string) $r['naam'], 'aantal' => (int) $r['aantal']], $stmt->fetchAll());
+        usort($kasten, fn($a, $b) => strnatcasecmp($a['naam'], $b['naam']));
+        $result[] = ['locatie' => $locatie, 'kasten' => $kasten];
+    }
+    return $result;
+}
+
+/**
+ * Hernoemt een kast binnen ÉÉN locatie (Kast 1 op de ene kamer is niet
+ * Kast 1 op de andere): de kastlocatie van elk product op die locatie, en
+ * de teldatum in kast_tellingen. Bestaat de nieuwe naam al op deze
+ * locatie, dan worden de twee kasten samengevoegd (de recentste teldatum
+ * blijft staan).
+ */
+function hernoemKast(string $locatieNaam, string $oud, string $nieuw, ?string $gebruikerNaam = null): array {
+    $oud = trim($oud);
+    $nieuw = trim($nieuw);
+    if ($oud === '' || $nieuw === '') return ['success' => false, 'error' => 'Oude en nieuwe kastnaam zijn verplicht'];
+    if (mb_strlen($nieuw) > 100) return ['success' => false, 'error' => 'Kastnaam is te lang'];
+    if ($oud === $nieuw) return ['success' => true, 'aantal' => 0];
+    $o = kastOpslag($locatieNaam);
+    if ($o === null) return ['success' => false, 'error' => 'Onbekende locatie'];
+
+    $pdo = db();
+    $bestondAl = $pdo->prepare("SELECT COUNT(*) FROM {$o['tabel']} WHERE {$o['waar']} AND {$o['kolom']} = :nieuw");
+    $bestondAl->execute($o['params'] + [':nieuw' => $nieuw]);
+    $samengevoegd = (int) $bestondAl->fetchColumn() > 0;
+
+    $eigen = !$pdo->inTransaction();
+    if ($eigen) $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("UPDATE {$o['tabel']} SET {$o['kolom']} = :nieuw WHERE {$o['waar']} AND {$o['kolom']} = :oud");
+        $stmt->execute($o['params'] + [':nieuw' => $nieuw, ':oud' => $oud]);
+        $aantal = $stmt->rowCount();
+
+        $sleutel = locatieSleutel($locatieNaam);
+        if ($sleutel !== null) {
+            $data = $pdo->prepare('SELECT kastlocatie, laatst_geteld_op FROM kast_tellingen WHERE locatie_sleutel = :s AND kastlocatie IN (:oud, :nieuw)');
+            $data->execute([':s' => $sleutel, ':oud' => $oud, ':nieuw' => $nieuw]);
+            $datums = array_column($data->fetchAll(), 'laatst_geteld_op');
+            if ($datums) {
+                $pdo->prepare('DELETE FROM kast_tellingen WHERE locatie_sleutel = :s AND kastlocatie IN (:oud, :nieuw)')
+                    ->execute([':s' => $sleutel, ':oud' => $oud, ':nieuw' => $nieuw]);
+                $pdo->prepare('INSERT INTO kast_tellingen (locatie_sleutel, kastlocatie, laatst_geteld_op) VALUES (:s, :k, :t)')
+                    ->execute([':s' => $sleutel, ':k' => $nieuw, ':t' => max($datums)]);
+            }
+        }
+        if ($gebruikerNaam !== null) {
+            logAudit($gebruikerNaam, 'kast_hernoemd', 'locatie', $locatieNaam,
+                "\"$oud\" -> \"$nieuw\" ($aantal product(en)" . ($samengevoegd ? ', samengevoegd' : '') . ')');
+        }
+        if ($eigen) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($eigen && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    artikelLocatieExtraCache(true);
+    return ['success' => true, 'aantal' => $aantal, 'samengevoegd' => $samengevoegd];
+}
+
 function zetLaatstGeteld(string $locatieNaam, string $tijdstempel): void {
     $slot = locatieSlotVoorNaam($locatieNaam);
     if ($slot !== null) {

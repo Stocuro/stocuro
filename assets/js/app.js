@@ -1230,6 +1230,11 @@ const TRANSLATIONS = {
     bvLogistiek: 'Automatisch products: {berging} is managed by Logistics and always has enough.',
     lcAdditional: 'Additional location',
     lcAddNew: 'Add a new location',
+    lcKastenTitel: 'Cabinets',
+    lcKastenHint: 'Cabinets per location. A cabinet name belongs to its location: renaming Cabinet 1 in one room does not affect Cabinet 1 in another. Renaming changes the cabinet location of every product in it and keeps its last count date. New cabinets are created via Stock-take (Admin tasks) or on the product page.',
+    lcKastenGeen: 'No cabinets yet.',
+    lcKastProducten: 'Products',
+    lcKastSamenvoegen: 'Cabinet "{nieuw}" already exists in {locatie}. Merge "{oud}" into it?',
     lcNamePlaceholder: 'e.g. Room C',
     lcAddButton: 'Add location',
 
@@ -2275,6 +2280,11 @@ const TRANSLATIONS = {
     bvLogistiek: 'Automatisch-producten: {berging} wordt door Logistiek beheerd en heeft altijd genoeg.',
     lcAdditional: 'Extra locatie',
     lcAddNew: 'Nieuwe locatie toevoegen',
+    lcKastenTitel: 'Kasten',
+    lcKastenHint: 'Kasten per locatie. Een kastnaam hoort bij zijn locatie: Kast 1 hernoemen op de ene kamer verandert niets aan Kast 1 op een andere. Hernoemen past de kastlocatie van elk product in die kast aan en houdt de laatste teldatum vast. Nieuwe kasten maak je via Inventarisatie (Beheerder-taken) of op de productpagina.',
+    lcKastenGeen: 'Nog geen kasten.',
+    lcKastProducten: 'Producten',
+    lcKastSamenvoegen: 'Kast "{nieuw}" bestaat al op {locatie}. "{oud}" daarmee samenvoegen?',
     lcNamePlaceholder: 'bijv. Kamer C',
     lcAddButton: 'Locatie toevoegen',
 
@@ -10845,6 +10855,63 @@ function renderStamgegevens(procedures, categorieen) {
 //. Alleen beheerder. Zie includes/locaties.php voor de
 // beperking (vier vaste slots, geen onbeperkt aantal locaties).
 // -----------------------------------------------------------------
+// Beheer -> Locaties, blok Kasten: per locatie de kasten met het aantal
+// producten, elk hernoembaar (api/locaties.php actie 'kast_hernoemen', zie
+// hernoemKast() in includes/locaties.php). Een kastnaam hoort bij zijn
+// locatie, dus hernoemen geldt alleen binnen die locatie.
+function laadKastenBeheer() {
+  fetch('api/locaties.php?actie=kasten', { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      const paneel = document.getElementById('lcKastenPaneel');
+      if (!paneel) return;
+      if (!Array.isArray(data)) { paneel.innerHTML = '<p class="empty">' + escapeHtml((data && data.error) || t('hwLoadError')) + '</p>'; return; }
+      let html = '';
+      data.forEach(function (loc) {
+        html += '<div class="section-subtitle" style="margin-top:1rem;">📍 ' + escapeHtml(loc.locatie) + '</div>';
+        if (loc.kasten.length === 0) { html += '<p class="empty">' + t('lcKastenGeen') + '</p>'; return; }
+        html += '<table><tr><th>' + t('tkHerTellenKastLabel') + '</th><th>' + t('lcKastProducten') + '</th><th></th></tr>';
+        loc.kasten.forEach(function (k) {
+          html += '<tr><td><input type="text" class="lc-kast-naam" maxlength="100" value="' + escapeAttr(k.naam) + '" data-locatie="' + escapeAttr(loc.locatie) + '" data-oud="' + escapeAttr(k.naam) + '"></td>'
+            + '<td>' + k.aantal + '</td>'
+            + '<td><button class="action-btn lc-kast-opslaan">' + t('save') + '</button> <span class="lc-kast-status form-hint"></span></td></tr>';
+        });
+        html += '</table>';
+      });
+      paneel.innerHTML = html;
+      paneel.querySelectorAll('.lc-kast-opslaan').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const rij = this.closest('tr');
+          const input = rij.querySelector('.lc-kast-naam');
+          const status = rij.querySelector('.lc-kast-status');
+          const locatie = input.getAttribute('data-locatie');
+          const oud = input.getAttribute('data-oud');
+          const nieuw = input.value.trim();
+          if (!nieuw || nieuw === oud) return;
+          const locData = data.find(function (l) { return l.locatie === locatie; });
+          const bestaat = locData && locData.kasten.some(function (k) { return k.naam === nieuw; });
+          if (bestaat && !confirm(tf('lcKastSamenvoegen', { nieuw: nieuw, oud: oud, locatie: locatie }))) return;
+          btn.disabled = true;
+          apiPost('api/locaties.php', { actie: 'kast_hernoemen', locatie: locatie, oud: oud, nieuw: nieuw }, function (res) {
+            if (res && res.success === false) {
+              btn.disabled = false;
+              status.textContent = res.error || t('somethingWrong');
+              return;
+            }
+            laadKastenBeheer();
+          }, function (err) {
+            btn.disabled = false;
+            status.textContent = err.error || t('somethingWrong');
+          });
+        });
+      });
+    })
+    .catch(function () {
+      const paneel = document.getElementById('lcKastenPaneel');
+      if (paneel) paneel.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>';
+    });
+}
+
 function showLocatiesBeheer() {
   setRoute('locaties');
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
@@ -10881,8 +10948,14 @@ function renderLocatiesBeheer(locRows) {
   html += '<div class="form-group"><label>' + t('colName') + '</label><input type="text" id="locNieuweNaam" placeholder="' + escapeAttr(t('lcNamePlaceholder')) + '"></div>';
   html += '<div class="edit-actions"><button class="edit-save" id="locToevoegenBtn">' + t('lcAddButton') + '</button></div>';
 
+  // Kasten per locatie (hernoemen), los geladen -- zie laadKastenBeheer().
+  html += '<div class="section-title" style="margin-top:2rem;">' + t('lcKastenTitel') + '</div>';
+  html += '<p class="form-hint">' + t('lcKastenHint') + '</p>';
+  html += '<div id="lcKastenPaneel"><p class="form-hint">' + t('loading') + '</p></div>';
+
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
+  laadKastenBeheer();
 
   const errorEl = document.getElementById('formError');
 
