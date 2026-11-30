@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.51 — Check sizes in the product name against the properties.**
+  While editing a product or adding one, a warning appears under the name
+  when the sizes in it (diameter x length x shaft, French size, length in
+  cm) don't match the filled-in properties — catching typos such as
+  "3.0mm x 1200mm". Existing products with a mismatch appear under
+  Incomplete product data on the admin Tasks screen ("Name and sizes
+  differ").
 - **v1.0.50 — Brand / product line field.** Products get a separate
   "Brand / product line" field next to the manufacturer (migration 049):
   the manufacturer is the company (BD, Medtronic), the brand is the

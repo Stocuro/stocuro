@@ -67,10 +67,56 @@ function artikelLocatieExtraCompleetheid(): array {
 }
 
 /**
+ * Vergelijkt de maten in een productnaam met de ingevulde eigenschappen
+ * (specs) en geeft per afwijking een korte omschrijving terug. Bedoeld om
+ * tikfouten zoals "3.0mm x 1200mm" (eigenschap 40) te vangen. Zelfde
+ * regels als naamMatenAfwijkingen() in assets/js/app.js (live waarschuwing
+ * op het bewerkscherm) -- houd die twee gelijk.
+ *
+ * Herkent in de naam:
+ *   - "D x L" met optioneel "x S": diameter (mm), lengte (mm, of cm -> mm)
+ *     en schachtlengte (cm), bijv. "5.0mm x 40mm x 135cm", "6 x 40 mm";
+ *   - een French-maat "6F"/"2.6Fr" (alleen als er precies één is);
+ *   - zonder "D x L": precies één "NNcm" als lengte van een katheter/
+ *     sheath/voerdraad.
+ * Alleen eigenschappen die er zijn en één getal bevatten worden vergeleken
+ * (een bereik als "2.5 - 3.0" wordt overgeslagen).
+ *
+ * @return list<string>
+ */
+function naamMatenAfwijkingen(string $naam, array $specs): array {
+    $getal = function ($v): ?float {
+        $v = trim(str_replace(',', '.', (string) $v));
+        return preg_match('/^\d*\.?\d+$/', $v) ? (float) $v : null;
+    };
+    $afw = [];
+    $vergelijk = function (string $wat, ?float $inNaam, $spec) use (&$afw, $getal) {
+        $s = $getal($spec);
+        if ($inNaam === null || $s === null) return;
+        if (abs($inNaam - $s) > 0.001) $afw[] = "$wat: naam " . rtrim(rtrim(number_format($inNaam, 2, '.', ''), '0'), '.') . ", eigenschap " . trim((string) $spec);
+    };
+    $n = str_replace(',', '.', $naam);
+    $num = '(\d*\.?\d+)';
+    if (preg_match("/$num\s*(mm)?\s*x\s*$num\s*(mm|cm)?(?:\s*x\s*$num\s*cm)?/i", $n, $m)) {
+        $vergelijk('diameter', (float) $m[1], $specs['diameter_mm'] ?? null);
+        $lengte = (float) $m[3];
+        if (strtolower($m[4] ?? '') === 'cm') $lengte *= 10;
+        $vergelijk('lengte', $lengte, $specs['lengte_mm'] ?? null);
+        if (isset($m[5]) && $m[5] !== '') $vergelijk('schacht', (float) $m[5], $specs['schacht_cm'] ?? null);
+    } elseif (preg_match_all("/$num\s*cm\b/i", $n, $cm) === 1) {
+        $vergelijk('lengte', (float) $cm[1][0], $specs['lengte_cm'] ?? null);
+    }
+    if (preg_match_all("/(?<![\w.])$num\s*Fr?\b/", $n, $fr) === 1) {
+        $vergelijk('French', (float) $fr[1][0], $specs['sheath_fr'] ?? $specs['french_size'] ?? null);
+    }
+    return $afw;
+}
+
+/**
  * @return array<int, array{ean:string, naam:string, ontbrekend:array<int,string>}>
  *         'ontbrekend' bevat een subset van:
  *         producent, foto, minMax, kastlocatie, houdbaarheid, prijs,
- *         categorie, doosInconsistent.
+ *         categorie, doosInconsistent, naamMaten.
  */
 function getOnvolledigeProducten(): array {
     // Min_ik/min_hybok/min_kar bestaan
@@ -78,7 +124,7 @@ function getOnvolledigeProducten(): array {
     // hieronder checkt voor kamers dus alleen nog max, en voor Berging
     // (die wél een echt reorder-minimum heeft) blijft min meetellen.
     $artikelen = db()->query(
-        "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos,
+        "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos, specs,
                 min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar
          FROM artikelen ORDER BY productnaam"
@@ -125,6 +171,11 @@ function getOnvolledigeProducten(): array {
         $heeftDoosEan = !empty($a['doos_ean']);
         $heeftEenhedenPerDoos = !empty($a['eenheden_per_doos']);
         if ($heeftDoosEan !== $heeftEenhedenPerDoos) $ontbrekend[] = 'doosInconsistent';
+
+        // Maten in de naam wijken af van de eigenschappen (bijv. "1200mm"
+        // in de naam, 40 als eigenschap) -- zie naamMatenAfwijkingen().
+        $specs = !empty($a['specs']) ? (json_decode((string) $a['specs'], true) ?: []) : [];
+        if (naamMatenAfwijkingen((string) $a['productnaam'], $specs)) $ontbrekend[] = 'naamMaten';
 
         if (!empty($ontbrekend)) {
             $result[] = ['ean' => $ean, 'naam' => $a['productnaam'], 'ontbrekend' => $ontbrekend];

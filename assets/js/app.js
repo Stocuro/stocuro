@@ -676,7 +676,7 @@ const TRANSLATIONS = {
     tkGoOnbekend: 'Go to Unknown Products',
     tkKeerGezien: 'Times seen',
     tkOnvolledig: '📋 Incomplete product data',
-    tkOnvolledigHint: 'Products missing information such as manufacturer, photo, min/max, cabinet location, expiry data, price, category, or box packaging setup.',
+    tkOnvolledigHint: 'Products missing information such as manufacturer, photo, min/max, cabinet location, expiry data, price, category, box packaging setup, or sizes in the name that differ from the properties.',
     tkOnvolledigGeen: 'Every product has its essential information filled in.',
     tkOntbrekendeVelden: 'Missing fields',
     tkVeld_producent: 'Manufacturer',
@@ -687,6 +687,8 @@ const TRANSLATIONS = {
     tkVeld_prijs: 'Price',
     tkVeld_categorie: 'Category',
     tkVeld_doosInconsistent: 'Box packaging incomplete',
+    tkVeld_naamMaten: 'Name and sizes differ',
+    nmWaarschuwing: 'The sizes in the name do not match the properties: {lijst}. Check for a typo.',
 
     // Stocktake (telling)
     tlTitle: '🗒️ Stock Count — ',
@@ -1793,7 +1795,7 @@ const TRANSLATIONS = {
     tkGoOnbekend: 'Naar Onbekende Producten',
     tkKeerGezien: 'Keer gezien',
     tkOnvolledig: '📋 Onvolledige productgegevens',
-    tkOnvolledigHint: 'Producten waar informatie ontbreekt zoals producent, foto, min/max, kastlocatie, houdbaarheidsdata, prijs, categorie of doosverpakking-instellingen.',
+    tkOnvolledigHint: 'Producten waar informatie ontbreekt zoals producent, foto, min/max, kastlocatie, houdbaarheidsdata, prijs, categorie, doosverpakking-instellingen, of maten in de naam die niet kloppen met de eigenschappen.',
     tkOnvolledigGeen: 'Elk product heeft zijn essentiële informatie ingevuld.',
     tkOntbrekendeVelden: 'Ontbrekende velden',
     tkVeld_producent: 'Producent',
@@ -1804,6 +1806,8 @@ const TRANSLATIONS = {
     tkVeld_prijs: 'Prijs',
     tkVeld_categorie: 'Categorie',
     tkVeld_doosInconsistent: 'Doosverpakking onvolledig',
+    tkVeld_naamMaten: 'Naam en maten verschillen',
+    nmWaarschuwing: 'De maten in de naam kloppen niet met de eigenschappen: {lijst}. Controleer op een tikfout.',
 
     tlTitle: '🗒️ Voorraadtelling — ',
     tlHint: 'Loop deze locatie fysiek langs en scan elk aanwezig exemplaar, één scan per stuk (scan een product 3 keer als er 3 stuks zijn). Alles wat je niet scant wordt als nul beschouwd.',
@@ -5290,6 +5294,7 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
   // --- Identificatie: naam, categorie, GS1-barcode, artikelnummer, EAN. ---
   html += '<div class="edit-section-box"><div class="section-title">' + t('peSectionIdentification') + '</div><div class="edit-grid">';
   html += '<div class="form-group"><label>' + t('apProductName') + '</label><input type="text" data-key="productnaam" value="' + escapeAttr(veld('productnaam')) + '" required></div>';
+  html += '<div id="peNaamMatenWaarschuwing" class="login-error" style="display:none;background:#fff3cd;color:#856404;"></div>';
   html += '<div class="form-group"><label>' + t('apCategory') + '</label><select id="peCategorieSelect" data-key="categorie">' + catOptionsHtml + '</select></div>';
   html += '<div class="form-group"><label>' + t('colArticleNumber') + '</label><input type="text" data-key="artikelref" value="' + escapeAttr(veld('artikelref')) + '"></div>';
   html += '</div>';
@@ -5439,6 +5444,7 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
   // Eigenschapsvelden staan meteen in de initiële HTML, dus meteen
   // toggles wiren -- niet pas bij de eerste categoriewissel.
   wireSpecSelectToggles(document.getElementById('peSpecsContainer'));
+  wireNaamMatenControle('input[data-key="productnaam"]', 'peSpecsContainer', 'data-key', 'data-key-nieuwvoor', 'peNaamMatenWaarschuwing');
 
   // Categorie is nu bewerkbaar (zie ARTIKEL_EDIT_FIELDS in
   // includes/artikelen.php) -- bij een wisseling de specificatievelden
@@ -10345,6 +10351,81 @@ const CATEGORIE_FALLBACK = ['Stent', 'Voerdraad', 'Embolisatie', 'Sheath', 'Ball
 // categorie/eigenschap, of het allereerste product in deze categorie),
 // dan gewoon een tekstveld -- een dropdown met alleen "Nieuwe
 // toevoegen" erin zou de eerste invoer alleen maar omslachtiger maken.
+// Controle bij invoer: maten in de productnaam vs. de eigenschappen.
+// Zelfde regels als naamMatenAfwijkingen() in includes/compleetheid.php
+// (die voedt de Beheerder-taak "Naam en maten verschillen") -- houd gelijk.
+function naamMatenAfwijkingen(naam, specs) {
+  function getal(v) {
+    v = String(v === undefined || v === null ? '' : v).replace(',', '.').trim();
+    return /^\d*\.?\d+$/.test(v) ? parseFloat(v) : null;
+  }
+  const afw = [];
+  function vergelijk(wat, inNaam, spec) {
+    const sp = getal(spec);
+    if (inNaam === null || sp === null) return;
+    if (Math.abs(inNaam - sp) > 0.001) afw.push(wat + ': ' + inNaam + ' ≠ ' + String(spec).trim());
+  }
+  const n = String(naam || '').replace(/,/g, '.');
+  const num = '(\\d*\\.?\\d+)';
+  const m = n.match(new RegExp(num + '\\s*(mm)?\\s*x\\s*' + num + '\\s*(mm|cm)?(?:\\s*x\\s*' + num + '\\s*cm)?', 'i'));
+  if (m) {
+    vergelijk('diameter', parseFloat(m[1]), specs.diameter_mm);
+    let lengte = parseFloat(m[3]);
+    if ((m[4] || '').toLowerCase() === 'cm') lengte *= 10;
+    vergelijk('lengte', lengte, specs.lengte_mm);
+    if (m[5]) vergelijk('schacht', parseFloat(m[5]), specs.schacht_cm);
+  } else {
+    const cm = n.match(new RegExp(num + '\\s*cm\\b', 'gi')) || [];
+    if (cm.length === 1) vergelijk('lengte', parseFloat(cm[0]), specs.lengte_cm);
+  }
+  const fr = [];
+  const frRe = new RegExp('(?:^|[^\\w.])' + num + '\\s*Fr?\\b', 'g');
+  let f;
+  while ((f = frRe.exec(n)) !== null) fr.push(parseFloat(f[1]));
+  if (fr.length === 1) vergelijk('French', fr[0], specs.sheath_fr !== undefined ? specs.sheath_fr : specs.french_size);
+  return afw;
+}
+
+// Leest de eigenschapsvelden uit een container (select met "__nieuw__" ->
+// waarde uit het companion-tekstveld).
+function leesSpecVelden(container, keyAttr, nieuwAttr) {
+  const specs = {};
+  if (!container) return specs;
+  container.querySelectorAll('[' + keyAttr + ']').forEach(function (el) {
+    const key = el.getAttribute(keyAttr);
+    let v = el.value;
+    if (v === '__nieuw__') {
+      const comp = container.querySelector('[' + nieuwAttr + '="' + key + '"]');
+      v = comp ? comp.value : '';
+    }
+    specs[key] = v;
+  });
+  return specs;
+}
+
+// Live waarschuwing onder de productnaam; luistert op #content zodat ook
+// opnieuw gerenderde eigenschapsvelden (andere categorie) meetellen.
+function wireNaamMatenControle(naamSelector, containerId, keyAttr, nieuwAttr, uitvoerId) {
+  function controleer() {
+    const uit = document.getElementById(uitvoerId);
+    const naamEl = document.querySelector(naamSelector);
+    if (!uit || !naamEl) return;
+    const afw = naamMatenAfwijkingen(naamEl.value, leesSpecVelden(document.getElementById(containerId), keyAttr, nieuwAttr));
+    uit.style.display = afw.length ? 'block' : 'none';
+    uit.textContent = afw.length ? tf('nmWaarschuwing', { lijst: afw.join('; ') }) : '';
+  }
+  const content = document.getElementById('content');
+  // Maar één actieve luisteraar, ook na opnieuw openen van het scherm.
+  if (window._naamMatenControle) {
+    content.removeEventListener('input', window._naamMatenControle);
+    content.removeEventListener('change', window._naamMatenControle);
+  }
+  window._naamMatenControle = controleer;
+  content.addEventListener('input', controleer);
+  content.addEventListener('change', controleer);
+  controleer();
+}
+
 function specVeldHtml(spec, huidigeWaarde, selectKeyAttr, nieuwKeyAttr, idPrefix) {
   const waarden = Array.isArray(spec.values) ? spec.values : [];
   const isNieuw = !!huidigeWaarde && waarden.indexOf(huidigeWaarde) === -1;
@@ -10463,6 +10544,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
   html += '<div class="form-group"><label>' + t('colArticleNumber') + '</label><input type="text" id="naArtikelref" value="' + escapeAttr(pre.artikelref || '') + '"></div>';
   html += '<div class="edit-grid">';
   html += '<div class="form-group"><label>' + t('apProductName') + '</label><input type="text" id="naNaam" required value="' + escapeAttr(pre.productnaam || '') + '"></div>';
+  html += '<div id="naNaamMatenWaarschuwing" class="login-error" style="display:none;background:#fff3cd;color:#856404;"></div>';
   html += '<div class="form-group"><label>' + t('apCategory') + '</label><select id="naCategorie">' + catOptionsHtml + '</select></div>';
   html += '</div>';
   html += '<div id="naSpecsContainer">' + renderNaSpecsVelden(pre.categorie || catNamen[0], categorieen, pre.specs) + '</div>';
@@ -10600,6 +10682,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
   // Eigenschapsvelden staan meteen in de initiële HTML (zie hierboven),
   // dus ook meteen toggles wiren -- niet pas bij de eerste categoriewissel.
   wireSpecSelectToggles(document.getElementById('naSpecsContainer'));
+  wireNaamMatenControle('#naNaam', 'naSpecsContainer', 'data-spec-key', 'data-spec-key-nieuwvoor', 'naNaamMatenWaarschuwing');
 
   document.getElementById('naSubmit').addEventListener('click', function () {
     const btn = this;
