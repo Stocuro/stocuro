@@ -268,7 +268,7 @@ const TRANSLATIONS = {
     hwTopScanners: '🏆 Top 10 Scanners (this month)',
     hwTakenTitle: '✅ Tasks',
     hwGeenTaken: 'No open tasks right now.',
-    hwTakenKastcontrole: '{n} location(s) due for a stock count',
+    hwTakenKastcontrole: '{n} cabinet(s) due for a stock count',
     hwTakenVervallen: '{n} expired lot(s) still in stock',
     hwTakenOnbekend: '{n} unknown barcode(s) to finish',
     hwTakenOnvolledig: '{n} product(s) with missing info',
@@ -609,7 +609,8 @@ const TRANSLATIONS = {
 
     // Tasks
     tkCountsDue: 'Stock counts due',
-    tkCountsHint: 'Every location should be physically counted (scan everything present) about every {n} months. Locations below are overdue.',
+    tkCountsHint: 'Every cabinet should be physically counted (scan everything in it) about every {n} months. The cabinets below are overdue. A cabinet name belongs to its location: Cabinet 1 in one room is not Cabinet 1 in another. Locations without cabinets (such as the cart) are counted as a whole.',
+    tkHeleLocatieKort: 'whole location',
     tkNothingDue: 'Nothing due right now.',
     colLastCounted: 'Last counted',
     tkStartCount: 'Start count',
@@ -1434,7 +1435,7 @@ const TRANSLATIONS = {
     hwTopScanners: '🏆 Top 10 Scanners (deze maand)',
     hwTakenTitle: '✅ Taken',
     hwGeenTaken: 'Op dit moment geen open taken.',
-    hwTakenKastcontrole: '{n} locatie(s) toe aan een voorraadtelling',
+    hwTakenKastcontrole: '{n} kast(en) toe aan een voorraadtelling',
     hwTakenVervallen: '{n} vervallen lot(en) nog op voorraad',
     hwTakenOnbekend: '{n} onbekende barcode(s) om af te ronden',
     hwTakenOnvolledig: '{n} product(en) met ontbrekende gegevens',
@@ -1716,7 +1717,8 @@ const TRANSLATIONS = {
     ovNothingAll: 'Niets te tonen.',
 
     tkCountsDue: 'Voorraadtellingen verschuldigd',
-    tkCountsHint: 'Elke locatie moet ongeveer elke {n} maanden fysiek worden geteld (alles scannen). Onderstaande locaties zijn te laat.',
+    tkCountsHint: 'Elke kast moet ongeveer elke {n} maanden fysiek worden geteld (alles in de kast scannen). Onderstaande kasten zijn te laat. Een kastnaam hoort bij zijn locatie: Kast 1 op de ene kamer is niet Kast 1 op de andere. Locaties zonder kasten (zoals de kar) worden als geheel geteld.',
+    tkHeleLocatieKort: 'hele locatie',
     tkNothingDue: 'Op dit moment niets verschuldigd.',
     colLastCounted: 'Laatst geteld',
     tkStartCount: 'Telling starten',
@@ -3831,20 +3833,25 @@ function showTaken() {
   });
 }
 
+// "Voorraadtellingen verschuldigd": per kast binnen een locatie (een
+// kastnaam is alleen uniek binnen zijn locatie), of de hele locatie als
+// die geen kasten heeft (zoals de kar). Zie getKastcontroleTaken() in
+// includes/taken.php. De knop start showTelling(locatie, kast).
+function kastcontroleTabelHtml(data) {
+  let html = '<p class="form-hint">' + tf('tkCountsHint', { n: (window.TELLING_INTERVAL_MAANDEN || 3) }) + '</p>';
+  if (data.kastcontrole.length === 0) return html + '<p class="empty">' + t('tkNothingDue') + '</p>';
+  html += '<table><tr><th>' + t('colLocation') + '</th><th>' + t('tkHerTellenKastLabel') + '</th><th>' + t('colLastCounted') + '</th><th></th></tr>';
+  data.kastcontrole.forEach(function (item) {
+    const last = item.laatstGeteld ? String(item.laatstGeteld).substring(0, 10) : t('neverLabel');
+    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + (item.kastlocatie ? escapeHtml(item.kastlocatie) : '<span class="form-hint">' + t('tkHeleLocatieKort') + '</span>') + '</td><td>' + escapeHtml(last) + '</td>'
+      + '<td><button class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(item.locatie) + '" data-kast="' + escapeAttr(item.kastlocatie || '') + '">' + t('tkStartCount') + '</button></td></tr>';
+  });
+  return html + '</table>';
+}
+
 function takenLaborantHtml(data, locRows) {
   let html = '<div class="section-title">' + t('tkCountsDue') + '</div>';
-  html += '<p class="form-hint">' + tf('tkCountsHint', { n: (window.TELLING_INTERVAL_MAANDEN || 3) }) + '</p>';
-  if (data.kastcontrole.length === 0) {
-    html += '<p class="empty">' + t('tkNothingDue') + '</p>';
-  } else {
-    html += '<table><tr><th>' + t('colLocation') + '</th><th>' + t('colLastCounted') + '</th><th></th></tr>';
-    data.kastcontrole.forEach(function (item) {
-      const last = item.laatstGeteld ? String(item.laatstGeteld).substring(0, 10) : t('neverLabel');
-      html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + escapeHtml(last) + '</td>'
-        + '<td><button class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(item.locatie) + '">' + t('tkStartCount') + '</button></td></tr>';
-    });
-    html += '</table>';
-  }
+  html += kastcontroleTabelHtml(data);
 
   // "ik wil ook de optie 'opnieuw
   // voorraadtelling uitvoeren', en dat je aldaar de kast kan selecteren
@@ -3992,7 +3999,7 @@ function renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder,
   if (gaOnbekendBtn) gaOnbekendBtn.addEventListener('click', showOnbekendeProducten);
   wire('inventarisatieStartBtn', function () { showInventarisatie(); });
   document.querySelectorAll('.taak-tellen-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () { showTelling(this.getAttribute('data-locatie')); });
+    btn.addEventListener('click', function () { showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast') || null); });
   });
   document.querySelectorAll('.taak-product-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { showProductEdit(this.getAttribute('data-ean')); });
@@ -4090,18 +4097,7 @@ function renderTakenLaborant(data) {
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tasksLab') + '</h2>';
 
   html += '<div class="section-title">' + t('tkCountsDue') + '</div>';
-  html += '<p class="form-hint">' + tf('tkCountsHint', { n: (window.TELLING_INTERVAL_MAANDEN || 3) }) + '</p>';
-  if (data.kastcontrole.length === 0) {
-    html += '<p class="empty">' + t('tkNothingDue') + '</p>';
-  } else {
-    html += '<table><tr><th>' + t('colLocation') + '</th><th>' + t('colLastCounted') + '</th><th></th></tr>';
-    data.kastcontrole.forEach(function (item) {
-      const last = item.laatstGeteld ? String(item.laatstGeteld).substring(0, 10) : t('neverLabel');
-      html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + escapeHtml(last) + '</td>'
-        + '<td><button class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(item.locatie) + '">' + t('tkStartCount') + '</button></td></tr>';
-    });
-    html += '</table>';
-  }
+  html += kastcontroleTabelHtml(data);
 
   html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkPastExpiry') + '</div>';
   html += '<p class="form-hint">' + t('tkPastExpiryHint') + '</p>';
@@ -4142,7 +4138,7 @@ function renderTakenLaborant(data) {
   if (gaScannenBtn) gaScannenBtn.addEventListener('click', showVervalAfboeken);
   document.querySelectorAll('.taak-tellen-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      showTelling(this.getAttribute('data-locatie'));
+      showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast') || null);
     });
   });
   document.querySelectorAll('.product-link').forEach(function (el) {

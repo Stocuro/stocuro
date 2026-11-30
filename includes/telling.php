@@ -326,6 +326,11 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     // niet verdwijnen.
     if ($kastlocatie === null) {
         zetLaatstGeteld($locatie, $tijdstempel);
+    } else {
+        // Wél: deze ene kast is nu geteld (migratie 046) -- de taak
+        // "Voorraadtellingen verschuldigd" werkt per kast, zie
+        // getKastcontroleTaken() in includes/taken.php.
+        zetKastLaatstGeteld($locatie, $kastlocatie, $tijdstempel);
     }
 
     return [

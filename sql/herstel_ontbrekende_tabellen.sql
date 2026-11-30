@@ -349,6 +349,17 @@ CREATE TABLE IF NOT EXISTS artikel_locatie_extra (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
+-- kast_tellingen (046) -- laatst geteld per locatie + kast
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS kast_tellingen (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  locatie_sleutel VARCHAR(30) NOT NULL,
+  kastlocatie VARCHAR(100) NOT NULL,
+  laatst_geteld_op DATETIME NOT NULL,
+  UNIQUE KEY uniq_locatie_kast (locatie_sleutel, kastlocatie)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------
 -- audit_log (010, ongewijzigd)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS audit_log (

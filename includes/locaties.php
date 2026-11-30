@@ -342,6 +342,36 @@ function updateLocatieInstelling(string $slot, string $naam, bool $actief, ?stri
  * extra locatie, dus de aanroeper (includes/telling.php) hoeft dat
  * onderscheid niet te kennen.
  */
+/**
+ * Vaste sleutel voor een locatie die een hernoeming overleeft: het slot
+ * ('ik', 'hybok', 'kar', 'berging') of 'extra_<id>'. null = onbekend.
+ */
+function locatieSleutel(string $locatieNaam): ?string {
+    $slot = locatieSlotVoorNaam($locatieNaam);
+    if ($slot !== null) return $slot;
+    $id = locatieExtraIdVoorNaam($locatieNaam);
+    return $id !== null ? 'extra_' . $id : null;
+}
+
+/** Laatst-geteld voor één kast binnen een locatie (migratie 046). */
+function zetKastLaatstGeteld(string $locatieNaam, string $kastlocatie, string $tijdstempel): void {
+    $sleutel = locatieSleutel($locatieNaam);
+    if ($sleutel === null || trim($kastlocatie) === '') return;
+    db()->prepare(
+        'INSERT INTO kast_tellingen (locatie_sleutel, kastlocatie, laatst_geteld_op) VALUES (:s, :k, :t)
+         ON DUPLICATE KEY UPDATE laatst_geteld_op = VALUES(laatst_geteld_op)'
+    )->execute([':s' => $sleutel, ':k' => trim($kastlocatie), ':t' => $tijdstempel]);
+}
+
+/** [locatie_sleutel][kastlocatie] => laatst_geteld_op */
+function kastLaatstGeteldMap(): array {
+    $map = [];
+    foreach (db()->query('SELECT locatie_sleutel, kastlocatie, laatst_geteld_op FROM kast_tellingen')->fetchAll() as $r) {
+        $map[$r['locatie_sleutel']][$r['kastlocatie']] = $r['laatst_geteld_op'];
+    }
+    return $map;
+}
+
 function zetLaatstGeteld(string $locatieNaam, string $tijdstempel): void {
     $slot = locatieSlotVoorNaam($locatieNaam);
     if ($slot !== null) {

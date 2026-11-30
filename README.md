@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.46 — Stock counts due per cabinet.** "Stock counts due" on the
+  Tasks screen now lists overdue cabinets within a location instead of
+  whole locations, each with its own last-counted date and Start count
+  button. A cabinet name belongs to its location (Cabinet 1 in one room is
+  not Cabinet 1 in another). Counting one cabinet (cabinet count or
+  stock-take) marks only that cabinet; counting a whole location marks all
+  its cabinets. Locations without cabinets, such as the cart, remain a
+  single task (migration 046).
 - **v1.0.45 — Refill list works without Overview rights.** The Refill
   button is shown to everyone who may transfer stock (including the scan
   account), but its data required the Overview screen, giving a 403. The

@@ -17,11 +17,12 @@
  * 'taken-laborant'), elk met zijn eigen getTaken*()-functie hieronder --
  * geen enkele plek roept nog beide categorieën samen op.
  *
- * 1. Kastcontrole (LABORANT): elke actieve locatie hoort periodiek (om de
- *    TELLING_INTERVAL_MAANDEN maanden, config/constants.php) fysiek
- *    geteld te worden. locatie_instellingen/locaties_extra houden
- *    Laatst_geteld_op bij; een locatie zonder telling
- *    binnen dat interval verschijnt hier als open taak.
+ * 1. Kastcontrole (LABORANT): elke KAST binnen een actieve locatie hoort
+ *    periodiek (om de TELLING_INTERVAL_MAANDEN maanden, config/
+ *    constants.php) fysiek geteld te worden. Een kastnaam is alleen uniek
+ *    binnen zijn locatie, dus de taak is per locatie + kast (kast_tellingen,
+ *    migratie 046). Een telling van de hele locatie geldt voor al haar
+ *    kasten; een locatie zonder kasten (zoals de kar) blijft één taak.
  * 2. Vervallen voorraad (LABORANT): lots die al over de vervaldatum zijn
  *    EN nog voorraad hebben (afgeleid uit transactielog, dezelfde
  *    optelling als voorraadLot() in voorraad.php) -- een seintje om die
@@ -57,33 +58,51 @@ require_once __DIR__ . '/voorraad.php';
 require_once __DIR__ . '/onbekende_scans.php';
 require_once __DIR__ . '/compleetheid.php';
 
-function kastcontroleTaakVoorLocatie(string $naam, ?string $laatstGeteld): array {
+function kastcontroleTaakVoorLocatie(string $naam, ?string $laatstGeteld, ?string $kastlocatie = null): array {
     $volgende = $laatstGeteld
         ? (new DateTime($laatstGeteld))->modify('+' . TELLING_INTERVAL_MAANDEN . ' months')
         : null;
     $verlopen = $volgende === null || $volgende <= new DateTime('today');
     return [
         'locatie' => $naam,
+        'kastlocatie' => $kastlocatie,
         'laatstGeteld' => $laatstGeteld,
         'volgendeTelling' => $volgende ? $volgende->format('Y-m-d') : null,
         'verlopen' => $verlopen,
     ];
 }
 
-/** Alleen actieve locaties die aan de beurt zijn (verlopen == true). */
+/**
+ * Alleen kasten (of kastloze locaties) die aan de beurt zijn
+ * (verlopen == true). Laatst geteld van een kast = de recentste van zijn
+ * eigen kast-telling en een telling van de hele locatie.
+ */
 function getKastcontroleTaken(): array {
+    $kastTellingen = kastLaatstGeteldMap();
     $taken = [];
-    foreach (getLocatieInstellingen() as $r) {
-        if (!$r['actief']) continue;
-        $taken[] = kastcontroleTaakVoorLocatie($r['naam'], $r['laatst_geteld_op'] ?? null);
-    }
-    foreach (getLocatiesExtra() as $r) {
-        if (!$r['actief']) continue;
-        $taken[] = kastcontroleTaakVoorLocatie($r['naam'], $r['laatst_geteld_op'] ?? null);
+    $locaties = [];
+    foreach (getLocatieInstellingen() as $r) if ($r['actief']) $locaties[] = $r;
+    foreach (getLocatiesExtra() as $r) if ($r['actief']) $locaties[] = $r;
+
+    foreach ($locaties as $r) {
+        $locatieGeteld = $r['laatst_geteld_op'] ?? null;
+        $kasten = kastlocatiesVoorLocatie($r['naam']);
+        if (!$kasten) {
+            $taken[] = kastcontroleTaakVoorLocatie($r['naam'], $locatieGeteld);
+            continue;
+        }
+        $sleutel = locatieSleutel($r['naam']);
+        foreach ($kasten as $kast) {
+            $kastGeteld = $kastTellingen[$sleutel][$kast] ?? null;
+            $laatst = max((string) $locatieGeteld, (string) $kastGeteld) ?: null;
+            $taken[] = kastcontroleTaakVoorLocatie($r['naam'], $laatst, (string) $kast);
+        }
     }
     $taken = array_values(array_filter($taken, fn($t) => $t['verlopen']));
-    // Langst-niet-geteld (of nog nooit geteld, laatstGeteld === null) eerst.
-    usort($taken, fn($a, $b) => ($a['laatstGeteld'] ?? '') <=> ($b['laatstGeteld'] ?? ''));
+    // Langst-niet-geteld (of nog nooit geteld, laatstGeteld === null) eerst,
+    // daarna op locatie en kast.
+    usort($taken, fn($a, $b) => ($a['laatstGeteld'] ?? '') <=> ($b['laatstGeteld'] ?? '')
+        ?: strcmp($a['locatie'], $b['locatie']) ?: strnatcasecmp((string) $a['kastlocatie'], (string) $b['kastlocatie']));
     return $taken;
 }
 
