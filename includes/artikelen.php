@@ -102,7 +102,7 @@ const ARTIKEL_EDIT_FIELDS = [
     // : kastlocatie (schapaanduiding) per kamer -- eerder alleen
     // in te vullen via het migratiescript, nooit handmatig op dit scherm.
     'locatie_ik' => 'Kastlocatie', 'locatie_hybok' => 'Kastlocatie', 'locatie_kar' => 'Kastlocatie', 'locatie_berging' => 'Kastlocatie',
-    'artikelref' => 'Artikelnummer', 'producent' => 'Producent', 'prijs' => 'Prijs per stuk (EUR)',
+    'artikelref' => 'Artikelnummer', 'producent' => 'Producent', 'merk' => 'Merk/productlijn', 'prijs' => 'Prijs per stuk (EUR)',
     // Interne code die het ziekenhuis
     // zelf toekent (bijv. voor een eigen geprint schaplabel), volledig
     // handmatig -- géén automatische generatie. Losstaand van artikelref
@@ -890,6 +890,7 @@ function getProductDetail(string $ean): array {
         'categorie' => $artikel['categorie'] ?? '',
         'besteltype' => $artikel['besteltype'],
         'producent' => $artikel['producent'] ?? '',
+        'merk' => $artikel['merk'] ?? '',
         // vindProducentVoorNaam() (includes/producenten.php): koppelt op
         // naam (case-insensitief) aan een producent met
         // contactgegevens, als die er is -- artikelen.producent zelf blijft
@@ -1130,11 +1131,11 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
             'INSERT INTO artikelen
                 (ean, doos_ean, eenheden_per_doos, productnaam, gs1_raw, foto_link, categorie, besteltype,
                  min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
-                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar, artikelref, logistiek_code, producent, prijs, specs, lot_tracking)
+                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar, artikelref, logistiek_code, producent, merk, prijs, specs, lot_tracking)
              VALUES
                 (:ean, :doos_ean, :eenheden_per_doos, :naam, :gs1_raw, :foto, :cat, :besteltype,
                  :min_ik, :max_ik, :min_hybok, :max_hybok, :min_kar, :max_kar, :min_berging, :max_berging,
-                 :loc_ik, :loc_berging, :loc_hybok, :loc_kar, :artikelref, :logistiek_code, :producent, :prijs, :specs, :lot_tracking)'
+                 :loc_ik, :loc_berging, :loc_hybok, :loc_kar, :artikelref, :logistiek_code, :producent, :merk, :prijs, :specs, :lot_tracking)'
         )->execute([
             ':ean' => $ean, ':doos_ean' => $doosEan, ':eenheden_per_doos' => $eenhedenPerDoos,
             ':naam' => $productnaam, ':gs1_raw' => $data['gs1_raw'] ?? null,
@@ -1152,7 +1153,9 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
             ':loc_kar' => $data['locatie_kar'] ?? null,
             ':artikelref' => $data['artikelref'] ?? null,
             ':logistiek_code' => $logistiekCode,
-            ':producent' => $data['producent'] ?? null, ':prijs' => (float) ($data['prijs'] ?? 0),
+            ':producent' => $data['producent'] ?? null,
+            ':merk' => trim((string) ($data['merk'] ?? '')) !== '' ? trim((string) $data['merk']) : null,
+            ':prijs' => (float) ($data['prijs'] ?? 0),
             ':specs' => $specs ? json_encode($specs, JSON_UNESCAPED_UNICODE) : null,
             ':lot_tracking' => $lotTracking,
         ]);

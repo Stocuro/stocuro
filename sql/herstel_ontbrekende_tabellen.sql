@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS artikelen (
   artikelref VARCHAR(100) NULL,
   logistiek_code VARCHAR(50) NULL,
   producent VARCHAR(100) NULL,
+  merk VARCHAR(100) NULL,
   prijs DECIMAL(10,2) NOT NULL DEFAULT 0,
   specs JSON NULL,
   aangemaakt_op DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.50 — Brand / product line field.** Products get a separate
+  "Brand / product line" field next to the manufacturer (migration 049):
+  the manufacturer is the company (BD, Medtronic), the brand is the
+  product line (Fluency Plus, Revello, Mustang). Editable on the product
+  page and in Add Product with suggestions from existing brands, shown on
+  the product detail page, and part of the product sort order
+  (manufacturer, category, brand, diameter, length, name).
 - **v1.0.49 — Rename cabinets under Admin → Locations.** A new Cabinets
   section lists the cabinets per location with their number of products.
   Renaming a cabinet only applies within its location, updates the

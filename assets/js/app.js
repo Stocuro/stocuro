@@ -722,6 +722,8 @@ const TRANSLATIONS = {
     colCategoryLabel: 'Category',
     colOrderType: 'Order type',
     colManufacturerLabel: 'Manufacturer',
+    colMerk: 'Brand / product line',
+    merkHint: 'The product line, e.g. Mustang, BeGraft, Revello -- the manufacturer is the company (BD, Medtronic).',
     colArticleNumber: 'Article number',
     colPricePerUnit: 'Price per unit',
     colTotalStockValue: 'Total stock value',
@@ -1834,6 +1836,8 @@ const TRANSLATIONS = {
     colCategoryLabel: 'Categorie',
     colOrderType: 'Besteltype',
     colManufacturerLabel: 'Producent',
+    colMerk: 'Merk/productlijn',
+    merkHint: 'De productlijn, bijv. Mustang, BeGraft, Revello -- de producent is het bedrijf (BD, Medtronic).',
     colArticleNumber: 'Artikelnummer',
     colPricePerUnit: 'Prijs per stuk',
     colTotalStockValue: 'Totale voorraadwaarde',
@@ -4755,6 +4759,7 @@ function renderProductDetail(data) {
     ? escapeHtml(data.producent) + ' <a class="producent-link" data-producent-id="' + data.producentInfo.id + '">(' + t('pdManufacturerContact') + ')</a>'
     : escapeHtml(data.producent || '-');
   html += '<div class="info-box"><div class="info-label">' + t('colManufacturerLabel') + '</div><div class="info-value">' + producentWaarde + '</div></div>';
+  html += '<div class="info-box"><div class="info-label">' + t('colMerk') + '</div><div class="info-value">' + escapeHtml(data.merk || '-') + '</div></div>';
   html += '<div class="info-box"><div class="info-label">' + t('colArticleNumber') + '</div><div class="info-value">' + escapeHtml(data.artikelRef || '-') + '</div></div>';
   // : GS1-code en de "Print label"-knop horen niet meer
   // bij productgegevens (EAN/doos-EAN hieronder blijven wel gewoon
@@ -5193,6 +5198,15 @@ function renderAltCodesListHtml(codes) {
   }).join('') + '</table>';
 }
 
+// Vult <datalist id="merkSuggesties"> met de bestaande merken (api/merken.php).
+function vulMerkSuggesties() {
+  fetch('api/merken.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (merken) {
+    const dl = document.getElementById('merkSuggesties');
+    if (!dl || !Array.isArray(merken)) return;
+    dl.innerHTML = merken.map(function (m) { return '<option value="' + escapeAttr(m) + '">'; }).join('');
+  }).catch(function () {});
+}
+
 function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieSuggesties, vanuitOnbekendeProducten) {
   kastlocatieSuggesties = kastlocatieSuggesties || [];
   if (data.error) {
@@ -5305,6 +5319,8 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
     + '</select>'
     + '<input type="text" id="peProducentNieuw" placeholder="' + escapeAttr(t('apManufacturerNewPlaceholder')) + '" value="' + escapeAttr(producentIsNieuw ? producentHuidig : '') + '" style="display:' + (producentIsNieuw ? 'block' : 'none') + '; margin-top:6px;">'
     + '</div>';
+  // Merk/productlijn (migratie 049), suggesties van bestaande merken via vulMerkSuggesties().
+  html += '<div class="form-group"><label>' + t('colMerk') + '</label><input type="text" data-key="merk" list="merkSuggesties" maxlength="100" value="' + escapeAttr(veld('merk')) + '" title="' + escapeAttr(t('merkHint')) + '"><datalist id="merkSuggesties"></datalist></div>';
   html += '</div>';
 
   // --- Voorraad: Min/Max + kastlocatie per locatie. ---
@@ -5436,6 +5452,7 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
 
   // Producent-dropdown + "nieuwe producent"-tekstveld, zelfde patroon als
   // naProducentSelect/naProducentNieuw op Artikel Toevoegen.
+  vulMerkSuggesties();
   document.getElementById('peProducentSelect').addEventListener('change', function () {
     document.getElementById('peProducentNieuw').style.display = this.value === '__nieuw__' ? 'block' : 'none';
   });
@@ -5577,7 +5594,7 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
           min_hybok: veld('min_hybok'), max_hybok: veld('max_hybok'),
           min_kar: veld('min_kar'), max_kar: veld('max_kar'),
           min_berging: veld('min_berging'), max_berging: veld('max_berging'),
-          producent: veld('producent'), prijs: veld('prijs'),
+          producent: veld('producent'), merk: veld('merk'), prijs: veld('prijs'),
         }, data.ean);
       }, function (err) {
         btn.disabled = false;
@@ -10482,6 +10499,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
     + '</select>'
     + '<input type="text" id="naProducentNieuw" placeholder="' + escapeAttr(t('apManufacturerNewPlaceholder')) + '" value="' + escapeAttr(producentPrefillIsNieuw ? pre.producent : '') + '" style="display:' + (producentPrefillIsNieuw ? 'block' : 'none') + '; margin-top:6px;">'
     + '</div>';
+  html += '<div class="form-group"><label>' + t('colMerk') + '</label><input type="text" id="naMerk" list="merkSuggesties" maxlength="100" value="' + escapeAttr(pre.merk || '') + '" title="' + escapeAttr(t('merkHint')) + '"><datalist id="merkSuggesties"></datalist></div>';
   html += '</div>';
 
   // --- Voorraad: Min/Max per locatie, zelfde room-group-stijl als het bewerkscherm. ---
@@ -10564,6 +10582,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
   ['locatie_ik', 'locatie_hybok', 'locatie_kar', 'locatie_berging'].forEach(function (veldKey) {
     wireKastlocatieVeld('na', veldKey);
   });
+  vulMerkSuggesties();
   document.getElementById('naProducentSelect').addEventListener('change', function () {
     document.getElementById('naProducentNieuw').style.display = this.value === '__nieuw__' ? 'block' : 'none';
   });
@@ -10636,6 +10655,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
       min_berging: document.getElementById('naMinBerging').value, max_berging: document.getElementById('naMaxBerging').value,
       locatie_ik: kastlocatieWaardes.locatie_ik, locatie_hybok: kastlocatieWaardes.locatie_hybok, locatie_kar: kastlocatieWaardes.locatie_kar, locatie_berging: kastlocatieWaardes.locatie_berging,
       producent: producentWaarde,
+      merk: document.getElementById('naMerk').value.trim(),
       prijs: document.getElementById('naPrijs').value,
       doos_gs1_raw: document.getElementById('naDoosGs1').value,
       doos_ean: document.getElementById('naDoosEan').value,

@@ -79,6 +79,9 @@ function sorteerArtikelRijen(array $rijen, ?array $artikelen = null, ?callable $
         $sleutels[$ean] = [
             'producent' => mb_strtolower(trim((string) ($artikel['producent'] ?? ''))),
             'categorie' => mb_strtolower(trim((string) ($artikel['categorie'] ?? ''))),
+            // Merk/productlijn (migratie 049): houdt een productlijn
+            // (bijv. alle Mustang-ballonnen) bij elkaar binnen producent+categorie.
+            'merk' => mb_strtolower(trim((string) ($artikel['merk'] ?? ''))),
             'diameter' => $eersteGetal(['diameter_mm', 'diameter_inch']),
             // lengte_mm (stent/ballon) of lengte_cm (voerdraad/sheath/
             // catheter/embolisatie) -- binnen één categorie is dat altijd
@@ -94,6 +97,7 @@ function sorteerArtikelRijen(array $rijen, ?array $artikelen = null, ?callable $
         $kb = $sleutels[(string) ($b['ean'] ?? '')];
         return $tekst($ka['producent'], $kb['producent'])
             ?: $tekst($ka['categorie'], $kb['categorie'])
+            ?: $tekst($ka['merk'], $kb['merk'])
             ?: $ka['diameter'] <=> $kb['diameter']
             ?: $ka['lengte'] <=> $kb['lengte']
             ?: strnatcasecmp($ka['naam'], $kb['naam'])
