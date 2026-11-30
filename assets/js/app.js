@@ -6192,7 +6192,10 @@ function renderBijvullen(voorraad, locRows) {
   document.getElementById('content').innerHTML = html;
   bindKeuzeknoppen('bvNaarLocatie');
   initGs1ScanHint('bvGs1', 'bvGs1Hint');
+  // Zonder Product-rechten (bijv. het scanaccount) geen klikbare
+  // productlinks -- de productpagina zou daar een 403 geven.
   document.querySelectorAll('.product-link').forEach(function (el) {
+    if (!heeftScherm('product-search')) { el.classList.remove('product-link'); return; }
     el.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); });
   });
 

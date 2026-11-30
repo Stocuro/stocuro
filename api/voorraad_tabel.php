@@ -11,5 +11,8 @@ require_once __DIR__ . '/../includes/api_helpers.php';
 require_once __DIR__ . '/../includes/voorraad_tabel.php';
 
 apiRequireLogin();
-apiRequireScherm('overzicht');
+// Ook Bijvullen (showBijvullen() in assets/js/app.js) leest deze tabel, en
+// die knop staat er voor iedereen met Verplaatsen-rechten -- inclusief het
+// gedeelde scanaccount. Alleen 'overzicht' eisen gaf daar een 403.
+apiRequireEenVanSchermen(['overzicht', 'verplaatsing']);
 apiTry(fn() => getVoorraadTabel());

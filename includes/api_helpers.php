@@ -107,6 +107,20 @@ function apiRequireScherm(string $schermKey): array {
  * JSON-foutmelding terug i.p.v. een kale PHP-fatal. $fn krijgt geen
  * argumenten en moet een array (of iets json_encode-baars) teruggeven.
  */
+/** Zoals apiRequireScherm(), maar één van meerdere schermen volstaat. */
+function apiRequireEenVanSchermen(array $schermKeys): array {
+    $user = requireLoginOfGast();
+    $isGast = ($user['rol'] ?? '') === ROL_GAST;
+    $schermen = gebruikerSchermen($isGast ? null : (int) ($user['id'] ?? 0), (bool) ($user['is_beheerder'] ?? false), $isGast);
+    if (!array_intersect($schermKeys, $schermen)) {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Geen toegang tot dit scherm -- vraag een beheerder om je groep aan te passen.']);
+        exit;
+    }
+    return $user;
+}
+
 function apiTry(callable $fn): never {
     try {
         jsonResponse($fn());

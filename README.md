@@ -60,6 +60,11 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.45 — Refill list works without Overview rights.** The Refill
+  button is shown to everyone who may transfer stock (including the scan
+  account), but its data required the Overview screen, giving a 403. The
+  stock table now accepts either right. Product names on the refill list
+  are only clickable for users who may open the product page.
 - **v1.0.44 — Shared scan account with staff badge.** Every installation
   now has a free scan account (username `stocuro`, password `stocuro` —
   change it under Admin → Users) for a shared scanning workstation. It can
