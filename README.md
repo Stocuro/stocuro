@@ -60,6 +60,10 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.54 — Daily automatic backup.** `scripts/backup.sh` makes one
+  database dump plus a copy of uploads/config per day, checks the dump is
+  complete, keeps 30 days and is meant to run hourly from cron (it skips
+  once today's backup exists). See DOCKER.md, "Backups".
 - **v1.0.53 — GS1 codes with parentheses.** A GS1 code typed or pasted
   as printed under the barcode, e.g. `(01)00891375002092(17)261120(10)244731`,
   is now recognised everywhere: in scan fields (EAN, lot and expiry date),

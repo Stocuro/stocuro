@@ -95,6 +95,44 @@ Two things need backing up: the database, and the `uploads/` +
 `config/` files (which live directly on the host, since the whole
 project directory is bind-mounted).
 
+### Automatic daily backup (recommended)
+
+`scripts/backup.sh` makes one backup per day:
+
+- `stocuro-db-YYYY-MM-DD.sql.gz` — full database dump (only kept if
+  `mariadb-dump` finished cleanly);
+- `stocuro-files-YYYY-MM-DD.tar.gz` — `uploads/`, `config/*.local.php`,
+  `install.lock` and `.env`.
+
+They go to `~/stocuro-backups/dagelijks` (override with
+`STOCURO_BACKUP_DIR`); backups older than 30 days are removed (override
+with `STOCURO_BACKUP_BEWAARDAGEN`). The folder is readable by its owner
+only — backups contain personal data. Results are logged in `backup.log`
+in that folder.
+
+Schedule it **every hour**; it does nothing once today's backup exists,
+so a machine that is off at night still gets its daily backup later:
+
+```bash
+crontab -e
+# add:
+17 * * * * /path/to/stocuro/scripts/backup.sh >> $HOME/stocuro-backups/dagelijks/cron.log 2>&1
+```
+
+Restore a daily backup:
+
+```bash
+zcat ~/stocuro-backups/dagelijks/stocuro-db-YYYY-MM-DD.sql.gz \
+  | docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+tar -xzf ~/stocuro-backups/dagelijks/stocuro-files-YYYY-MM-DD.tar.gz -C /path/to/stocuro
+```
+
+These backups live on the same machine as Stocuro. Copy the folder
+somewhere else regularly (external disk, network share) so a disk failure
+or theft doesn't take the backups with it.
+
+### Manual backup
+
 **Database:**
 ```bash
 docker compose exec db mariadb-dump -u root -p"$STOCURO_DB_ROOT_PASSWORD" stocuro > backup.sql
@@ -613,6 +651,5 @@ storage:
   setup, matching Stocuro's single-tenant, self-hosted design elsewhere
   (no multi-server scaling story exists for this app, on Docker or off
   it).
-- Automated backups/monitoring — see "Backups" above for the manual
-  commands; wire them into your own cron/backup tooling as you would for
-  any other self-hosted service.
+- Monitoring — and off-machine copies of the daily backups (see
+  "Backups" above for `scripts/backup.sh`).
