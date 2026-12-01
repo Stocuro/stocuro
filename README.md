@@ -60,6 +60,11 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.57 — Backups include files.** Backups from the admin panel now
+  also contain `uploads/` and the installation's license secret, and
+  restoring puts them back (the secret only when it differs, e.g. on a new
+  installation, keeping the old one next to it). Database passwords
+  (`config/database.local.php`, `.env`) are deliberately not included.
 - **v1.0.56 — Restore backups from the admin panel.** Admin → Backups gets
   "Restore" per backup (confirm with the backup's date and your password)
   and "Upload a backup". Restoring first makes a safety copy, blocks

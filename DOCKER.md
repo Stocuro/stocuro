@@ -97,7 +97,11 @@ project directory is bind-mounted).
 
 ### Backups from within Stocuro (all installations)
 
-Admin → **Backups** makes a complete database backup every day
+Admin → **Backups** makes a complete backup every day — the database
+plus the files that are not in it (`uploads/` and the license secret from
+`config/instance.local.php`, so the free license stays valid when
+restoring on a new installation; `config/database.local.php` and `.env`
+are deliberately left out, they belong to the specific server) —
 automatically (in the background, the first time someone opens Stocuro
 that day — no cron needed), lists all backups, lets an admin make one
 now, download or delete them, and set how long automatic backups are
@@ -124,6 +128,10 @@ zcat stocuro-....sql.gz \
 ```
 
 ### Extra: host-level daily backup with cron (optional)
+
+Not needed when the backups in the admin panel are used; only useful if
+you also want a backup when nobody opens Stocuro, or a copy of `.env` /
+`config/database.local.php`.
 
 `scripts/backup.sh` makes one backup per day:
 
