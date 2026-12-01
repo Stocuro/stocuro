@@ -135,8 +135,43 @@ function schrijfDatabaseDump($gz): array {
             $offset += $batch;
         } while (count($rijen) === $batch);
     }
-    $schrijf("\nSET FOREIGN_KEY_CHECKS=1;\n" . BACKUP_EINDMARKER . "\n");
+    $schrijf("\nSET FOREIGN_KEY_CHECKS=1;\n");
     return ['tabellen' => count($tabellen), 'rijen' => $rijenTotaal];
+}
+
+/**
+ * Bestanden die niet in de database staan, als commentaarregels in
+ * dezelfde back-up (een SQL-client slaat ze gewoon over):
+ *   -- GEHEIM <secret_b64>                 het licentiegeheim uit
+ *                                          config/instance.local.php, nodig om
+ *                                          de gratis licentie geldig te houden
+ *                                          bij terugzetten op een nieuwe installatie
+ *   -- BESTAND <pad_b64> <inhoud_b64>      elk bestand onder uploads/
+ * Bewust NIET: config/database.local.php en .env (databasewachtwoorden van
+ * déze server -- horen niet in een back-up die gedownload wordt, en een
+ * nieuwe installatie heeft zijn eigen).
+ */
+function schrijfBestanden($gz): int {
+    $aantal = 0;
+    $schrijf = function (string $s) use ($gz) {
+        if (gzwrite($gz, $s) === false) throw new RuntimeException('Schrijven naar het back-upbestand mislukt (schijf vol?)');
+    };
+    require_once __DIR__ . '/license.php';
+    $geheim = laadInstantieGeheim();
+    if ($geheim !== null) $schrijf('-- GEHEIM ' . base64_encode($geheim) . "\n");
+    $basis = dirname(__DIR__);
+    $uploads = $basis . '/uploads';
+    if (is_dir($uploads)) {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($uploads, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $bestand) {
+            if (!$bestand->isFile() || $bestand->getFilename() === '.htaccess') continue;
+            if ($bestand->getSize() > 20 * 1024 * 1024) continue; // geen enorme bestanden in de back-up
+            $rel = substr($bestand->getPathname(), strlen($basis) + 1);
+            $schrijf('-- BESTAND ' . base64_encode($rel) . ' ' . base64_encode((string) file_get_contents($bestand->getPathname())) . "\n");
+            $aantal++;
+        }
+    }
+    return $aantal;
 }
 
 /**
@@ -155,6 +190,8 @@ function maakBackup(string $soort, ?string $gebruikerNaam = null): array {
     if ($gz === false) throw new RuntimeException('Back-upbestand kan niet worden aangemaakt in ' . $map);
     try {
         $info = schrijfDatabaseDump($gz);
+        $info['bestanden'] = schrijfBestanden($gz);
+        if (gzwrite($gz, BACKUP_EINDMARKER . "\n") === false) throw new RuntimeException('Schrijven naar het back-upbestand mislukt');
     } catch (Throwable $e) {
         gzclose($gz);
         @unlink($tmp);
@@ -172,7 +209,7 @@ function maakBackup(string $soort, ?string $gebruikerNaam = null): array {
 
     $grootte = filesize("$map/$naam");
     if ($gebruikerNaam !== null) {
-        logAudit($gebruikerNaam, 'backup_gemaakt', 'backup', $naam, "{$info['tabellen']} tabellen, {$info['rijen']} rijen, $grootte bytes");
+        logAudit($gebruikerNaam, 'backup_gemaakt', 'backup', $naam, "{$info['tabellen']} tabellen, {$info['rijen']} rijen, {$info['bestanden']} bestanden, $grootte bytes");
     }
     return ['success' => true, 'naam' => $naam, 'grootte' => $grootte] + $info;
 }
@@ -373,11 +410,19 @@ function herstelBackup(string $naam, string $gebruikerNaam): array {
         // 4. Laden in tijdelijke tabellen.
         $tabellen = [];
         $foreignKeys = [];
+        $bestanden = [];
+        $backupGeheim = null;
         $gz = gzopen($pad, 'rb');
         if ($gz === false) throw new RuntimeException('Back-up kan niet worden geopend');
         try {
             while (($regel = gzgets($gz, 64 * 1024 * 1024)) !== false) {
                 $regel = rtrim($regel, "\r\n");
+                if (str_starts_with($regel, '-- BESTAND ')) {
+                    [, , $padB64, $inhoudB64] = explode(' ', $regel, 4) + [3 => ''];
+                    $bestanden[] = [(string) base64_decode($padB64, true), $inhoudB64];
+                    continue;
+                }
+                if (str_starts_with($regel, '-- GEHEIM ')) { $backupGeheim = trim(substr($regel, 10)); continue; }
                 if ($regel === '' || str_starts_with($regel, '--') || str_starts_with($regel, 'SET ')) continue;
                 if (preg_match('/^DROP TABLE IF EXISTS `([^`]+)`;$/', $regel)) continue; // tijdelijke tabellen zijn al opgeruimd
                 if (preg_match('/^CREATE TABLE `([^`]+)` (.*);$/s', $regel, $m)) {
@@ -430,10 +475,16 @@ function herstelBackup(string $naam, string $gebruikerNaam): array {
         require_once __DIR__ . '/installer.php';
         $migratie = voerMigratiesUit();
 
+        // 7b. Bestanden en licentiegeheim (zie schrijfBestanden()).
+        $bestandFouten = herstelBestanden($bestanden, $backupGeheim);
+
         // 8.
         zetOnderhoud(false);
         logAudit($gebruikerNaam, 'backup_teruggezet', 'backup', $naam,
-            count($tabellen) . " tabellen; veiligheidskopie $veiligheid" . ($fkFouten ? '; foreign keys niet hersteld: ' . implode(' | ', $fkFouten) : ''));
+            count($tabellen) . ' tabellen, ' . count($bestanden) . " bestanden; veiligheidskopie $veiligheid"
+            . ($fkFouten ? '; foreign keys niet hersteld: ' . implode(' | ', $fkFouten) : '')
+            . ($bestandFouten ? '; bestanden: ' . implode(' | ', $bestandFouten) : ''));
+        $fkFouten = array_merge($fkFouten, $bestandFouten);
         return [
             'success' => true,
             'tabellen' => count($tabellen),
@@ -457,4 +508,48 @@ function herstelBackup(string $naam, string $gebruikerNaam): array {
     } finally {
         $pdo->query("SELECT RELEASE_LOCK('stocuro_herstel')");
     }
+}
+
+
+/**
+ * Zet de bestanden uit een back-up terug (na het omwisselen van de
+ * database). Alleen paden onder uploads/; bestaande bestanden die niet in
+ * de back-up zitten blijven staan. Het licentiegeheim wordt alleen
+ * vervangen als het afwijkt (back-up van een andere installatie): het oude
+ * bestand blijft bewaard naast het nieuwe.
+ *
+ * @return list<string> waarschuwingen
+ */
+function herstelBestanden(array $bestanden, ?string $geheimB64): array {
+    $fouten = [];
+    $basis = dirname(__DIR__);
+    foreach ($bestanden as [$rel, $inhoudB64]) {
+        if (!preg_match('#^uploads/[A-Za-z0-9._/-]+$#', $rel) || str_contains($rel, '..')) { $fouten[] = "pad geweigerd: $rel"; continue; }
+        $inhoud = base64_decode($inhoudB64, true);
+        if ($inhoud === false) { $fouten[] = "onleesbaar: $rel"; continue; }
+        $doel = "$basis/$rel";
+        if (!is_dir(dirname($doel)) && !@mkdir(dirname($doel), 0775, true)) { $fouten[] = "map niet aan te maken: $rel"; continue; }
+        if (@file_put_contents($doel, $inhoud) === false) $fouten[] = "niet te schrijven: $rel";
+    }
+    if ($geheimB64 !== null && $geheimB64 !== '') {
+        require_once __DIR__ . '/license.php';
+        $huidig = laadInstantieGeheim();
+        $nieuw = base64_decode($geheimB64, true);
+        if ($nieuw !== false && strlen($nieuw) >= 32 && $huidig !== $nieuw) {
+            $pad = INSTANTIE_GEHEIM_PAD;
+            $inhoud = "<?php\n/**\n * Teruggezet uit een back-up op " . date('Y-m-d H:i:s') . ".\n"
+                . " * Lokaal, per-installatie geheim voor het gratis-gebruikerstoken\n"
+                . " * (zie includes/license.php). NIET in versiebeheer opnemen, NIET delen.\n */\n\n"
+                . "return [\n    'secret_b64' => " . var_export(base64_encode($nieuw), true) . ",\n];\n";
+            $tmp = $pad . '.nieuw';
+            if (is_file($pad)) @copy($pad, $pad . '.voor-herstel-' . date('Ymd-His'));
+            if (@file_put_contents($tmp, $inhoud) === false || !@rename($tmp, $pad)) {
+                @unlink($tmp);
+                $fouten[] = 'licentiegeheim kon niet worden teruggezet (schrijfrechten op config/?)';
+            } else {
+                @chmod($pad, 0640);
+            }
+        }
+    }
+    return $fouten;
 }
