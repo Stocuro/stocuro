@@ -7,12 +7,30 @@
  * POST { actie: 'maken' }                                  -> nieuwe handmatige back-up
  * POST { actie: 'instellingen', dagelijks, bewaardagen }   -> opslaan
  * POST { actie: 'verwijderen', naam }                      -> één back-up weg
+ * POST { actie: 'terugzetten', naam, bevestiging, wachtwoord } -> back-up terugzetten
+ *      (bevestiging = de datum van de back-up, JJJJ-MM-DD; wachtwoord = dat
+ *      van de ingelogde beheerder), zie herstelBackup()
+ * POST multipart, veld 'bestand' (?actie=upload)           -> back-up uploaden
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/api_helpers.php';
 require_once __DIR__ . '/../includes/backup.php';
 
 $beheerder = apiRequireBeheerder();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['actie'] ?? '') === 'upload') {
+    apiTry(function () use ($beheerder) {
+        $f = $_FILES['bestand'] ?? null;
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $code = $f['error'] ?? UPLOAD_ERR_NO_FILE;
+            $max = ini_get('upload_max_filesize');
+            return ['success' => false, 'error' => in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? "Het bestand is groter dan deze server toestaat ($max). Vraag de hostingpartij de uploadlimiet te verhogen."
+                : 'Geen bestand ontvangen'];
+        }
+        return uploadBackup($f['tmp_name'], $beheerder['naam']);
+    });
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $body = readJsonBody();
@@ -31,6 +49,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             zetAppInstelling('backup_bewaardagen', (string) $dagen);
             logAudit($beheerder['naam'], 'backup_instellingen', 'backup', null, 'dagelijks=' . (!empty($body['dagelijks']) ? '1' : '0') . ", bewaardagen=$dagen");
             return ['success' => true];
+        });
+    } elseif ($actie === 'terugzetten') {
+        apiTry(function () use ($body, $beheerder) {
+            $naam = (string) ($body['naam'] ?? '');
+            if (!preg_match(BACKUP_BESTANDSPATROON, $naam, $m)) return ['success' => false, 'error' => 'Back-up niet gevonden'];
+            if (trim((string) ($body['bevestiging'] ?? '')) !== $m[2]) {
+                return ['success' => false, 'error' => 'Typ de datum van de back-up (' . $m[2] . ') ter bevestiging.'];
+            }
+            $stmt = db()->prepare('SELECT wachtwoord_hash FROM users WHERE id = :id');
+            $stmt->execute([':id' => (int) $beheerder['id']]);
+            if (!password_verify((string) ($body['wachtwoord'] ?? ''), (string) $stmt->fetchColumn())) {
+                return ['success' => false, 'error' => 'Wachtwoord onjuist'];
+            }
+            return herstelBackup($naam, $beheerder['naam']);
         });
     } elseif ($actie === 'verwijderen') {
         apiTry(fn() => verwijderBackup((string) ($body['naam'] ?? ''), $beheerder['naam']));
@@ -55,4 +87,5 @@ if (isset($_GET['download'])) {
     exit;
 }
 
-apiTry(fn() => ['backups' => lijstBackups(), 'instellingen' => backupInstellingen()]);
+apiTry(fn() => ['backups' => lijstBackups(), 'instellingen' => backupInstellingen(),
+    'uploadMax' => ini_get('upload_max_filesize'), 'versie' => defined('APP_VERSION') ? APP_VERSION : null]);

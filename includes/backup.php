@@ -29,7 +29,10 @@ require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/logging.php';
 
 const BACKUP_EINDMARKER = '-- Stocuro back-up compleet';
-const BACKUP_BESTANDSPATROON = '/^stocuro-(auto|handmatig|voor-herstel)-(\d{4}-\d{2}-\d{2})-(\d{6})-([a-f0-9]{8})\.sql\.gz$/';
+const BACKUP_BESTANDSPATROON = '/^stocuro-(auto|handmatig|voor-herstel|geupload)-(\d{4}-\d{2}-\d{2})-(\d{6})-([a-f0-9]{8})\.sql\.gz$/';
+const BACKUP_KOPREGEL = '-- Stocuro back-up';
+/** Grens per INSERT-regel: ruim onder max_allowed_packet (standaard 16 MB), ook met veel foto's. */
+const BACKUP_MAX_INSERT_BYTES = 1048576;
 
 function backupMap(): string {
     $map = defined('STOCURO_BACKUP_MAP') ? STOCURO_BACKUP_MAP : dirname(__DIR__) . '/backups';
@@ -79,7 +82,7 @@ function schrijfDatabaseDump($gz): array {
     $schrijf = function (string $s) use ($gz) {
         if (gzwrite($gz, $s) === false) throw new RuntimeException('Schrijven naar het back-upbestand mislukt (schijf vol?)');
     };
-    $schrijf("-- Stocuro back-up\n-- Versie: " . (defined('APP_VERSION') ? APP_VERSION : '?') . "\n-- Gemaakt: " . date('Y-m-d H:i:s') . "\n-- Tabellen: " . count($tabellen) . "\n");
+    $schrijf(BACKUP_KOPREGEL . "\n-- Versie: " . (defined('APP_VERSION') ? APP_VERSION : '?') . "\n-- Gemaakt: " . date('Y-m-d H:i:s') . "\n-- Tabellen: " . count($tabellen) . "\n");
     $schrijf("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\n");
 
     $rijenTotaal = 0;
@@ -106,7 +109,11 @@ function schrijfDatabaseDump($gz): array {
             $rijen = $pdo->query("SELECT * FROM $q$orde" . ($pk ? " LIMIT $batch OFFSET $offset" : ''))->fetchAll(PDO::FETCH_ASSOC);
             if (!$rijen) break;
             $kolommen = '(' . implode(', ', array_map(fn($k) => '`' . str_replace('`', '``', $k) . '`', array_keys($rijen[0]))) . ')';
+            // Eén INSERT per regel (PDO::quote escapet regeleinden, dus
+            // elke regel is precies één statement); een nieuwe INSERT zodra
+            // de regel groter wordt dan BACKUP_MAX_INSERT_BYTES.
             $waarden = [];
+            $omvang = 0;
             foreach ($rijen as $rij) {
                 $delen = [];
                 foreach ($rij as $k => $v) {
@@ -114,10 +121,16 @@ function schrijfDatabaseDump($gz): array {
                     elseif (isset($binair[$k])) $delen[] = $v === '' ? "''" : '0x' . bin2hex((string) $v);
                     else $delen[] = $pdo->quote((string) $v);
                 }
-                $waarden[] = '(' . implode(', ', $delen) . ')';
+                $tuple = '(' . implode(', ', $delen) . ')';
+                if ($waarden && $omvang + strlen($tuple) > BACKUP_MAX_INSERT_BYTES) {
+                    $schrijf("INSERT INTO $q $kolommen VALUES " . implode(', ', $waarden) . ";\n");
+                    $waarden = [];
+                    $omvang = 0;
+                }
+                $waarden[] = $tuple;
+                $omvang += strlen($tuple) + 2;
             }
-            // Eén INSERT per batch, op één regel.
-            $schrijf("INSERT INTO $q $kolommen VALUES " . implode(', ', $waarden) . ";\n");
+            if ($waarden) $schrijf("INSERT INTO $q $kolommen VALUES " . implode(', ', $waarden) . ";\n");
             $rijenTotaal += count($rijen);
             $offset += $batch;
         } while (count($rijen) === $batch);
@@ -132,6 +145,7 @@ function schrijfDatabaseDump($gz): array {
  */
 function maakBackup(string $soort, ?string $gebruikerNaam = null): array {
     if (!in_array($soort, ['auto', 'handmatig', 'voor-herstel'], true)) throw new InvalidArgumentException('Onbekend soort back-up');
+    if ($soort === 'auto' && onderhoudActief()) throw new RuntimeException('Er wordt een back-up teruggezet');
     @set_time_limit(0);
     $map = backupMap();
     $naam = sprintf('stocuro-%s-%s-%s.sql.gz', $soort, date('Y-m-d-His'), bin2hex(random_bytes(4)));
@@ -187,6 +201,7 @@ function lijstBackups(): array {
             'soort' => $m[1],
             'datum' => $tijd ? $tijd->format('Y-m-d H:i:s') : $m[2],
             'grootte' => (int) filesize("$map/$f"),
+            'versie' => backupKop("$map/$f")['versie'],
         ];
     }
     usort($result, fn($a, $b) => strcmp($b['datum'], $a['datum']));
@@ -250,5 +265,196 @@ function dagelijkseBackupIndienNodig(): void {
         }
     } catch (Throwable $e) {
         if (function_exists('logError')) logError('BACKUP_FOUT', 'N/A', $e->getMessage());
+    }
+}
+
+
+// =====================================================================
+// Deel 2: uploaden en terugzetten
+// =====================================================================
+
+/**
+ * Onderhoudsmodus tijdens het terugzetten: schrijfacties worden geweigerd
+ * (requireSchrijfToegang() in includes/auth.php), anders zouden scans die
+ * tijdens het laden binnenkomen bij het omwisselen verloren gaan. Heeft
+ * altijd een einde (onderhoud_tot), zodat een afgebroken herstel de app
+ * nooit blijvend op slot zet.
+ */
+function onderhoudActief(): bool {
+    $tot = appInstelling('onderhoud_tot', '');
+    return $tot !== '' && $tot > date('Y-m-d H:i:s');
+}
+
+function zetOnderhoud(bool $aan): void {
+    zetAppInstelling('onderhoud_tot', $aan ? date('Y-m-d H:i:s', time() + 900) : '');
+}
+
+/** Leest de kop van een back-up: versie en of het ons formaat is. */
+function backupKop(string $pad): array {
+    $gz = @gzopen($pad, 'rb');
+    if ($gz === false) return ['geldig' => false, 'versie' => null];
+    $eerste = rtrim((string) gzgets($gz, 4096));
+    $tweede = rtrim((string) gzgets($gz, 4096));
+    gzclose($gz);
+    $versie = str_starts_with($tweede, '-- Versie: ') ? trim(substr($tweede, 11)) : null;
+    return ['geldig' => $eerste === BACKUP_KOPREGEL, 'versie' => $versie];
+}
+
+/**
+ * Een gedownloade back-up weer in de lijst zetten (bijv. na een nieuwe
+ * installatie). Alleen ons eigen formaat, compleet, en niet van een
+ * nieuwere Stocuro-versie dan deze.
+ */
+function uploadBackup(string $tmpPad, string $gebruikerNaam): array {
+    $kop = backupKop($tmpPad);
+    if (!$kop['geldig']) return ['success' => false, 'error' => 'Dit is geen Stocuro-back-up (verwacht een .sql.gz uit Beheer -> Back-ups).'];
+    if (!backupIsCompleet($tmpPad)) return ['success' => false, 'error' => 'Deze back-up is onvolledig (bestand afgebroken).'];
+    $naam = sprintf('stocuro-geupload-%s-%s.sql.gz', date('Y-m-d-His'), bin2hex(random_bytes(4)));
+    $doel = backupMap() . '/' . $naam;
+    if (!@move_uploaded_file($tmpPad, $doel) && !@rename($tmpPad, $doel)) {
+        return ['success' => false, 'error' => 'Opslaan van de upload mislukt'];
+    }
+    @chmod($doel, 0640);
+    logAudit($gebruikerNaam, 'backup_geupload', 'backup', $naam, 'versie ' . ($kop['versie'] ?? '?'));
+    return ['success' => true, 'naam' => $naam, 'versie' => $kop['versie']];
+}
+
+/** Alleen tabelnamen zoals Stocuro ze maakt. */
+function herstelTabelnaam(string $naam): string {
+    // Max 55: met het voorvoegsel "_herstel_" blijft het binnen de 64 tekens van MariaDB.
+    if (!preg_match('/^[a-z0-9_]{1,55}$/', $naam)) throw new RuntimeException("Onverwachte tabelnaam in back-up: $naam");
+    return $naam;
+}
+
+/**
+ * Zet een back-up terug. Stappen:
+ *   1. controles (bestaat, ons formaat, compleet, niet van een nieuwere versie);
+ *   2. veiligheidskopie van de huidige stand ('voor-herstel');
+ *   3. onderhoudsmodus aan;
+ *   4. back-up laden in tijdelijke tabellen (_herstel_<naam>), zonder
+ *      foreign keys (namen van constraints zijn uniek per database);
+ *   5. in ÉÉN RENAME TABLE omwisselen (atomair): de huidige tabel wordt
+ *      _oud_<naam>, de herstelde tabel neemt zijn plaats in;
+ *   6. oude tabellen weg, foreign keys terugzetten met hun eigen namen;
+ *   7. migraties draaien (een oudere back-up mist latere kolommen/tabellen);
+ *   8. onderhoudsmodus uit, audit-log.
+ * Gaat er vóór stap 5 iets mis, dan is de huidige database onaangeroerd.
+ * Tabellen die nu bestaan maar niet in de back-up zitten (van latere
+ * versies, of van andere software in dezelfde database), blijven staan.
+ */
+function herstelBackup(string $naam, string $gebruikerNaam): array {
+    $pad = backupPad($naam);
+    if ($pad === null) return ['success' => false, 'error' => 'Back-up niet gevonden'];
+    $kop = backupKop($pad);
+    if (!$kop['geldig']) return ['success' => false, 'error' => 'Dit bestand is geen Stocuro-back-up'];
+    if (!backupIsCompleet($pad)) return ['success' => false, 'error' => 'Deze back-up is onvolledig en kan niet worden teruggezet'];
+    $huidige = defined('APP_VERSION') ? APP_VERSION : '0';
+    if ($kop['versie'] !== null && version_compare($kop['versie'], $huidige, '>')) {
+        return ['success' => false, 'error' => "Deze back-up komt van een nieuwere Stocuro-versie ({$kop['versie']}) dan deze ($huidige). Werk eerst Stocuro bij."];
+    }
+
+    $pdo = db();
+    if ((int) $pdo->query("SELECT GET_LOCK('stocuro_herstel', 0)")->fetchColumn() !== 1) {
+        return ['success' => false, 'error' => 'Er wordt al een back-up teruggezet'];
+    }
+    @set_time_limit(0);
+    $veiligheid = null;
+    $omgewisseld = false;
+    try {
+        // 2. Veiligheidskopie (vóór de onderhoudsmodus, zodat die niet in de kopie zit).
+        $veiligheid = maakBackup('voor-herstel', $gebruikerNaam)['naam'];
+        // 3.
+        zetOnderhoud(true);
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+        foreach ($pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN) as $t) {
+            if (preg_match('/^_(herstel|oud)_[a-z0-9_]+$/', (string) $t)) $pdo->exec("DROP TABLE `$t`"); // restanten van een afgebroken poging
+        }
+
+        // 4. Laden in tijdelijke tabellen.
+        $tabellen = [];
+        $foreignKeys = [];
+        $gz = gzopen($pad, 'rb');
+        if ($gz === false) throw new RuntimeException('Back-up kan niet worden geopend');
+        try {
+            while (($regel = gzgets($gz, 64 * 1024 * 1024)) !== false) {
+                $regel = rtrim($regel, "\r\n");
+                if ($regel === '' || str_starts_with($regel, '--') || str_starts_with($regel, 'SET ')) continue;
+                if (preg_match('/^DROP TABLE IF EXISTS `([^`]+)`;$/', $regel)) continue; // tijdelijke tabellen zijn al opgeruimd
+                if (preg_match('/^CREATE TABLE `([^`]+)` (.*);$/s', $regel, $m)) {
+                    $t = herstelTabelnaam($m[1]);
+                    $definitie = $m[2];
+                    // Foreign keys apart bewaren en uit de tijdelijke tabel halen.
+                    if (preg_match_all('/,\s*(CONSTRAINT `[^`]+` FOREIGN KEY \([^)]*\) REFERENCES `[^`]+` \([^)]*\)(?: ON (?:DELETE|UPDATE) (?:CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION))*)/', $definitie, $fk)) {
+                        foreach ($fk[1] as $clausule) $foreignKeys[] = [$t, $clausule];
+                        $definitie = preg_replace('/,\s*CONSTRAINT `[^`]+` FOREIGN KEY \([^)]*\) REFERENCES `[^`]+` \([^)]*\)(?: ON (?:DELETE|UPDATE) (?:CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION))*/', '', $definitie);
+                    }
+                    $pdo->exec("CREATE TABLE `_herstel_$t` $definitie");
+                    $tabellen[$t] = true;
+                    continue;
+                }
+                if (preg_match('/^INSERT INTO `([^`]+)` /', $regel, $m)) {
+                    $t = herstelTabelnaam($m[1]);
+                    if (!isset($tabellen[$t])) throw new RuntimeException("Gegevens voor onbekende tabel $t");
+                    $pdo->exec("INSERT INTO `_herstel_$t` " . substr($regel, strlen($m[0])));
+                    continue;
+                }
+                throw new RuntimeException('Onverwachte regel in back-up: ' . substr($regel, 0, 80));
+            }
+        } finally {
+            gzclose($gz);
+        }
+        if (!$tabellen) throw new RuntimeException('Back-up bevat geen tabellen');
+
+        // 5. Atomair omwisselen.
+        $bestaand = array_flip(array_map('strval', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)));
+        $renames = [];
+        foreach (array_keys($tabellen) as $t) {
+            if (isset($bestaand[$t])) $renames[] = "`$t` TO `_oud_$t`";
+            $renames[] = "`_herstel_$t` TO `$t`";
+        }
+        $pdo->exec('RENAME TABLE ' . implode(', ', $renames));
+        $omgewisseld = true;
+
+        // 6. Oude tabellen weg (geeft de constraint-namen vrij), foreign keys terug.
+        foreach (array_keys($tabellen) as $t) {
+            if (isset($bestaand[$t])) $pdo->exec("DROP TABLE `_oud_$t`");
+        }
+        $fkFouten = [];
+        foreach ($foreignKeys as [$t, $clausule]) {
+            try { $pdo->exec("ALTER TABLE `$t` ADD $clausule"); }
+            catch (Throwable $e) { $fkFouten[] = "$t: " . $e->getMessage(); }
+        }
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+
+        // 7. Migraties (oudere back-up -> schema bijwerken naar deze versie).
+        require_once __DIR__ . '/installer.php';
+        $migratie = voerMigratiesUit();
+
+        // 8.
+        zetOnderhoud(false);
+        logAudit($gebruikerNaam, 'backup_teruggezet', 'backup', $naam,
+            count($tabellen) . " tabellen; veiligheidskopie $veiligheid" . ($fkFouten ? '; foreign keys niet hersteld: ' . implode(' | ', $fkFouten) : ''));
+        return [
+            'success' => true,
+            'tabellen' => count($tabellen),
+            'veiligheidskopie' => $veiligheid,
+            'migratiesOk' => (bool) ($migratie['success'] ?? false),
+            'waarschuwingen' => $fkFouten,
+        ];
+    } catch (Throwable $e) {
+        // Vóór het omwisselen: huidige database onaangeroerd, alleen opruimen.
+        try {
+            foreach ($pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN) as $t) {
+                if (preg_match('/^_herstel_[a-z0-9_]+$/', (string) $t)) $pdo->exec("DROP TABLE `$t`");
+            }
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+            zetOnderhoud(false);
+        } catch (Throwable $e2) { /* niets meer aan te doen */ }
+        logError('BACKUP_HERSTEL_FOUT', 'N/A', $e->getMessage());
+        return ['success' => false, 'error' => ($omgewisseld
+            ? 'Terugzetten deels mislukt na het omwisselen: ' . $e->getMessage() . '. Zet zo nodig de veiligheidskopie (' . $veiligheid . ') terug.'
+            : 'Terugzetten mislukt, de huidige gegevens zijn niet gewijzigd: ' . $e->getMessage())];
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK('stocuro_herstel')");
     }
 }

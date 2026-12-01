@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.56 — Restore backups from the admin panel.** Admin → Backups gets
+  "Restore" per backup (confirm with the backup's date and your password)
+  and "Upload a backup". Restoring first makes a safety copy, blocks
+  saving for a few seconds, loads the backup into temporary tables and
+  swaps them in with one atomic rename — a failure while loading leaves
+  the current data untouched. Foreign keys keep their names and
+  migrations run afterwards, so older backups work with the current
+  version. Backups from a newer Stocuro version are refused.
 - **v1.0.55 — Backups in the admin panel.** Admin → Backups: a complete
   database backup is made automatically every day (in the background on
   the first visit of the day, no cron or server tools needed — works on

@@ -34,6 +34,7 @@ require_once __DIR__ . '/groepen.php';
 // includes/license.php voor de volledige toelichting.
 require_once __DIR__ . '/license.php';
 require_once __DIR__ . '/scanaccount.php';
+require_once __DIR__ . '/backup.php';
 
 // Losse rol, geen echt account: een bezoeker die niet is ingelogd. Nooit
 // opgeslagen in de database of in $_SESSION -- puur een in-memory
@@ -182,6 +183,14 @@ function requireLoginOfGast(): array {
  * gebruikers.
  */
 function requireSchrijfToegang(array $user): array {
+    // Tijdens het terugzetten van een back-up niets opslaan (zie
+    // herstelBackup() in includes/backup.php) -- anders gaat het verloren.
+    if (onderhoudActief()) {
+        http_response_code(503);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Er wordt op dit moment een back-up teruggezet. Probeer het over een minuut opnieuw.']);
+        exit;
+    }
     // Gedeeld scanaccount (migratie 045): alleen schrijven via de
     // scan-endpoints, die elk de personeelspas afdwingen -- zie
     // includes/scanaccount.php. Groepen spelen hier geen rol.

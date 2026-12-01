@@ -106,7 +106,17 @@ folder (blocked from direct browser access); on Docker that folder is on
 the host through the bind mount. Download backups regularly and keep them
 somewhere else.
 
-A backup is a gzipped SQL file and can be restored with:
+**Restoring** is done from the same screen: "Restore" next to a backup
+asks for the backup's date and your password, makes a safety copy of the
+current state first ("Before restore"), loads the backup into temporary
+tables and only then swaps them in at once — if anything goes wrong while
+loading, the current data is untouched. Saving is blocked for those few
+seconds, and database migrations run afterwards so an older backup works
+with the current version. A backup downloaded earlier (e.g. before moving
+to a new server) can be uploaded on that screen and then restored;
+mind the hosting's upload size limit.
+
+Without the admin panel, a backup (gzipped SQL) can also be restored with:
 
 ```bash
 zcat stocuro-....sql.gz \

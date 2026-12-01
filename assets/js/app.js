@@ -514,6 +514,20 @@ const TRANSLATIONS = {
     bkVerwijderenBevestig: 'Permanently delete the backup of {datum}?',
     bkLaatste: 'Most recent backup: {datum}',
     bkWaarschuwingOud: 'Warning: the most recent backup is more than 2 days old.',
+    bkSoort_geupload: 'Uploaded',
+    bkColVersie: 'Version',
+    bkTerugzetten: 'Restore',
+    bkHerstelTitel: 'Restore backup of {datum}',
+    bkHerstelUitleg: 'All current data is replaced by the data from this backup. Everything scanned or changed after {datum} is lost. A safety copy of the current state is made first, so this can be undone. While restoring (usually a few seconds) nothing can be saved.',
+    bkHerstelDatum: 'Type the date of the backup to confirm: {dag}',
+    bkHerstelWachtwoord: 'Your password',
+    bkHerstelKnop: 'Restore now',
+    bkHerstelBezig: 'Restoring… do not close this page.',
+    bkHersteld: 'Backup restored ({n} tables). A safety copy of the previous state is in the list as "Before restore". The page will now reload.',
+    bkUploadTitel: 'Upload a backup',
+    bkUploadHint: 'For example after a new installation: upload a backup you downloaded earlier, then restore it from the list. Maximum file size on this server: {max}.',
+    bkUploadKnop: 'Upload',
+    bkGeupload: 'Backup uploaded.',
     adminGroupDataQuality: 'Data Quality',
     users: '👥 Users',
     masterData: '🗂️ Master Data',
@@ -1670,6 +1684,20 @@ const TRANSLATIONS = {
     bkVerwijderenBevestig: 'De back-up van {datum} definitief verwijderen?',
     bkLaatste: 'Meest recente back-up: {datum}',
     bkWaarschuwingOud: 'Let op: de meest recente back-up is ouder dan 2 dagen.',
+    bkSoort_geupload: 'Geüpload',
+    bkColVersie: 'Versie',
+    bkTerugzetten: 'Terugzetten',
+    bkHerstelTitel: 'Back-up van {datum} terugzetten',
+    bkHerstelUitleg: 'Alle huidige gegevens worden vervangen door die uit deze back-up. Alles wat na {datum} is gescand of gewijzigd, ben je kwijt. Eerst wordt automatisch een veiligheidskopie van de huidige stand gemaakt, zodat dit terug te draaien is. Tijdens het terugzetten (meestal een paar seconden) kan er niets worden opgeslagen.',
+    bkHerstelDatum: 'Typ ter bevestiging de datum van de back-up: {dag}',
+    bkHerstelWachtwoord: 'Je wachtwoord',
+    bkHerstelKnop: 'Nu terugzetten',
+    bkHerstelBezig: 'Bezig met terugzetten… sluit deze pagina niet.',
+    bkHersteld: 'Back-up teruggezet ({n} tabellen). Een veiligheidskopie van de vorige stand staat in de lijst als "Voor herstel". De pagina wordt nu herladen.',
+    bkUploadTitel: 'Back-up uploaden',
+    bkUploadHint: 'Bijvoorbeeld na een nieuwe installatie: upload een eerder gedownloade back-up en zet hem daarna terug vanuit de lijst. Maximale bestandsgrootte op deze server: {max}.',
+    bkUploadKnop: 'Uploaden',
+    bkGeupload: 'Back-up geüpload.',
     adminGroupDataQuality: 'Datakwaliteit',
     users: '👥 Gebruikers',
     masterData: '🗂️ Stamgegevens',
@@ -8976,14 +9004,20 @@ function renderBackups(data) {
   if (!backups.length) {
     html += '<p class="empty">' + t('bkGeen') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('bkColDatum') + '</th><th>' + t('bkColSoort') + '</th><th>' + t('bkColGrootte') + '</th><th></th></tr>';
+    html += '<table><tr><th>' + t('bkColDatum') + '</th><th>' + t('bkColSoort') + '</th><th>' + t('bkColVersie') + '</th><th>' + t('bkColGrootte') + '</th><th></th></tr>';
     backups.forEach(function (b) {
-      html += '<tr><td>' + escapeHtml(b.datum) + '</td><td>' + escapeHtml(t('bkSoort_' + b.soort)) + '</td><td>' + bkGrootte(b.grootte) + '</td>'
+      html += '<tr><td>' + escapeHtml(b.datum) + '</td><td>' + escapeHtml(t('bkSoort_' + b.soort)) + '</td><td>' + escapeHtml(b.versie || '-') + '</td><td>' + bkGrootte(b.grootte) + '</td>'
         + '<td><a class="action-btn" href="api/backups.php?download=' + encodeURIComponent(b.naam) + '">' + t('bkDownload') + '</a> '
+        + '<button class="action-btn bk-herstel" data-naam="' + escapeAttr(b.naam) + '" data-datum="' + escapeAttr(b.datum) + '">' + t('bkTerugzetten') + '</button> '
         + '<button class="action-btn bk-verwijder" data-naam="' + escapeAttr(b.naam) + '" data-datum="' + escapeAttr(b.datum) + '">' + t('bkVerwijderen') + '</button></td></tr>';
     });
     html += '</table>';
   }
+
+  // Back-up uploaden (multipart, api/backups.php?actie=upload).
+  html += '<div class="section-title" style="margin-top:2rem;">' + t('bkUploadTitel') + '</div>';
+  html += '<p class="form-hint">' + escapeHtml(tf('bkUploadHint', { max: data.uploadMax || '?' })) + '</p>';
+  html += '<div class="edit-actions"><input type="file" id="bkUploadBestand" accept=".gz,application/gzip"> <button class="action-btn" id="bkUploadKnop">' + t('bkUploadKnop') + '</button> <span id="bkUploadStatus" class="form-hint"></span></div>';
   document.getElementById('content').innerHTML = html;
 
   const errorEl = document.getElementById('formError');
@@ -9010,6 +9044,27 @@ function renderBackups(data) {
       showBackups();
     }, function (err) { btn.disabled = false; document.getElementById('bkMakenStatus').textContent = ''; fout(err); });
   });
+  document.getElementById('bkUploadKnop').addEventListener('click', function () {
+    const invoer = document.getElementById('bkUploadBestand');
+    if (!invoer.files || !invoer.files[0]) return;
+    const btn = this;
+    btn.disabled = true;
+    errorEl.style.display = 'none';
+    const fd = new FormData();
+    fd.append('bestand', invoer.files[0]);
+    fetch('api/backups.php?actie=upload', { method: 'POST', credentials: 'same-origin', body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        btn.disabled = false;
+        if (!res || res.success === false || res.error) return fout(res);
+        document.getElementById('bkUploadStatus').textContent = t('bkGeupload');
+        showBackups();
+      })
+      .catch(function () { btn.disabled = false; fout(null); });
+  });
+  document.querySelectorAll('.bk-herstel').forEach(function (btn) {
+    btn.addEventListener('click', function () { toonHerstelDialoog(this.getAttribute('data-naam'), this.getAttribute('data-datum')); });
+  });
   document.querySelectorAll('.bk-verwijder').forEach(function (btn) {
     btn.addEventListener('click', function () {
       if (!confirm(tf('bkVerwijderenBevestig', { datum: this.getAttribute('data-datum') }))) return;
@@ -9017,6 +9072,58 @@ function renderBackups(data) {
         if (res && res.success === false) return fout(res);
         showBackups();
       }, fout);
+    });
+  });
+}
+
+// Bevestigingsvenster voor terugzetten: datum overtypen + wachtwoord
+// (server-side gecontroleerd, zie api/backups.php actie 'terugzetten').
+function toonHerstelDialoog(naam, datum) {
+  const dag = String(datum).substring(0, 10);
+  const oud = document.getElementById('herstelModal');
+  if (oud) oud.remove();
+  const m = document.createElement('div');
+  m.id = 'herstelModal';
+  m.className = 'modal show';
+  m.innerHTML = '<div class="modal-content"><h3 style="margin-top:0;">⚠️ ' + escapeHtml(tf('bkHerstelTitel', { datum: datum })) + '</h3>'
+    + '<p>' + escapeHtml(tf('bkHerstelUitleg', { datum: datum })) + '</p>'
+    + '<div id="herstelFout" class="login-error" style="display:none;"></div>'
+    + '<div class="form-group"><label>' + escapeHtml(tf('bkHerstelDatum', { dag: dag })) + '</label><input type="text" id="herstelDatum" autocomplete="off" placeholder="' + escapeAttr(dag) + '"></div>'
+    + '<div class="form-group"><label>' + t('bkHerstelWachtwoord') + '</label><input type="password" id="herstelWachtwoord" autocomplete="current-password"></div>'
+    + '<p id="herstelStatus" class="form-hint"></p>'
+    + '<div class="edit-actions"><button type="button" class="action-btn" id="herstelAnnuleer">' + t('cancel') + '</button> '
+    + '<button type="button" class="edit-save" id="herstelOk" style="background:#b91c1c;">' + t('bkHerstelKnop') + '</button></div></div>';
+  document.body.appendChild(m);
+  document.getElementById('herstelDatum').focus();
+  document.getElementById('herstelAnnuleer').addEventListener('click', function () { m.remove(); });
+  document.getElementById('herstelOk').addEventListener('click', function () {
+    const btn = this;
+    const foutEl = document.getElementById('herstelFout');
+    foutEl.style.display = 'none';
+    btn.disabled = true;
+    document.getElementById('herstelAnnuleer').disabled = true;
+    document.getElementById('herstelStatus').textContent = t('bkHerstelBezig');
+    apiPost('api/backups.php', {
+      actie: 'terugzetten', naam: naam,
+      bevestiging: document.getElementById('herstelDatum').value,
+      wachtwoord: document.getElementById('herstelWachtwoord').value,
+    }, function (res) {
+      if (!res || res.success === false) {
+        btn.disabled = false;
+        document.getElementById('herstelAnnuleer').disabled = false;
+        document.getElementById('herstelStatus').textContent = '';
+        foutEl.textContent = (res && res.error) || t('somethingWrong');
+        foutEl.style.display = 'block';
+        return;
+      }
+      alert(tf('bkHersteld', { n: res.tabellen }));
+      window.location.reload();
+    }, function (err) {
+      btn.disabled = false;
+      document.getElementById('herstelAnnuleer').disabled = false;
+      document.getElementById('herstelStatus').textContent = '';
+      foutEl.textContent = (err && err.error) || t('somethingWrong');
+      foutEl.style.display = 'block';
     });
   });
 }
