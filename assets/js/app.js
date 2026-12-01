@@ -10249,7 +10249,10 @@ function renderEenmaligeLijst(data) {
 // gezaghebbend: addArtikel() parsed gs1_raw zelf opnieuw bij opslaan.
 function extractEanFromGs1(raw) {
   if (!raw) return '';
-  const s = String(raw).trim();
+  let s = String(raw).trim();
+  // Leesbare notatie met haakjes: "(01)00891375002092(17)261120(10)..."
+  const haakjes = s.match(/\(01\)\s*(\d{8,14})/);
+  if (haakjes) s = '01' + ('00000000000000' + haakjes[1]).slice(-14);
   if (s.substr(0, 2) !== '01') return '';
   let ean = s.substr(2, 14).trim();
   if (!ean) return '';

@@ -34,6 +34,12 @@ function normalizeEAN(string|int|float|null $ean): string {
     $cleaned = preg_replace('/\.0$/', '', $cleaned);
     $cleaned = preg_replace('/\s/', '', $cleaned);
 
+    // GS1 in leesbare notatie ("(01)00891375002092(17)...", zoals onder de
+    // streepjescode gedrukt): de GTIN tussen "(01)" en het volgende veld.
+    if (preg_match('/\(01\)(\d{8,14})/', $cleaned, $m)) {
+        $cleaned = $m[1];
+    }
+
     if (strlen($cleaned) > 14 && substr($cleaned, 0, 2) === '01' && ctype_digit(substr($cleaned, 2, 14))) {
         $cleaned = substr($cleaned, 2, 14);
     }

@@ -121,6 +121,37 @@ function gs1OntvouwDigitalLink(string $raw): string {
 }
 
 /**
+ * GS1 in leesbare notatie met haakjes, zoals hij onder de streepjescode
+ * gedrukt staat: "(01)00891375002092(17)261120(10)244731". Komt voor als
+ * iemand de code overtypt of plakt in plaats van scant (een scanner stuurt
+ * hem zonder haakjes). Hier zijn de velden ondubbelzinnig afgebakend, dus
+ * worden ze direct gelezen -- zonder de heuristiek voor variabele lengte.
+ * Geeft null terug als de string niet met "(AI)" begint.
+ *
+ * @return array{ean:string, lot:?string, expiry:?string, interneRef:string}|null
+ */
+function gs1ParseHaakjes(string $raw): ?array {
+    if (!preg_match('/^\(\d{2,4}\)/', $raw)) return null;
+    preg_match_all('/\((\d{2,4})\)([^(]*)/', $raw, $paren, PREG_SET_ORDER);
+    $vast = '';
+    $variabel = [];
+    foreach ($paren as [, $ai, $waarde]) {
+        $waarde = preg_replace('/\s+/', '', $waarde);
+        if (in_array($ai, ['01', '11', '17'], true)) {
+            $vast .= $ai . $waarde;
+        } elseif (in_array($ai, ['10', '21', '240'], true) && !isset($variabel[$ai])) {
+            $variabel[$ai] = $waarde;
+        }
+    }
+    // Vaste-lengte-velden via de gewone parser (zelfde datumregels), de
+    // variabele velden komen rechtstreeks uit de haakjes.
+    $basis = parseGS1Raw($vast);
+    if ($basis['ean'] === '') return ['ean' => '', 'lot' => null, 'expiry' => null, 'interneRef' => ''];
+    $lot = ($variabel['10'] ?? '') !== '' ? $variabel['10'] : (($variabel['21'] ?? '') !== '' ? $variabel['21'] : null);
+    return ['ean' => $basis['ean'], 'lot' => $lot, 'expiry' => $basis['expiry'], 'interneRef' => $variabel['240'] ?? ''];
+}
+
+/**
  * Leest een variabele-lengte AI-waarde (10/21/240) vanaf het begin van
  * $remaining. Neemt de volledige rest van de string, TENZIJ verderop een
  * letterlijke "240"-marker gevonden wordt (dan stopt de waarde daar) -- zie
@@ -188,6 +219,9 @@ function parseGS1Raw(?string $rawString): array {
     }
     $rawString = trim($rawString);
     $rawString = gs1OntvouwDigitalLink($rawString);
+    // Leesbare notatie met haakjes, zie gs1ParseHaakjes().
+    $haakjes = gs1ParseHaakjes($rawString);
+    if ($haakjes !== null) return $haakjes;
 
     // Gevonden tijdens een
     // systeembrede controle: zonder deze poortwachter herkende de lus

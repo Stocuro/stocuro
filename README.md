@@ -60,6 +60,11 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.53 — GS1 codes with parentheses.** A GS1 code typed or pasted
+  as printed under the barcode, e.g. `(01)00891375002092(17)261120(10)244731`,
+  is now recognised everywhere: in scan fields (EAN, lot and expiry date),
+  in the EAN field and in the GS1 field of Add Product. Scanned codes
+  (without parentheses) work as before.
 - **v1.0.52 — "For now without lot" option.** A fourth lot-tracking
   choice on the product page: "For now without lot (still to be
   completed)". Scanning without a lot is allowed (like "never has a lot"),
