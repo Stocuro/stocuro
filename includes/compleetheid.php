@@ -116,7 +116,7 @@ function naamMatenAfwijkingen(string $naam, array $specs): array {
  * @return array<int, array{ean:string, naam:string, ontbrekend:array<int,string>}>
  *         'ontbrekend' bevat een subset van:
  *         producent, foto, minMax, kastlocatie, houdbaarheid, prijs,
- *         categorie, doosInconsistent, naamMaten.
+ *         categorie, doosInconsistent, naamMaten, lotNogAanvullen.
  */
 function getOnvolledigeProducten(): array {
     // Min_ik/min_hybok/min_kar bestaan
@@ -124,7 +124,7 @@ function getOnvolledigeProducten(): array {
     // hieronder checkt voor kamers dus alleen nog max, en voor Berging
     // (die wél een echt reorder-minimum heeft) blijft min meetellen.
     $artikelen = db()->query(
-        "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos, specs,
+        "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos, specs, lot_tracking,
                 min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar
          FROM artikelen ORDER BY productnaam"
@@ -176,6 +176,9 @@ function getOnvolledigeProducten(): array {
         // in de naam, 40 als eigenschap) -- zie naamMatenAfwijkingen().
         $specs = !empty($a['specs']) ? (json_decode((string) $a['specs'], true) ?: []) : [];
         if (naamMatenAfwijkingen((string) $a['productnaam'], $specs)) $ontbrekend[] = 'naamMaten';
+
+        // Lot voorlopig onbekend (migratie 050): nog aan te vullen.
+        if (($a['lot_tracking'] ?? '') === 'nog_aanvullen') $ontbrekend[] = 'lotNogAanvullen';
 
         if (!empty($ontbrekend)) {
             $result[] = ['ean' => $ean, 'naam' => $a['productnaam'], 'ontbrekend' => $ontbrekend];

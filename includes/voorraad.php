@@ -626,6 +626,8 @@ function voorraadLotPositief(): array {
  *  - 'met_lot'     : handmatig bevestigd -- altijd verdacht, ook bij de
  *                    allereerste scan van dit product.
  *  - 'zonder_lot'  : handmatig bevestigd -- nooit verdacht.
+ *  - 'nog_aanvullen': voorlopig zonder lot (migratie 050) -- nooit
+ *                    verdacht, maar wel een Beheerder-taak.
  *  - 'automatisch' (standaard): afgeleid uit de scangeschiedenis zelf.
  *    Heeft dit EAN al eens een scan MET een echt lotnummer opgeleverd,
  *    dan is een latere scan zonder lot verdacht (waarschijnlijk de
@@ -641,7 +643,7 @@ function isLotVerwacht(string $ean): bool {
     $tracking = $stmt->fetchColumn();
 
     if ($tracking === 'met_lot') return true;
-    if ($tracking === 'zonder_lot') return false;
+    if ($tracking === 'zonder_lot' || $tracking === 'nog_aanvullen') return false;
 
     $histStmt = db()->prepare('SELECT 1 FROM transactielog WHERE ean = :ean AND lot IS NOT NULL LIMIT 1');
     $histStmt->execute([':ean' => $ean]);

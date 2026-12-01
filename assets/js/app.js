@@ -477,6 +477,7 @@ const TRANSLATIONS = {
     apLotTrackingAuto: 'Automatic (default -- learns from scan history)',
     apLotTrackingMet: 'Always has a lot number/expiry date',
     apLotTrackingZonder: 'Never has a lot number/expiry date',
+    apLotTrackingNogAanvullen: 'For now without lot (still to be completed)',
     apLotTrackingHint: "Only override this if you already know -- 'Automatic' works for most products.",
     gs1LotScanLabel: 'Or scan the barcode to fill this in automatically',
     gs1LotScanPlaceholder: 'Scan here...',
@@ -688,6 +689,7 @@ const TRANSLATIONS = {
     tkVeld_categorie: 'Category',
     tkVeld_doosInconsistent: 'Box packaging incomplete',
     tkVeld_naamMaten: 'Name and sizes differ',
+    tkVeld_lotNogAanvullen: 'Lot registration still to be completed',
     nmWaarschuwing: 'The sizes in the name do not match the properties: {lijst}. Check for a typo.',
 
     // Stocktake (telling)
@@ -1609,6 +1611,7 @@ const TRANSLATIONS = {
     apLotTrackingAuto: 'Automatisch (standaard -- leert van scangeschiedenis)',
     apLotTrackingMet: 'Heeft altijd een lotnummer/vervaldatum',
     apLotTrackingZonder: 'Heeft nooit een lotnummer/vervaldatum',
+    apLotTrackingNogAanvullen: 'Voorlopig zonder lot (nog aanvullen)',
     apLotTrackingHint: "Alleen aanpassen als je dit al zeker weet -- 'Automatisch' werkt voor de meeste producten.",
     gs1LotScanLabel: 'Of scan de barcode om dit automatisch over te nemen',
     gs1LotScanPlaceholder: 'Scan hier...',
@@ -1807,6 +1810,7 @@ const TRANSLATIONS = {
     tkVeld_categorie: 'Categorie',
     tkVeld_doosInconsistent: 'Doosverpakking onvolledig',
     tkVeld_naamMaten: 'Naam en maten verschillen',
+    tkVeld_lotNogAanvullen: 'Lotregistratie nog aanvullen',
     nmWaarschuwing: 'De maten in de naam kloppen niet met de eigenschappen: {lijst}. Controleer op een tikfout.',
 
     tlTitle: '🗒️ Voorraadtelling — ',
@@ -5411,7 +5415,7 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
   html += '<div class="edit-section-box"><div class="section-title">' + t('apLotTracking') + '</div>';
   html += '<p class="form-hint">' + t('apLotTrackingHint') + '</p>';
   html += '<div class="form-group"><select id="peLotTracking">';
-  [['automatisch', 'apLotTrackingAuto'], ['met_lot', 'apLotTrackingMet'], ['zonder_lot', 'apLotTrackingZonder']].forEach(function (opt) {
+  [['automatisch', 'apLotTrackingAuto'], ['met_lot', 'apLotTrackingMet'], ['zonder_lot', 'apLotTrackingZonder'], ['nog_aanvullen', 'apLotTrackingNogAanvullen']].forEach(function (opt) {
     html += '<option value="' + opt[0] + '"' + (data.lotTracking === opt[0] ? ' selected' : '') + '>' + t(opt[1]) + '</option>';
   });
   html += '</select></div></div>';

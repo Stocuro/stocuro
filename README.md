@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.52 — "For now without lot" option.** A fourth lot-tracking
+  choice on the product page: "For now without lot (still to be
+  completed)". Scanning without a lot is allowed (like "never has a lot"),
+  but the product stays under Incomplete product data on the admin Tasks
+  screen ("Lot registration still to be completed") until an admin sets
+  the real lot tracking (migration 050).
 - **v1.0.51 — Check sizes in the product name against the properties.**
   While editing a product or adding one, a warning appears under the name
   when the sizes in it (diameter x length x shaft, French size, length in
