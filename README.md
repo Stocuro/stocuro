@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.55 — Backups in the admin panel.** Admin → Backups: a complete
+  database backup is made automatically every day (in the background on
+  the first visit of the day, no cron or server tools needed — works on
+  any hosting), plus "Make a backup now", download, delete and a retention
+  setting. The dump is made in PHP, checked for completeness, and stored
+  in `backups/` (blocked from browser access). Admin-only; downloads are
+  recorded in the audit log (migration 051).
 - **v1.0.54 — Daily automatic backup.** `scripts/backup.sh` makes one
   database dump plus a copy of uploads/config per day, checks the dump is
   complete, keeps 30 days and is meant to run hourly from cron (it skips

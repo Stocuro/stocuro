@@ -353,6 +353,15 @@ CREATE TABLE IF NOT EXISTS artikel_locatie_extra (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
+-- app_instellingen (051) -- algemene instellingen (o.a. back-ups)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS app_instellingen (
+  sleutel VARCHAR(100) PRIMARY KEY,
+  waarde TEXT NULL,
+  bijgewerkt_op DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------
 -- kast_tellingen (046) -- laatst geteld per locatie + kast
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS kast_tellingen (

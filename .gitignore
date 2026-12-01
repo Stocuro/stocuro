@@ -5,3 +5,7 @@
 # than a release zip: without it, a careless `git add .` inside that
 # clone would stage real passwords straight into the local repo.
 .env
+
+# Back-ups uit Beheer -> Back-ups (includes/backup.php): bevatten alle
+# gegevens, nooit committen.
+backups/

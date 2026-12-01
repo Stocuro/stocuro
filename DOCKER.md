@@ -95,7 +95,25 @@ Two things need backing up: the database, and the `uploads/` +
 `config/` files (which live directly on the host, since the whole
 project directory is bind-mounted).
 
-### Automatic daily backup (recommended)
+### Backups from within Stocuro (all installations)
+
+Admin → **Backups** makes a complete database backup every day
+automatically (in the background, the first time someone opens Stocuro
+that day — no cron needed), lists all backups, lets an admin make one
+now, download or delete them, and set how long automatic backups are
+kept (default 30 days). Files are stored in `backups/` in the project
+folder (blocked from direct browser access); on Docker that folder is on
+the host through the bind mount. Download backups regularly and keep them
+somewhere else.
+
+A backup is a gzipped SQL file and can be restored with:
+
+```bash
+zcat stocuro-....sql.gz \
+  | docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+```
+
+### Extra: host-level daily backup with cron (optional)
 
 `scripts/backup.sh` makes one backup per day:
 

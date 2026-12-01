@@ -492,6 +492,28 @@ const TRANSLATIONS = {
     admin: '⚙️ Admin',
     adminGroupAccess: 'Access',
     adminGroupSettings: 'Settings',
+    bkTitel: '💾 Backups',
+    bkHint: 'Backups of the complete database (products, stock, transactions, users, settings). Download them regularly to a USB stick or network drive: backups that only live on this server are lost with it. They contain personal data -- store them safely.',
+    bkDagelijks: 'Make a backup automatically every day',
+    bkDagelijksHint: 'Made in the background the first time someone opens Stocuro that day. No other setup needed.',
+    bkBewaardagen: 'Keep automatic backups for (days)',
+    bkOpslaan: 'Save settings',
+    bkOpgeslagen: 'Saved.',
+    bkNuMaken: 'Make a backup now',
+    bkBezig: 'Making backup…',
+    bkGemaakt: 'Backup made ({grootte}).',
+    bkGeen: 'No backups yet.',
+    bkColDatum: 'Date',
+    bkColSoort: 'Type',
+    bkColGrootte: 'Size',
+    bkSoort_auto: 'Automatic',
+    bkSoort_handmatig: 'Manual',
+    'bkSoort_voor-herstel': 'Before restore',
+    bkDownload: 'Download',
+    bkVerwijderen: 'Delete',
+    bkVerwijderenBevestig: 'Permanently delete the backup of {datum}?',
+    bkLaatste: 'Most recent backup: {datum}',
+    bkWaarschuwingOud: 'Warning: the most recent backup is more than 2 days old.',
     adminGroupDataQuality: 'Data Quality',
     users: '👥 Users',
     masterData: '🗂️ Master Data',
@@ -1626,6 +1648,28 @@ const TRANSLATIONS = {
     admin: '⚙️ Beheer',
     adminGroupAccess: 'Toegang',
     adminGroupSettings: 'Instellingen',
+    bkTitel: '💾 Back-ups',
+    bkHint: 'Back-ups van de volledige database (producten, voorraad, transacties, gebruikers, instellingen). Download ze geregeld naar een USB-stick of netwerkschijf: back-ups die alleen op deze server staan, ben je kwijt als de server kwijt is. Ze bevatten persoonsgegevens -- bewaar ze veilig.',
+    bkDagelijks: 'Elke dag automatisch een back-up maken',
+    bkDagelijksHint: 'Wordt op de achtergrond gemaakt zodra iemand Stocuro die dag voor het eerst opent. Verder hoeft er niets ingesteld te worden.',
+    bkBewaardagen: 'Automatische back-ups bewaren (dagen)',
+    bkOpslaan: 'Instellingen opslaan',
+    bkOpgeslagen: 'Opgeslagen.',
+    bkNuMaken: 'Nu een back-up maken',
+    bkBezig: 'Back-up maken…',
+    bkGemaakt: 'Back-up gemaakt ({grootte}).',
+    bkGeen: 'Nog geen back-ups.',
+    bkColDatum: 'Datum',
+    bkColSoort: 'Soort',
+    bkColGrootte: 'Grootte',
+    bkSoort_auto: 'Automatisch',
+    bkSoort_handmatig: 'Handmatig',
+    'bkSoort_voor-herstel': 'Voor herstel',
+    bkDownload: 'Downloaden',
+    bkVerwijderen: 'Verwijderen',
+    bkVerwijderenBevestig: 'De back-up van {datum} definitief verwijderen?',
+    bkLaatste: 'Meest recente back-up: {datum}',
+    bkWaarschuwingOud: 'Let op: de meest recente back-up is ouder dan 2 dagen.',
     adminGroupDataQuality: 'Datakwaliteit',
     users: '👥 Gebruikers',
     masterData: '🗂️ Stamgegevens',
@@ -2787,6 +2831,7 @@ const ROUTE_DISPATCH = {
   'foutlog': function () { showFoutlog(); },
   'onbekende-producten': function () { showOnbekendeProducten(); },
   'audit-log': function () { showAuditLog(); },
+  'backups': function () { showBackups(); },
   'scan-ontvangst': function () { showScanOntvangst(); },
   'scan-verbruik': function () { showScanVerbruik(); },
   'verval-afboeken': function () { showVervalAfboeken(); },
@@ -2966,6 +3011,7 @@ function renderSidebar() {
     let instellingen = '';
     if (heeftScherm('stamgegevens')) instellingen += sidebarBtnHtml('sbStamgegevens', 'stamgegevens', t('masterData'));
     if (heeftScherm('locaties')) instellingen += sidebarBtnHtml('sbLocaties', 'locaties', t('locations'));
+    if (heeftScherm('backups')) instellingen += sidebarBtnHtml('sbBackups', 'backups', t('bkTitel'));
     let datakwaliteit = '';
     if (heeftScherm('foutlog')) datakwaliteit += sidebarBtnHtml('sbFoutlog', 'foutlog', t('errorLog'));
     if (heeftScherm('onbekende-producten')) datakwaliteit += sidebarBtnHtml('sbOnbekendeProducten', 'onbekende-producten', t('unknownProducts'));
@@ -3005,6 +3051,7 @@ function renderSidebar() {
   wire('sbGroepen', showGroepen);
   wire('sbStamgegevens', showStamgegevens);
   wire('sbLocaties', showLocatiesBeheer);
+  wire('sbBackups', showBackups);
   wire('sbFoutlog', showFoutlog);
   wire('sbOnbekendeProducten', showOnbekendeProducten);
   wire('sbAuditLog', showAuditLog);
@@ -8886,6 +8933,104 @@ function renderFoutlog(data) {
 // -----------------------------------------------------------------
 let auditLogData = [];
 
+// -----------------------------------------------------------------
+// Beheer -> Back-ups (beheerder-only), zie includes/backup.php en
+// api/backups.php. Dagelijkse back-up: startDagelijkseBackup() hieronder.
+// -----------------------------------------------------------------
+function bkGrootte(bytes) {
+  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(bytes / 1024)) + ' kB';
+}
+
+function showBackups() {
+  setRoute('backups');
+  currentPage = 'backups';
+  document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
+  fetch('api/backups.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(renderBackups)
+    .catch(function () { document.getElementById('content').innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+}
+
+function renderBackups(data) {
+  if (!data || data.error) {
+    document.getElementById('content').innerHTML = '<h2>' + t('errorLabel') + ': ' + escapeHtml((data && data.error) || '') + '</h2>';
+    return;
+  }
+  const backups = data.backups || [];
+  const inst = data.instellingen || { dagelijks: true, bewaardagen: 30 };
+  let html = '<h2>' + t('bkTitel') + '</h2>';
+  html += '<p class="form-hint">' + t('bkHint') + '</p>';
+  html += '<div id="formError" class="login-error" style="display:none;"></div>';
+  if (backups.length) {
+    html += '<p>' + escapeHtml(tf('bkLaatste', { datum: backups[0].datum })) + '</p>';
+    const ouderdomDagen = (Date.now() - new Date(backups[0].datum.replace(' ', 'T')).getTime()) / 86400000;
+    if (ouderdomDagen > 2) html += '<div class="login-error" style="display:block;background:#fff3cd;color:#856404;">' + t('bkWaarschuwingOud') + '</div>';
+  }
+
+  html += '<div class="edit-section-box"><div class="edit-grid">';
+  html += '<div class="form-group"><label class="inline-check"><input type="checkbox" id="bkDagelijks"' + (inst.dagelijks ? ' checked' : '') + '> ' + t('bkDagelijks') + '</label><p class="form-hint">' + t('bkDagelijksHint') + '</p></div>';
+  html += '<div class="form-group"><label>' + t('bkBewaardagen') + '</label><input type="number" id="bkBewaardagen" min="1" max="3650" value="' + inst.bewaardagen + '" style="width:7rem;"></div>';
+  html += '</div><div class="edit-actions"><button class="action-btn" id="bkOpslaan">' + t('bkOpslaan') + '</button> <span id="bkOpslaanStatus" class="form-hint"></span></div></div>';
+
+  html += '<div class="edit-actions" style="margin:1rem 0;"><button class="edit-save" id="bkNuMaken">' + t('bkNuMaken') + '</button> <span id="bkMakenStatus" class="form-hint"></span></div>';
+
+  if (!backups.length) {
+    html += '<p class="empty">' + t('bkGeen') + '</p>';
+  } else {
+    html += '<table><tr><th>' + t('bkColDatum') + '</th><th>' + t('bkColSoort') + '</th><th>' + t('bkColGrootte') + '</th><th></th></tr>';
+    backups.forEach(function (b) {
+      html += '<tr><td>' + escapeHtml(b.datum) + '</td><td>' + escapeHtml(t('bkSoort_' + b.soort)) + '</td><td>' + bkGrootte(b.grootte) + '</td>'
+        + '<td><a class="action-btn" href="api/backups.php?download=' + encodeURIComponent(b.naam) + '">' + t('bkDownload') + '</a> '
+        + '<button class="action-btn bk-verwijder" data-naam="' + escapeAttr(b.naam) + '" data-datum="' + escapeAttr(b.datum) + '">' + t('bkVerwijderen') + '</button></td></tr>';
+    });
+    html += '</table>';
+  }
+  document.getElementById('content').innerHTML = html;
+
+  const errorEl = document.getElementById('formError');
+  function fout(err) { errorEl.textContent = (err && err.error) || t('somethingWrong'); errorEl.style.display = 'block'; }
+
+  document.getElementById('bkOpslaan').addEventListener('click', function () {
+    errorEl.style.display = 'none';
+    apiPost('api/backups.php', {
+      actie: 'instellingen',
+      dagelijks: document.getElementById('bkDagelijks').checked,
+      bewaardagen: parseInt(document.getElementById('bkBewaardagen').value, 10),
+    }, function (res) {
+      if (res && res.success === false) return fout(res);
+      document.getElementById('bkOpslaanStatus').textContent = t('bkOpgeslagen');
+    }, fout);
+  });
+  document.getElementById('bkNuMaken').addEventListener('click', function () {
+    const btn = this;
+    errorEl.style.display = 'none';
+    btn.disabled = true;
+    document.getElementById('bkMakenStatus').textContent = t('bkBezig');
+    apiPost('api/backups.php', { actie: 'maken' }, function (res) {
+      if (res && res.success === false) { btn.disabled = false; document.getElementById('bkMakenStatus').textContent = ''; return fout(res); }
+      showBackups();
+    }, function (err) { btn.disabled = false; document.getElementById('bkMakenStatus').textContent = ''; fout(err); });
+  });
+  document.querySelectorAll('.bk-verwijder').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm(tf('bkVerwijderenBevestig', { datum: this.getAttribute('data-datum') }))) return;
+      apiPost('api/backups.php', { actie: 'verwijderen', naam: this.getAttribute('data-naam') }, function (res) {
+        if (res && res.success === false) return fout(res);
+        showBackups();
+      }, fout);
+    });
+  });
+}
+
+// Dagelijkse back-up op de achtergrond starten (api/backup_dagelijks.php):
+// de server maakt hem alleen als die van vandaag er nog niet is. Eén keer
+// per paginalaad, niet-blokkerend, fouten genegeerd (zie het foutlog).
+function startDagelijkseBackup() {
+  if (!window.CURRENT_USER || window.CURRENT_USER.rol === 'gast') return;
+  try {
+    fetch('api/backup_dagelijks.php', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(function () {});
+  } catch (e) { /* oude browser zonder keepalive: niet erg */ }
+}
+
 function showAuditLog() {
   setRoute('audit-log');
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
@@ -12533,6 +12678,8 @@ applyStaticTranslations();
 // die bootstrapRoute() aanroept, zet via setRoute() meteen de juiste
 // actieve link (zie updateSidebarActive()).
 renderSidebar();
+// Dagelijkse automatische back-up, zie startDagelijkseBackup().
+setTimeout(startDagelijkseBackup, 3000);
 wireSidebarSearch();
 
 // Initiële route bepalen: een hash in de URL (rechtstreeks geplakte link,

@@ -114,6 +114,8 @@ const SCHERMEN = [
     // --- Beheer (altijd beheerder-only, NIET via een groep toe te kennen) ---
     'gebruikers'          => ['sectie' => 'beheer', 'labelKey' => 'users', 'beheerderOnly' => true],
     'groepen'             => ['sectie' => 'beheer', 'labelKey' => 'groepenTitle', 'beheerderOnly' => true],
+    // Back-ups bevatten alle gegevens (ook persoonsgegevens): beheerder-only.
+    'backups'             => ['sectie' => 'beheer', 'labelKey' => 'bkTitel', 'beheerderOnly' => true],
 ];
 
 /** Scherm-keys die WEL via een groep toe te kennen zijn (voor de checkbox-matrix). */
