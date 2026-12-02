@@ -152,6 +152,31 @@ function gs1ParseHaakjes(string $raw): ?array {
 }
 
 /**
+ * Zet een AI(17)-waarde JJMMDD om naar 'd-m-Y', of null bij een ongeldige
+ * datum.
+ *
+ * De GS1 General Specifications staan DD=00 toe als "geen specifieke dag"
+ * (kwam in de praktijk echt voor); dat wordt de laatste dag van de maand.
+ * Zonder die correctie werd bv. '00-05-2028' opgeslagen en verschoof PHP
+ * dat stilzwijgend naar de laatste dag van de VORIGE maand. Een
+ * overduidelijk ongeldige datum (maand 13, 31 juni) levert null op: beter
+ * geen vervaldatum dan een stilzwijgend verkeerde.
+ */
+function gs1LeesVervaldatum(string $dateStr): ?string {
+    if (strlen($dateStr) !== 6 || !ctype_digit($dateStr)) return null;
+    $year = 2000 + (int) substr($dateStr, 0, 2);
+    $month = (int) substr($dateStr, 2, 2);
+    $day = (int) substr($dateStr, 4, 2);
+    if ($month >= 1 && $month <= 12 && $day === 0) {
+        $day = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
+    }
+    if ($month >= 1 && $month <= 12 && checkdate($month, $day, $year)) {
+        return sprintf('%02d-%02d-%04d', $day, $month, $year);
+    }
+    return null;
+}
+
+/**
  * Leest een variabele-lengte AI-waarde (10/21/240) vanaf het begin van
  * $remaining. Neemt de volledige rest van de string, TENZIJ verderop een
  * letterlijke "240"-marker gevonden wordt (dan stopt de waarde daar) -- zie
@@ -164,7 +189,10 @@ function gs1ParseHaakjes(string $raw): ?array {
 function gs1LeesVariabeleWaarde(string $remaining): array {
     $maxLen = min(40, strlen($remaining)); // ruime veiligheidsgrens tegen extreem lange/vervuilde invoer
     $zoekGrens = min(30, strlen($remaining));
-    for ($i = 1; $i <= $zoekGrens; $i++) {
+    // Pas vanaf het 4e teken zoeken: een lot van 1-2 tekens vóór een
+    // "240" is vrijwel altijd een afgekapt lot, geen echt tweede veld
+    // (bv. lot "2024082701FG" werd lot "20" + ref "82701FG").
+    for ($i = 3; $i <= $zoekGrens; $i++) {
         if (substr($remaining, $i, 3) === '240') {
             // (n.a.v. een lijst van 170
             // echte GS1-scans waarin dit 1x misging): "240" komt soms
@@ -286,29 +314,7 @@ function parseGS1Raw(?string $rawString): array {
             $pos += 2;
             $dateStr = substr($rawString, $pos, 6);
             if (strlen($dateStr) === 6 && ctype_digit($dateStr)) {
-                $year = 2000 + (int) substr($dateStr, 0, 2);
-                $month = (int) substr($dateStr, 2, 2);
-                $day = (int) substr($dateStr, 4, 2);
-                // (n.a.v. dezelfde lijst
-                // van 170 echte GS1-scans): de GS1 General Specifications
-                // staan DD=00 in AI(17) toe als "geen specifieke dag" --
-                // dat kwam in de praktijk ook echt voor. De spec-conforme
-                // interpretatie is de laatste dag van die maand. Zonder
-                // deze correctie werd '00-05-2028' als vervaldatum
-                // opgeslagen: geen geldige kalenderdatum, en downstream
-                // (daysLeftUntil() e.a.) verschoof PHP dat stilzwijgend
-                // naar de laatste dag van de VORIGE maand -- fout resultaat
-                // zonder dat ergens een fout zichtbaar werd.
-                if ($month >= 1 && $month <= 12 && $day === 0) {
-                    $day = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
-                }
-                // Extra vangnet: een overduidelijk ongeldige datum (bv.
-                // maand 13, of dag 31 in een maand met 30 dagen) leveren we
-                // niet meer op als "expiry" -- beter geen vervaldatum dan
-                // een stilzwijgend verkeerde.
-                if ($month >= 1 && $month <= 12 && checkdate($month, $day, $year)) {
-                    $expiry = sprintf('%02d-%02d-%04d', $day, $month, $year);
-                }
+                $expiry = gs1LeesVervaldatum($dateStr);
                 $pos += 6;
             }
             continue;
@@ -338,6 +344,19 @@ function parseGS1Raw(?string $rawString): array {
     // volgorde ze in de string stonden (zelfde regel als de oude parser).
     if ($lot === null) {
         $lot = $serienummer;
+    }
+
+    // Zonder scheidingsteken kan een vervaldatum ACHTER het lot staan; die
+    // werd dan als deel van het lot gelezen (bv. "450033709017310514" =
+    // lot "4500337090" + (17) 14-05-2031). Alleen als er nog geen
+    // vervaldatum is, het lot op "17" + 6 cijfers eindigt, dat een geldige
+    // datum tussen 2020 en 2049 is en er minstens 3 tekens lot overblijven.
+    if ($expiry === null && $lot !== null && preg_match('/^(.{3,})17(\d{6})$/', $lot, $m)) {
+        $datum = gs1LeesVervaldatum($m[2]);
+        if ($datum !== null && (int) substr($m[2], 0, 2) >= 20 && (int) substr($m[2], 0, 2) <= 49) {
+            $lot = $m[1];
+            $expiry = $datum;
+        }
     }
 
     return [

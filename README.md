@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.58 — Better lot/expiry reading without separators.** Scanners
+  send no separator between GS1 fields, so the parser has to guess where a
+  lot ends. A "240" (internal reference) is now only treated as a new field
+  after at least 3 lot characters (lot `2024082701FG` was read as `20`), and
+  an expiry date (17)YYMMDD stuck to the end of a lot is split off when no
+  expiry was found yet (`450033709017310514` → lot `4500337090`,
+  expiry 14-05-2031).
 - **v1.0.57 — Backups include files.** Backups from the admin panel now
   also contain `uploads/` and the installation's license secret, and
   restoring puts them back (the secret only when it differs, e.g. on a new
