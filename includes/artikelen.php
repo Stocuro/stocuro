@@ -747,6 +747,28 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
 
         if ($written === 0) return ['success' => false, 'error' => 'Geen geldige velden om op te slaan'];
 
+        // Min <= max per locatie, met de huidige waarde voor wat niet
+        // meegestuurd is (zie minMaxFout()).
+        $huidigeRij = $pdo->prepare('SELECT min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging FROM artikelen WHERE id = :id');
+        $huidigeRij->execute([':id' => $artikel['id']]);
+        $huidig = $huidigeRij->fetch(PDO::FETCH_ASSOC) ?: [];
+        foreach (['ik', 'hybok', 'kar', 'berging'] as $slot) {
+            if (!array_key_exists("min_$slot", $updates) && !array_key_exists("max_$slot", $updates)) continue;
+            $min = (int) ($updates["min_$slot"] ?? $huidig["min_$slot"] ?? 0);
+            $max = (int) ($updates["max_$slot"] ?? $huidig["max_$slot"] ?? 0);
+            $fout = minMaxFout(locatieNaamVoorSlot($slot) ?? $slot, $min, $max);
+            if ($fout !== null) return ['success' => false, 'error' => $fout];
+        }
+        foreach ($extraLocatieUpdates as $locatieExtraId => $waarden) {
+            $st = $pdo->prepare('SELECT min_aantal, max_aantal FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc');
+            $st->execute([':ean' => $eanNorm, ':loc' => $locatieExtraId]);
+            $b = $st->fetch(PDO::FETCH_ASSOC) ?: ['min_aantal' => 0, 'max_aantal' => 0];
+            $naamSt = $pdo->prepare('SELECT naam FROM locaties_extra WHERE id = :id');
+            $naamSt->execute([':id' => $locatieExtraId]);
+            $fout = minMaxFout((string) ($naamSt->fetchColumn() ?: 'locatie'), (int) ($waarden['min'] ?? $b['min_aantal']), (int) ($waarden['max'] ?? $b['max_aantal']));
+            if ($fout !== null) return ['success' => false, 'error' => $fout];
+        }
+
         if ($specsChanged) {
             $setClauses[] = 'specs = :specs';
             $params[':specs'] = json_encode($specs, JSON_UNESCAPED_UNICODE);
@@ -1123,6 +1145,11 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
     // maakArtikelenVoorOnbekendeRegels()).
     $lotTracking = in_array($data['lot_tracking'] ?? '', ARTIKEL_LOT_TRACKING_WAARDEN, true)
         ? $data['lot_tracking'] : 'automatisch';
+
+    foreach (['ik', 'hybok', 'kar', 'berging'] as $slot) {
+        $fout = minMaxFout(locatieNaamVoorSlot($slot) ?? $slot, (int) ($data["min_$slot"] ?? 0), (int) ($data["max_$slot"] ?? 0));
+        if ($fout !== null) return ['success' => false, 'error' => $fout];
+    }
 
     try {
         // min_ik/min_hybok/min_kar: optionele kamer-min (migratie 044).

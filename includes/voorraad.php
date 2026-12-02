@@ -158,6 +158,20 @@ function magazijnOnbeperktOp(string $ean, string $locatie, ?string $besteltype =
     return locatieSlotVoorNaam($locatie) === 'berging' && magazijnOnbeperkt($ean, $besteltype);
 }
 
+/**
+ * Min mag niet boven de max liggen: de min is het punt waarop aangevuld
+ * wordt, de max hoeveel er moet liggen. Met min > max (bijv. min 2, max 1)
+ * staat een product op "Laag" terwijl er niets aan te vullen of te
+ * bestellen valt. Geeft een foutmelding, of null als het klopt.
+ */
+function minMaxFout(string $locatieNaam, int $min, int $max): ?string {
+    if ($min > 0 && $min > $max) {
+        return "Min ($min) is groter dan max ($max) bij $locatieNaam. De min is het punt waarop wordt aangevuld, "
+            . "de max hoeveel er moet liggen -- verhoog de max of verlaag de min.";
+    }
+    return null;
+}
+
 function locatieHeeftGat(int $huidig, int $min, int $max, bool $isBerging): bool {
     if ($isBerging || $min > 0) return $huidig < $min;
     return $huidig < $max;
@@ -1108,9 +1122,11 @@ function getBestellersData(): array {
             }
         } else {
             // Berging is voor dit artikel geen voorraadpunt (min/max 0 by
-            // design) -- de kamer zelf is dan de enige echte voorraad, dus
-            // een kamer onder haar eigen maximum is zelf al het tekort.
-            if (!$isBerging && $row['huidig'] < $row['max']) {
+            // design) -- de kamer zelf is dan de enige echte voorraad. Zelfde
+            // regel als bijvullen (locatieHeeftGat()): kamer-min 0 -> tekort
+            // zodra onder de max; kamer-min > 0 -> tekort zodra onder de min.
+            // Besteld wordt tot de max (zie $nodig hieronder).
+            if (!$isBerging && locatieHeeftGat((int) $row['huidig'], (int) $row['min'], (int) $row['max'], false)) {
                 $heeftTekortPerEan[$ean] = true;
             }
         }

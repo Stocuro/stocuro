@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.63 — Order list follows the room minimum; min may not exceed max.**
+  For manually ordered products that are not stocked in Storage, the order
+  list now uses the same rule as refilling: a room with a minimum triggers
+  an order once stock drops below that minimum (a room without one: below
+  the maximum), and the order tops up to the maximum. A minimum above the
+  maximum (e.g. min 2, max 1 -- shown as Low while nothing could be
+  ordered) is now refused when editing a product, adding one or saving a
+  stock-take, with an explanation.
 - **v1.0.62 — Ordering on the scan account, with staff badge.** The shared
   scan account can now use To order, Open orders and One-off order. Every
   order action (placing, editing an order, one-off order) asks for the staff

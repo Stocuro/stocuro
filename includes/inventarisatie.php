@@ -72,6 +72,15 @@ function inventarisatieHuidigeKast(array $artikel, string $locatie): string {
  */
 function inventarisatieZet(string $ean, string $locatie, ?int $max, string|null|false $kast, ?int $min = null): void {
     $slot = locatieSlotVoorNaam($locatie);
+    // Min <= max (zie minMaxFout()); bij een fout draait verwerkInventarisatie() alles terug.
+    if ($min !== null || $max !== null) {
+        $st = db()->prepare('SELECT ean, productnaam, min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging FROM artikelen WHERE ean = :ean');
+        $st->execute([':ean' => $ean]);
+        $artikel = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        [$huidigMin, $huidigMax] = $artikel ? artikelMinMax($artikel, $locatie) : [0, 0];
+        $fout = minMaxFout($locatie, $min ?? $huidigMin, $max ?? $huidigMax);
+        if ($fout !== null) throw new RuntimeException(($artikel['productnaam'] ?? $ean) . ': ' . $fout);
+    }
     if ($slot === null) {
         $id = locatieExtraIdVoorNaam($locatie);
         if ($id === null) throw new RuntimeException('Onbekende locatie');
