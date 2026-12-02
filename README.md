@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.62 — Ordering on the scan account, with staff badge.** The shared
+  scan account can now use To order, Open orders and One-off order. Every
+  order action (placing, editing an order, one-off order) asks for the staff
+  badge, like Material Usage; the order and the audit log are recorded in
+  the badge holder's name. Patient numbers stay hidden on the shared
+  account (anyone at the device can look along); editing a one-off order
+  from that hidden view keeps the existing patient number.
 - **v1.0.61 — Simpler Material Usage, fuller Home for the scan account.**
   Procedure type and Specialist are hidden on Material Usage by default
   (the server never required them); an admin can turn them back on under

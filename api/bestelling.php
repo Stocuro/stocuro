@@ -31,6 +31,7 @@ $user = apiRequireWriteAccess();
 apiRequireScherm('bestellers');
 
 $body = readJsonBody();
+pasVoorActie($user, $body); // scanaccount: personeelspas verplicht
 $ean = $body['ean'] ?? '';
 
 if ($ean === '') {

@@ -127,6 +127,8 @@ function callApi(functionName, args, onSuccess, onFailure) {
   } else {
     const body = {};
     (cfg.params || []).forEach((p, i) => { body[p] = args[i]; });
+    // Personeelspas (scanaccount): meegegeven bij een herhaalde aanroep.
+    if (args && args.__pas) body.pas = args.__pas;
     fetchPromise = fetch(cfg.url, {
       method: 'POST',
       credentials: 'same-origin',
@@ -154,7 +156,21 @@ function callApi(functionName, args, onSuccess, onFailure) {
         throw new Error('Invalid JSON response from ' + cfg.url + ' (check the PHP error log)');
       });
     })
-    .then(function (data) { if (onSuccess) onSuccess(data); })
+    .then(function (data) {
+      // Scanaccount: server vraagt om de personeelspas -> dialoog, daarna
+      // dezelfde aanroep opnieuw met de pas erbij (zie apiPost()).
+      if (cfg.method !== 'GET' && data && data.pasNodig) {
+        toonPasDialoog(data.error, function (code) {
+          const nieuweArgs = Array.prototype.slice.call(args);
+          nieuweArgs.__pas = code;
+          callApi(functionName, nieuweArgs, onSuccess, onFailure);
+        }, function () {
+          if (onFailure) onFailure({ message: t('pasGeannuleerd'), error: t('pasGeannuleerd') });
+        });
+        return;
+      }
+      if (onSuccess) onSuccess(data);
+    })
     .catch(function (err) {
       console.error(err);
       if (onFailure) {
@@ -1154,6 +1170,7 @@ const TRANSLATIONS = {
     oeSpecialist: 'Specialist',
     oeSelectSpecialist: '-- select specialist --',
     oeOrderedByHint: 'Ordered by: {naam} (yourself, based on your login)',
+    oeOrderedByPasHint: 'Ordered by: the holder of the staff badge you scan when submitting',
     oeNote: 'Note (optional)',
     oeRequest: 'Request',
     oeViewOverview: 'View overview',
@@ -2263,6 +2280,7 @@ const TRANSLATIONS = {
     oeSpecialist: 'Specialist',
     oeSelectSpecialist: '-- kies specialist --',
     oeOrderedByHint: 'Besteld door: {naam} (jijzelf, op basis van je inlog)',
+    oeOrderedByPasHint: 'Besteld door: de eigenaar van de personeelspas die je bij het versturen scant',
     oeNote: 'Opmerking (optioneel)',
     oeRequest: 'Aanvragen',
     oeViewOverview: 'Overzicht bekijken',
@@ -2950,6 +2968,12 @@ function goBack() {
 // includes/api_helpers.php) -- een verborgen knop hier betekent dus ook
 // een 403 bij een directe aanroep, niet alleen een onzichtbare knop.
 /** Mag deze widget op Home getoond worden: eigen scherm-recht, of alleen-lezen widget-recht (scanaccount). */
+/** "Besteld door"-regel: op het scanaccount de pashouder, anders de ingelogde gebruiker. */
+function besteldDoorHint() {
+  const u = window.CURRENT_USER || {};
+  return (u.is_scanaccount == 1) ? t('oeOrderedByPasHint') : tf('oeOrderedByHint', { naam: u.naam || '-' });
+}
+
 function heeftHomeWidget(schermKey) {
   return heeftScherm(schermKey)
     || !!(window.CURRENT_USER && Array.isArray(window.CURRENT_USER.homeWidgets) && window.CURRENT_USER.homeWidgets.indexOf(schermKey) !== -1);
@@ -9342,7 +9366,7 @@ function openBestellingModal(ean, naam, aantal) {
   // api/bestelling.php), dezelfde aanpak als bij de eenmalige bestelling
   // (renderEenmaligeBestellingForm()). Alleen nog een informatieve regel.
   const hintEl = document.getElementById('modalBestellerHint');
-  if (hintEl) hintEl.textContent = tf('oeOrderedByHint', { naam: (window.CURRENT_USER && window.CURRENT_USER.naam) || '-' });
+  if (hintEl) hintEl.textContent = besteldDoorHint();
   document.getElementById('bestelModal').classList.add('show');
 }
 
@@ -10491,7 +10515,7 @@ function renderEenmaligeBestellingForm(specialisten, procedures) {
   html += '<div class="form-group"><label>' + t('oeProcedureType') + '</label><select id="ebProcedure"><option value="">' + t('oeSelectProcedure') + '</option>' + actieveNaamOptionsHtml(procedures) + '</select></div>';
   html += '<div class="form-group"><label>' + t('oeSpecialist') + '</label><select id="ebSpecialist"><option value="">' + t('oeSelectSpecialist') + '</option>' + specialistOptionsHtml(specialisten, '') + '</select></div>';
   html += '<div class="form-group"><label>' + t('oeNote') + '</label><textarea id="ebOpmerking" rows="2"></textarea></div>';
-  html += '<p class="form-hint">' + tf('oeOrderedByHint', { naam: (window.CURRENT_USER && window.CURRENT_USER.naam) || '-' }) + '</p>';
+  html += '<p class="form-hint">' + escapeHtml(besteldDoorHint()) + '</p>';
   html += '<div class="edit-actions"><button class="edit-save" id="ebSubmit">' + t('oeRequest') + '</button><button class="edit-cancel" id="ebOverzicht">' + t('oeViewOverview') + '</button></div>';
   html += '<div id="ebLijst"></div>';
 

@@ -51,11 +51,15 @@ require_once __DIR__ . '/../includes/api_helpers.php';
 require_once __DIR__ . '/../includes/eenmalige_bestellingen.php';
 
 $user = apiRequireLogin();
-$isGast = ($user['rol'] ?? '') === ROL_GAST;
+// Patiëntnummer verbergen voor gast (demo) én voor het gedeelde
+// scanaccount: daar kan iedereen aan het apparaat meekijken.
+$isGast = ($user['rol'] ?? '') === ROL_GAST || verbergPatientnummerVoor($user);
 
-/** Vervangt patientnummer door een placeholder -- alleen voor gast-weergave. */
+const PATIENTNUMMER_MASKER = '••••';
+
+/** Vervangt patientnummer door een placeholder. */
 function maskeerPatientnummer(array $rij): array {
-    $rij['patientnummer'] = '•••• (verborgen voor demo-bezoekers)';
+    $rij['patientnummer'] = PATIENTNUMMER_MASKER . ' (verborgen, log in met je eigen account om het te zien)';
     return $rij;
 }
 
@@ -66,6 +70,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     apiRequireScherm('eenmalige-bestelling');
 
     $body = readJsonBody();
+    pasVoorActie($user, $body); // scanaccount: personeelspas verplicht
+    // Bewerken vanaf een gemaskeerde weergave: het verborgen nummer niet
+    // als nieuw patiëntnummer opslaan, maar het bestaande behouden.
+    if (($body['actie'] ?? '') === 'bewerken'
+        && str_starts_with(trim((string) ($body['patientnummer'] ?? '')), PATIENTNUMMER_MASKER)) {
+        $bestaand = getEenmaligeBestellingDetail((int) ($body['id'] ?? 0));
+        $body['patientnummer'] = (string) ($bestaand['patientnummer'] ?? '');
+    }
     if (($body['actie'] ?? '') === 'bewerken') {
         apiTry(fn() => updateEenmaligeBestelling((int) ($body['id'] ?? 0), $body, $user['naam']));
     } else {

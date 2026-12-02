@@ -38,6 +38,9 @@ require_once __DIR__ . '/audit.php';
 const SCANACCOUNT_SCHERMEN = [
     'scan-ontvangst', 'scan-verbruik', 'verplaatsing', 'verval-afboeken',
     'taken-laborant', 'taken-beheerder',
+    // Bestellen (v1.0.62): elke bestelactie vraagt de personeelspas, zie
+    // pasVoorActie() hieronder.
+    'bestellers', 'open-orders', 'eenmalige-bestelling',
 ];
 
 const SCANACCOUNT_LANDINGSSCHERM = 'scan-verbruik';
@@ -57,6 +60,8 @@ function homeWidgetSchermen(?int $gebruikerId): array {
 /** Bestandsnamen in api/ waar het scanaccount mag schrijven -- elk daarvan roept scanrondePersoon() aan. */
 const SCANACCOUNT_SCHRIJF_ENDPOINTS = [
     'scan_ontvangst.php', 'scan_verbruik.php', 'verplaatsing.php', 'telling.php', 'inventarisatie.php',
+    // Bestellen: deze roepen pasVoorActie() aan.
+    'bestelling.php', 'order_detail.php', 'eenmalige_bestelling.php',
 ];
 
 function isScanaccount(?int $gebruikerId): bool {
@@ -191,6 +196,23 @@ function pasScanrondeToe(array &$user, string $gs1Raw, array $body): string {
     }
     $user['naam'] = $r['naam'];
     return $r['gs1Raw'];
+}
+
+/**
+ * Voor schrijf-endpoints zonder scanblok (bestellen): op het scanaccount
+ * moet de personeelspas mee (body 'pas'), anders stopt dit met het
+ * pasNodig-antwoord. $user['naam'] wordt de pashouder, zodat de bestelling
+ * en het audit-log op diens naam komen. Op een gewoon account: niets.
+ */
+function pasVoorActie(array &$user, array $body): void {
+    if (!isScanaccount(isset($user['id']) ? (int) $user['id'] : null)) return;
+    $r = vereisScanrondePersoon($user, '', isset($body['pas']) ? (string) $body['pas'] : null);
+    $user['naam'] = $r['naam'];
+}
+
+/** Moet het patiëntnummer verborgen worden voor deze gebruiker (gedeeld scanaccount)? */
+function verbergPatientnummerVoor(array $user): bool {
+    return isScanaccount(isset($user['id']) ? (int) $user['id'] : null);
 }
 
 /** Alleen de pasregels eruit halen, zonder iets af te dwingen (bijv. voor het inventarisatie-voorbeeld). */

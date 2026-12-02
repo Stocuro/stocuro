@@ -23,6 +23,7 @@ apiRequireScherm('open-orders');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     apiRequireWriteAccess();
     $body = readJsonBody();
+    pasVoorActie($user, $body); // scanaccount: personeelspas verplicht
     apiTry(fn() => updateOrder((int) ($body['id'] ?? 0), $body, $user['naam']));
 } elseif (isset($_GET['ean'])) {
     apiTry(function () {
