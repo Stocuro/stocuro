@@ -156,7 +156,7 @@ function submitHandmatigeBestellingen(string $ean, int $aantal, string $bestelle
  * gelijktijdige ontvangst-scans elkaars ophoging overschrijven, iets
  * wat Apps Script impliciet deed door schrijfacties te serialiseren.
  */
-function updateOrdersWithFIFO(string $ean, int $hoeveelheid): int {
+function updateOrdersWithFIFO(string $ean, int $hoeveelheid, ?int $transactielogId = null): int {
     $pdo = db();
     $eanNorm = normalizeEAN($ean);
     $remaining = $hoeveelheid;
@@ -201,6 +201,13 @@ function updateOrdersWithFIFO(string $ean, int $hoeveelheid): int {
             $pdo->prepare(
                 'UPDATE orders SET hoeveelheid_ontvangen = hoeveelheid_ontvangen + :t, laatst_ontvangen_op = NOW(), eerst_ontvangen_op = COALESCE(eerst_ontvangen_op, NOW()) WHERE id = :id'
             )->execute([':t' => $toevoegen, ':id' => $order['id']]);
+            // Koppeling vastleggen (migratie 052), zodat het verwijderen of
+            // verlagen van deze ontvangst-scan precies terug te draaien is --
+            // zie draaiOntvangstTerug() hieronder.
+            if ($transactielogId !== null) {
+                $pdo->prepare('INSERT INTO order_ontvangsten (transactielog_id, order_id, aantal) VALUES (:t, :o, :a)')
+                    ->execute([':t' => $transactielogId, ':o' => $order['id'], ':a' => $toevoegen]);
+            }
 
             $remaining -= $toevoegen;
         }
@@ -212,6 +219,70 @@ function updateOrdersWithFIFO(string $ean, int $hoeveelheid): int {
         logError('FIFO_UPDATE_ERROR', 'N/A', $e->getMessage());
         return -1;
     }
+}
+
+/**
+ * Draait (een deel van) een Ontvangst-scan terug op de orders: bij het
+ * verwijderen van de scan, of bij het verlagen van het aantal. Gebruikt de
+ * vastgelegde koppeling (order_ontvangsten, migratie 052), laatst
+ * afgeboekte order eerst. Voor een ontvangst van vóór die migratie (geen
+ * koppeling) valt hij terug op de orders van dit product die op of na het
+ * scanmoment iets ontvingen, meest recent eerst.
+ *
+ * De orderstatus volgt vanzelf uit besteld/ontvangen (orderStatus()), dus
+ * "Volledig ontvangen" wordt weer "In bestelling" of "Gedeeltelijk
+ * ontvangen". Komt een order weer op 0 ontvangen, dan worden de
+ * ontvangstmomenten gewist (die tellen mee in de levertijd, zie minmax.php).
+ * Geeft het aantal stuks terug dat daadwerkelijk is teruggedraaid.
+ */
+function draaiOntvangstTerug(array $regel, int $aantal): int {
+    if ($aantal <= 0) return 0;
+    $pdo = db();
+    $over = $aantal;
+    $id = (int) $regel['id'];
+
+    $koppelingen = $pdo->prepare('SELECT id, order_id, aantal FROM order_ontvangsten WHERE transactielog_id = :t ORDER BY id DESC');
+    $koppelingen->execute([':t' => $id]);
+    $rijen = $koppelingen->fetchAll(PDO::FETCH_ASSOC);
+
+    if ($rijen) {
+        foreach ($rijen as $k) {
+            if ($over <= 0) break;
+            $terug = min($over, (int) $k['aantal']);
+            verlaagOrderOntvangen((int) $k['order_id'], $terug);
+            if ($terug === (int) $k['aantal']) {
+                $pdo->prepare('DELETE FROM order_ontvangsten WHERE id = :id')->execute([':id' => $k['id']]);
+            } else {
+                $pdo->prepare('UPDATE order_ontvangsten SET aantal = aantal - :a WHERE id = :id')->execute([':a' => $terug, ':id' => $k['id']]);
+            }
+            $over -= $terug;
+        }
+        return $aantal - $over;
+    }
+
+    // Oude ontvangst zonder koppeling: beste benadering.
+    $stmt = $pdo->prepare(
+        'SELECT id, hoeveelheid_ontvangen FROM orders
+         WHERE ean = :ean AND hoeveelheid_ontvangen > 0 AND laatst_ontvangen_op >= :t
+         ORDER BY laatst_ontvangen_op DESC, id DESC FOR UPDATE'
+    );
+    $stmt->execute([':ean' => $regel['ean'], ':t' => date('Y-m-d H:i:s', strtotime((string) $regel['tijdstempel']) - 60)]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $order) {
+        if ($over <= 0) break;
+        $terug = min($over, (int) $order['hoeveelheid_ontvangen']);
+        verlaagOrderOntvangen((int) $order['id'], $terug);
+        $over -= $terug;
+    }
+    return $aantal - $over;
+}
+
+function verlaagOrderOntvangen(int $orderId, int $aantal): void {
+    db()->prepare(
+        'UPDATE orders SET hoeveelheid_ontvangen = GREATEST(0, hoeveelheid_ontvangen - :a),
+                laatst_ontvangen_op = IF(hoeveelheid_ontvangen = 0, NULL, laatst_ontvangen_op),
+                eerst_ontvangen_op = IF(hoeveelheid_ontvangen = 0, NULL, eerst_ontvangen_op)
+         WHERE id = :id'
+    )->execute([':a' => $aantal, ':id' => $orderId]);
 }
 
 /**

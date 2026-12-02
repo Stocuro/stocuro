@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.65 — Deleting a receipt scan reverts the order.** A receipt scan
+  books its quantity on the open orders (oldest first). Deleting that scan
+  in Recent transactions, or lowering its quantity, now reverts exactly
+  that booking, so an order goes back from "Fully received" to "Ordered" or
+  "Partially received" (and loses its receipt date when nothing is left).
+  Raising the quantity books the extra pieces. The link between scan and
+  order is stored from now on (migration 052); for older receipts the app
+  uses the orders of that product received at or after the scan.
 - **v1.0.64 — Recent transactions under Data quality.** The screen for
   correcting or deleting scan actions from the last 7 days (Recent
   transactions, under Dashboards) now also has an entry under Admin →

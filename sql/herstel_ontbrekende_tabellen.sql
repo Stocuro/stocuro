@@ -362,6 +362,19 @@ CREATE TABLE IF NOT EXISTS app_instellingen (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
+-- order_ontvangsten (052) -- welke ontvangst-scan op welke order is afgeboekt
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS order_ontvangsten (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  transactielog_id INT NOT NULL,
+  order_id INT NOT NULL,
+  aantal INT NOT NULL,
+  aangemaakt_op DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_transactielog (transactielog_id),
+  INDEX idx_order (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------
 -- kast_tellingen (046) -- laatst geteld per locatie + kast
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS kast_tellingen (

@@ -921,7 +921,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         $verwerkteItems[] = $item + ['transactielog_id' => $transactielogId];
 
         if ($transactieType === 'Ontvangst') {
-            updateOrdersWithFIFO($artikel['ean'], $artikel['hoeveelheid']);
+            updateOrdersWithFIFO($artikel['ean'], $artikel['hoeveelheid'], $transactielogId);
         } elseif ($transactieType === 'Verbruik' || $transactieType === 'Vervallen') {
             // Zie voorkomNegatieveVoorraad() hierboven --
             // de scan is hierboven al onvoorwaardelijk geboekt, dit
@@ -1202,6 +1202,14 @@ function bewerkTransactieRegel(int $id, array $updates, string $gebruikerNaam): 
     ]);
     logTransactieWijziging($id, 'bewerkt', $gebruikerNaam, $regel, $nieuw);
 
+    // Ontvangst: een ander aantal ook op de orders doorvoeren -- minder ->
+    // terugdraaien, meer -> het extra deel FIFO afboeken (zie orders.php).
+    if ($regel['transactietype'] === 'Ontvangst') {
+        $verschil = $hoeveelheid - (int) $regel['hoeveelheid'];
+        if ($verschil < 0) draaiOntvangstTerug($regel, -$verschil);
+        elseif ($verschil > 0) updateOrdersWithFIFO((string) $regel['ean'], $verschil, $id);
+    }
+
     return ['success' => true];
 }
 
@@ -1261,6 +1269,11 @@ function verwijderTransactieRegel(int $id, string $gebruikerNaam): array {
 
     logTransactieWijziging($id, 'verwijderd', $gebruikerNaam, $regel, null);
     ontkoppelEenmaligeBestellingItem($id, $gebruikerNaam);
+    // Ontvangst: de afboeking op de order(s) terugdraaien, zodat een order
+    // niet op "Volledig ontvangen" blijft staan zonder bijbehorende scan.
+    if ($regel['transactietype'] === 'Ontvangst') {
+        draaiOntvangstTerug($regel, (int) $regel['hoeveelheid']);
+    }
     db()->prepare('DELETE FROM transactielog WHERE id = :id')->execute([':id' => $id]);
 
     return ['success' => true];
