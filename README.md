@@ -60,6 +60,9 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.70 — Duplicate "Manual Order" menu item removed.** It opened the
+  same page as Orders under Dashboards; ordering goes through the "To order"
+  filter there.
 - **v1.0.69 — Products and Locations read-only on the scan account.** The
   shared scan account can search products, open the product page (where it
   lies: location, cabinet, stock) and view Locations with their cabinets and

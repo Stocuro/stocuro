@@ -3099,7 +3099,8 @@ function renderSidebar() {
   if (heeftScherm('scan-verbruik')) forms += sidebarBtnHtml('sbScanVerbruik', 'scan-verbruik', t('scanUsage'));
   if (heeftScherm('scan-ontvangst')) forms += sidebarBtnHtml('sbScanOntvangst', 'scan-ontvangst', t('receiveStock'));
   if (heeftScherm('verplaatsing')) forms += sidebarBtnHtml('sbVerplaatsing', 'verplaatsing', t('transferReturns'));
-  if (heeftScherm('bestellers')) forms += sidebarBtnHtml('sbBestellers', 'bestellers', t('manualOrder'));
+  // "Handmatige Bestelling" weggehaald (v1.0.70): opende dezelfde pagina als
+  // Bestellingen onder Dashboards -- bestellen gaat via de filter Te bestellen.
   if (heeftScherm('eenmalige-bestelling')) forms += sidebarBtnHtml('sbEenmaligeBestelling', 'eenmalige-bestelling', t('oneOffOrder'));
   if (heeftScherm('artikel-toevoegen')) forms += sidebarBtnHtml('sbArtikelToevoegen', 'artikel-toevoegen', t('addProduct'));
   if (heeftScherm('verval-afboeken')) forms += sidebarBtnHtml('sbVervalAfboeken', 'verval-afboeken', t('writeOffExpired'));
@@ -3183,7 +3184,6 @@ function renderSidebar() {
   // pre-consolidatie showBestellers()-scherm (met eigen terugknop) i.p.v.
   // de huidige "Bestellingen"-hub -- ROUTE_DISPATCH['bestellers'] wijst
   // al langer naar showBestellingen(), deze knop nu ook.
-  wire('sbBestellers', showBestellingen);
   wire('sbEenmaligeBestelling', showEenmaligeBestelling);
   wire('sbArtikelToevoegen', showArtikelToevoegen);
   wire('sbVervalAfboeken', showVervalAfboeken);
