@@ -60,6 +60,10 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.64 — Recent transactions under Data quality.** The screen for
+  correcting or deleting scan actions from the last 7 days (Recent
+  transactions, under Dashboards) now also has an entry under Admin →
+  Data quality.
 - **v1.0.63 — Order list follows the room minimum; min may not exceed max.**
   For manually ordered products that are not stocked in Storage, the order
   list now uses the same rule as refilling: a room with a minimum triggers

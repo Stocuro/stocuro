@@ -3099,6 +3099,9 @@ function renderSidebar() {
     if (heeftScherm('foutlog')) datakwaliteit += sidebarBtnHtml('sbFoutlog', 'foutlog', t('errorLog'));
     if (heeftScherm('onbekende-producten')) datakwaliteit += sidebarBtnHtml('sbOnbekendeProducten', 'onbekende-producten', t('unknownProducts'));
     if (heeftScherm('audit-log')) datakwaliteit += sidebarBtnHtml('sbAuditLog', 'audit-log', t('auditLogTitle'));
+    // Scanacties corrigeren/verwijderen (laatste 7 dagen) -- zelfde scherm
+    // als Recente transacties onder Dashboards, hier als tweede ingang.
+    if (heeftScherm('recente-transacties')) datakwaliteit += sidebarBtnHtml('sbRecenteTransactiesDk', 'recente-transacties', t('recentTransactions'));
 
     html += '<div class="sidebar-group"><div class="sidebar-group-label">' + t('admin') + '</div>';
     if (toegang) html += '<div class="sidebar-subgroup-label">' + t('adminGroupAccess') + '</div>' + toegang;
@@ -3123,6 +3126,7 @@ function renderSidebar() {
   wire('sbVervalAfboeken', showVervalAfboeken);
   wire('sbTaken', showTaken);
   wire('sbRecenteTransacties', showRecenteTransacties);
+  wire('sbRecenteTransactiesDk', showRecenteTransacties);
   wire('sbVoorraad', showVoorraad);
   wire('sbBijvullen', showBijvullen);
   wire('sbBestellingen', showBestellingen);
