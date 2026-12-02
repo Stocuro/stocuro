@@ -501,6 +501,43 @@ function getOpenOrderIdVoorEan(string $ean): ?int {
  * soms precies zo'n eerder verkeerd geboekte situatie recht), maar wel
  * altijd niet-negatieve waarden.
  */
+/**
+ * Verwijdert een order, bijv. bij een fout of omdat het product niet
+ * leverbaar is. Al ontvangen voorraad blijft gewoon staan (die volgt uit de
+ * ontvangst-scans, niet uit de order); alleen de order en de koppeling met
+ * die scans (order_ontvangsten) verdwijnen. Het audit-log bewaart de hele
+ * order plus de reden, zodat het achteraf navolgbaar blijft.
+ */
+const ORDER_VERWIJDER_REDENEN = ['fout' => 'Fout / dubbel besteld', 'niet_leverbaar' => 'Niet leverbaar', 'anders' => 'Anders'];
+
+function verwijderOrder(int $id, string $reden, string $toelichting, ?string $gebruikerNaam = null): array {
+    if (!isset(ORDER_VERWIJDER_REDENEN[$reden])) return ['success' => false, 'error' => 'Kies een reden'];
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    $order = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$order) return ['success' => false, 'error' => 'Order niet gevonden'];
+
+    $eigenTransactie = !$pdo->inTransaction();
+    if ($eigenTransactie) $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM order_ontvangsten WHERE order_id = :id')->execute([':id' => $id]);
+        $pdo->prepare('DELETE FROM orders WHERE id = :id')->execute([':id' => $id]);
+        if ($gebruikerNaam !== null) {
+            $details = 'reden=' . ORDER_VERWIJDER_REDENEN[$reden]
+                . (trim($toelichting) !== '' ? ', toelichting=' . trim($toelichting) : '')
+                . ", ean={$order['ean']}, product={$order['productnaam']}, besteld={$order['hoeveelheid_besteld']}"
+                . ", ontvangen={$order['hoeveelheid_ontvangen']}, besteller={$order['besteller']}, besteld_op={$order['tijdstempel']}";
+            logAudit($gebruikerNaam, 'order_verwijderd', 'order', (string) $id, $details);
+        }
+        if ($eigenTransactie) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($eigenTransactie && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    return ['success' => true, 'ean' => $order['ean']];
+}
+
 function updateOrder(int $id, array $data, ?string $gebruikerNaam = null): array {
     $stmt = db()->prepare('SELECT ean FROM orders WHERE id = :id');
     $stmt->execute([':id' => $id]);

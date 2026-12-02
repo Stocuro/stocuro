@@ -1042,6 +1042,18 @@ const TRANSLATIONS = {
     odDetailTitle: 'Order details',
     odStatusHint: 'Status: {status} (calculated from ordered/received, not editable directly).',
     odViewProduct: 'View product',
+    odVerwijderen: 'Delete order',
+    odVerwijderTitel: 'Delete this order?',
+    odVerwijderReden: 'Reason',
+    odRedenFout: 'Mistake / ordered twice',
+    odRedenNietLeverbaar: 'Not available',
+    odRedenAnders: 'Other',
+    odVerwijderToelichting: 'Explanation (optional)',
+    odVerwijderProductNietLeverbaar: 'Also set the product to "Not available" (it then stops appearing on the order list)',
+    odVerwijderOntvangenHint: '{n} piece(s) of this order were already received. That stock stays; only the order is removed.',
+    odVerwijderBevestig: 'Delete order',
+    odVerwijderd: 'Order deleted.',
+    odVerwijderdProductStatus: 'Order deleted, and the product is now set to "Not available".',
     odTransactionsTitle: 'Transactions around this order',
     odTransactionsHint: 'Stock transactions for this product between when this order was placed and when it was last received (or now, if still open). Note: transactielog has no direct link to a specific order, so if multiple orders for the same product were open at the same time, a transaction may show up under more than one of them.',
     odNoTransactions: 'No stock transactions recorded in this order\'s timeframe yet.',
@@ -2166,6 +2178,18 @@ const TRANSLATIONS = {
     odDetailTitle: 'Orderdetails',
     odStatusHint: 'Status: {status} (berekend uit besteld/ontvangen, niet direct wijzigbaar).',
     odViewProduct: 'Bekijk product',
+    odVerwijderen: 'Order verwijderen',
+    odVerwijderTitel: 'Deze order verwijderen?',
+    odVerwijderReden: 'Reden',
+    odRedenFout: 'Fout / dubbel besteld',
+    odRedenNietLeverbaar: 'Niet leverbaar',
+    odRedenAnders: 'Anders',
+    odVerwijderToelichting: 'Toelichting (optioneel)',
+    odVerwijderProductNietLeverbaar: 'Product ook op "Niet leverbaar" zetten (dan komt het niet meer op de bestellijst)',
+    odVerwijderOntvangenHint: 'Van deze order zijn al {n} stuk(s) ontvangen. Die voorraad blijft gewoon staan; alleen de order verdwijnt.',
+    odVerwijderBevestig: 'Order verwijderen',
+    odVerwijderd: 'Order verwijderd.',
+    odVerwijderdProductStatus: 'Order verwijderd, en het product staat nu op "Niet leverbaar".',
     odTransactionsTitle: 'Transacties rondom deze order',
     odTransactionsHint: 'Voorraadtransacties voor dit product tussen het moment dat deze order geplaatst is en het moment dat er voor het laatst iets op ontvangen is (of nu, als de order nog openstaat). Let op: transactielog heeft geen directe koppeling met een specifieke order -- als er meerdere orders voor hetzelfde product tegelijk openstonden, kan eenzelfde transactie bij meer dan één order getoond worden.',
     odNoTransactions: 'Nog geen voorraadtransacties geregistreerd binnen de periode van deze order.',
@@ -8083,7 +8107,8 @@ function renderOrderDetail(data, gebruikers) {
   html += '<div class="form-group"><label>' + t('colNote') + '</label><textarea id="odOpmerking" rows="2">' + escapeHtml(data.opmerking || '') + '</textarea></div>';
   html += '<p class="form-hint">' + tf('odStatusHint', { status: statusDisplayLabel(data.status) }) + '</p>';
 
-  html += '<div class="edit-actions"><button class="edit-save" id="odSave">' + t('save') + '</button><button class="edit-cancel" id="odProduct">' + t('odViewProduct') + '</button></div>';
+  html += '<div class="edit-actions"><button class="edit-save" id="odSave">' + t('save') + '</button><button class="edit-cancel" id="odProduct">' + t('odViewProduct') + '</button>'
+    + '<button class="edit-cancel" id="odVerwijder" style="margin-left:auto;color:#b91c1c;border-color:#b91c1c;">🗑 ' + t('odVerwijderen') + '</button></div>';
 
   // : "alle transacties rondom deze order" terugzien op
   // de detailpagina, zie includes/orders.php::getOrderDetail()/
@@ -8133,6 +8158,8 @@ function renderOrderDetail(data, gebruikers) {
     });
   });
 
+  document.getElementById('odVerwijder').addEventListener('click', function () { toonOrderVerwijderDialoog(data); });
+
   document.getElementById('odSave').addEventListener('click', function () {
     const errorEl = document.getElementById('formError');
     errorEl.style.display = 'none';
@@ -8147,6 +8174,72 @@ function renderOrderDetail(data, gebruikers) {
     }, function () { showOrderDetail(data.id); }, function (err) {
       errorEl.textContent = err.error || t('somethingWrong');
       errorEl.style.display = 'block';
+    });
+  });
+}
+
+// Order verwijderen (fout / niet leverbaar / anders) -- zie
+// includes/orders.php::verwijderOrder(). Op het scanaccount vraagt de server
+// daarna nog om de personeelspas (apiPost() toont die dialoog vanzelf).
+function toonOrderVerwijderDialoog(data) {
+  const oud = document.getElementById('orderVerwijderModal');
+  if (oud) oud.remove();
+  const u = window.CURRENT_USER || {};
+  const magProductStatus = heeftScherm('product-search') && !(u.is_scanaccount == 1);
+  const m = document.createElement('div');
+  m.id = 'orderVerwijderModal';
+  m.className = 'modal show';
+  let html = '<div class="modal-content"><h3 style="margin-top:0;">🗑 ' + t('odVerwijderTitel') + '</h3>'
+    + '<p><strong>' + escapeHtml(data.naam || '') + '</strong> -- ' + escapeHtml(String(data.besteld)) + ' ' + t('colOrdered').toLowerCase() + ', ' + escapeHtml(data.datum || '') + '</p>';
+  if (Number(data.ontvangen) > 0) html += '<p class="form-hint">' + tf('odVerwijderOntvangenHint', { n: data.ontvangen }) + '</p>';
+  html += '<div class="form-group"><label>' + t('odVerwijderReden') + '</label>'
+    + keuzeknoppenHtml('odVerwijderReden', [t('odRedenFout'), t('odRedenNietLeverbaar'), t('odRedenAnders')], '') + '</div>';
+  if (magProductStatus) {
+    html += '<div class="form-group" id="odProductStatusWrap" style="display:none;"><label style="font-weight:normal;"><input type="checkbox" id="odProductNietLeverbaar"> '
+      + t('odVerwijderProductNietLeverbaar') + '</label></div>';
+  }
+  html += '<div class="form-group"><label>' + t('odVerwijderToelichting') + '</label><textarea id="odVerwijderToelichting" rows="2"></textarea></div>'
+    + '<div id="odVerwijderFout" class="login-error" style="display:none;"></div>'
+    + '<div class="edit-actions"><button type="button" class="action-btn" id="odVerwijderAnnuleer">' + t('cancel') + '</button> '
+    + '<button type="button" class="edit-save" id="odVerwijderOk" style="background:#b91c1c;">' + t('odVerwijderBevestig') + '</button></div></div>';
+  m.innerHTML = html;
+  document.body.appendChild(m);
+
+  const redenSleutel = {};
+  redenSleutel[t('odRedenFout')] = 'fout';
+  redenSleutel[t('odRedenNietLeverbaar')] = 'niet_leverbaar';
+  redenSleutel[t('odRedenAnders')] = 'anders';
+  bindKeuzeknoppen('odVerwijderReden', function (gekozen) {
+    const wrap = document.getElementById('odProductStatusWrap');
+    if (wrap) wrap.style.display = redenSleutel[gekozen] === 'niet_leverbaar' ? '' : 'none';
+  });
+  document.getElementById('odVerwijderAnnuleer').addEventListener('click', function () { m.remove(); });
+  document.getElementById('odVerwijderOk').addEventListener('click', function () {
+    const foutEl = document.getElementById('odVerwijderFout');
+    foutEl.style.display = 'none';
+    const reden = redenSleutel[document.getElementById('odVerwijderReden').value] || '';
+    if (!reden) { foutEl.textContent = t('odVerwijderReden') + '?'; foutEl.style.display = 'block'; return; }
+    const productCheck = document.getElementById('odProductNietLeverbaar');
+    const btn = this;
+    btn.disabled = true;
+    apiPost('api/order_detail.php', {
+      actie: 'verwijderen', id: data.id, reden: reden,
+      toelichting: document.getElementById('odVerwijderToelichting').value,
+      product_niet_leverbaar: !!(productCheck && productCheck.checked && reden === 'niet_leverbaar'),
+    }, function (res) {
+      btn.disabled = false;
+      if (!res || res.success !== true) {
+        foutEl.textContent = (res && res.error) || t('somethingWrong');
+        foutEl.style.display = 'block';
+        return;
+      }
+      m.remove();
+      alert(res.productStatusGezet ? t('odVerwijderdProductStatus') : t('odVerwijderd'));
+      showBestellingen();
+    }, function (err) {
+      btn.disabled = false;
+      foutEl.textContent = (err && err.error) || t('somethingWrong');
+      foutEl.style.display = 'block';
     });
   });
 }

@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.66 — Delete an order.** The order page has a "Delete order"
+  button. You pick a reason (mistake / not available / other) and can add
+  an explanation; the audit log keeps the whole order plus the reason.
+  Stock already received stays. With "not available", users who may edit
+  products can also set the product to Not available, so it no longer
+  returns to the order list. On the scan account the staff badge is asked,
+  as for every order action.
 - **v1.0.65 — Deleting a receipt scan reverts the order.** A receipt scan
   books its quantity on the open orders (oldest first). Deleting that scan
   in Recent transactions, or lowering its quantity, now reverts exactly

@@ -24,6 +24,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     apiRequireWriteAccess();
     $body = readJsonBody();
     pasVoorActie($user, $body); // scanaccount: personeelspas verplicht
+    if (($body['actie'] ?? '') === 'verwijderen') {
+        apiTry(function () use ($body, $user) {
+            $r = verwijderOrder((int) ($body['id'] ?? 0), (string) ($body['reden'] ?? ''), (string) ($body['toelichting'] ?? ''), $user['naam']);
+            // "Niet leverbaar": desgewenst ook het product op Niet leverbaar
+            // zetten (dan komt het niet terug op de bestellijst) -- alleen
+            // met recht om producten te bewerken (niet het scanaccount).
+            if ($r['success'] && ($body['reden'] ?? '') === 'niet_leverbaar' && !empty($body['product_niet_leverbaar'])) {
+                $schermen = gebruikerSchermen((int) $user['id'], (bool) ($user['is_beheerder'] ?? false), false);
+                if (in_array('product-search', $schermen, true) && !isScanaccount((int) $user['id'])) {
+                    require_once __DIR__ . '/../includes/artikelen.php';
+                    $s = setArtikelStatus((string) $r['ean'], 'Niet leverbaar', null, $user['naam']);
+                    $r['productStatusGezet'] = !empty($s['success']);
+                }
+            }
+            return $r;
+        });
+    }
     apiTry(fn() => updateOrder((int) ($body['id'] ?? 0), $body, $user['naam']));
 } elseif (isset($_GET['ean'])) {
     apiTry(function () {
