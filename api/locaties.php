@@ -59,13 +59,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             array_key_exists('logistiek_automatisch', $body) ? (bool) $body['logistiek_automatisch'] : null));
     }
 } elseif (($_GET['actie'] ?? '') === 'kast_producten') {
-    // Producten in één kast (Beheer -> Locaties, kast uitklappen).
-    apiRequireBeheerder();
+    // Producten in één kast (Locaties, kast uitklappen). Lezen mag met het
+    // scherm-recht 'locaties' (ook het scanaccount); wijzigen alleen beheerder.
+    apiRequireScherm('locaties');
     require_once __DIR__ . '/../includes/voorraad.php';
     apiTry(fn() => kastProducten((string) ($_GET['locatie'] ?? ''), (string) ($_GET['kast'] ?? '')));
 } elseif (($_GET['actie'] ?? '') === 'kasten') {
-    // Kasten per locatie voor Beheer -> Locaties (zie kastenOverzicht()).
-    apiRequireBeheerder();
+    // Kasten per locatie voor Locaties (zie kastenOverzicht()); lezen met
+    // het scherm-recht 'locaties', wijzigen (POST hierboven) alleen beheerder.
+    apiRequireScherm('locaties');
     apiTry(fn() => kastenOverzicht());
 } else {
     apiTry(fn() => alleLocatiesSamengevoegd());

@@ -1308,6 +1308,7 @@ const TRANSLATIONS = {
     lcKastenTitel: 'Cabinets',
     lcKastenHint: 'Cabinets per location. A cabinet name belongs to its location: renaming Cabinet 1 in one room does not affect Cabinet 1 in another. Renaming changes the cabinet location of every product in it and keeps its last count date. New cabinets are created via Stock-take (Admin tasks) or on the product page.',
     lcKastenGeen: 'No cabinets yet.',
+    lcLeesHint: 'Overview of the locations, their cabinets and what is in them. Only administrators can change locations and cabinets.',
     lcKastProducten: 'Products',
     lcKastNieuw: 'New cabinet',
     lcKastNieuwPlaceholder: 'e.g. Cabinet 3',
@@ -2427,6 +2428,7 @@ const TRANSLATIONS = {
     lcKastenTitel: 'Kasten',
     lcKastenHint: 'Kasten per locatie. Een kastnaam hoort bij zijn locatie: Kast 1 hernoemen op de ene kamer verandert niets aan Kast 1 op een andere. Hernoemen past de kastlocatie van elk product in die kast aan en houdt de laatste teldatum vast. Nieuwe kasten maak je via Inventarisatie (Beheerder-taken) of op de productpagina.',
     lcKastenGeen: 'Nog geen kasten.',
+    lcLeesHint: 'Overzicht van de locaties, hun kasten en wat erin ligt. Locaties en kasten wijzigen kan alleen een beheerder.',
     lcKastProducten: 'Producten',
     lcKastNieuw: 'Nieuwe kast',
     lcKastNieuwPlaceholder: 'bijv. Kast 3',
@@ -3010,6 +3012,16 @@ function goBack() {
 // includes/api_helpers.php) -- een verborgen knop hier betekent dus ook
 // een 403 bij een directe aanroep, niet alleen een onzichtbare knop.
 /** Mag deze widget op Home getoond worden: eigen scherm-recht, of alleen-lezen widget-recht (scanaccount). */
+/** Mag deze gebruiker producten bewerken? Niet het gedeelde scanaccount (alleen kijken). */
+function magProductBewerken() {
+  return !(window.CURRENT_USER && window.CURRENT_USER.is_scanaccount == 1);
+}
+
+/** Locaties/kasten wijzigen: alleen beheerders; anderen zien een alleen-lezen overzicht. */
+function magLocatiesBeheren() {
+  return !!(window.CURRENT_USER && window.CURRENT_USER.is_beheerder);
+}
+
 /** Prijzen/waarde tonen? Niet op het gedeelde scanaccount (voegt daar in deze fase niets toe). */
 function toonPrijzen() {
   return !(window.CURRENT_USER && window.CURRENT_USER.is_scanaccount == 1);
@@ -3127,9 +3139,13 @@ function renderSidebar() {
     dash += sidebarBtnHtml('sbContacten', 'contacten producenten contactpersonen', t('ctTitle'));
   }
   if (heeftScherm('nieuws')) dash += sidebarBtnHtml('sbNieuws', 'nieuws', t('newsTitle'));
+  // Locaties alleen bekijken (geen beheerder, bijv. het scanaccount): hier
+  // i.p.v. onder Beheer, zie magLocatiesBeheren().
+  if (heeftScherm('locaties') && !magLocatiesBeheren()) dash += sidebarBtnHtml('sbLocatiesLees', 'locaties', t('locations'));
   html += sidebarSectionHtml('dashboards', dash);
 
-  const adminSchermen = ['gebruikers', 'groepen', 'stamgegevens', 'locaties', 'foutlog', 'onbekende-producten', 'audit-log'];
+  const adminSchermen = ['gebruikers', 'groepen', 'stamgegevens', 'locaties', 'foutlog', 'onbekende-producten', 'audit-log']
+    .filter(function (k) { return k !== 'locaties' || magLocatiesBeheren(); });
   if (adminSchermen.some(heeftScherm)) {
     // Geen 3 nieuwe samengevoegde
     // beheerpagina's (te veel risico op de onderliggende CRUD-logica in de
@@ -3174,6 +3190,7 @@ function renderSidebar() {
   wire('sbTaken', showTaken);
   wire('sbRecenteTransacties', showRecenteTransacties);
   wire('sbRecenteTransactiesDk', showRecenteTransacties);
+  wire('sbLocatiesLees', showLocatiesBeheer);
   wire('sbVoorraad', showVoorraad);
   wire('sbBijvullen', showBijvullen);
   wire('sbBestellingen', showBestellingen);
@@ -4978,7 +4995,7 @@ function renderProductDetail(data) {
   html += '<div class="product-header">';
   html += photoHtml;
   html += '<div class="product-header-text">';
-  html += '<h1>' + escapeHtml(data.naam) + '<button class="edit-btn" id="editProductBtn">' + t('pdEdit') + '</button>'
+  html += '<h1>' + escapeHtml(data.naam) + (magProductBewerken() ? '<button class="edit-btn" id="editProductBtn">' + t('pdEdit') + '</button>' : '')
     + (heeftScherm('artikel-toevoegen') ? '<button class="edit-btn" id="duplicateProductBtn">' + t('pdDuplicate') + '</button>' : '')
     + '</h1>';
   html += '<div class="product-info">';
@@ -5032,7 +5049,7 @@ function renderProductDetail(data) {
         ? tf('pdVervangenDoor', { naam: '<a class="product-vervanger-link" data-ean-vervanger="' + escapeAttr(data.vervangendArtikelEan) + '">' + escapeHtml(data.vervangendArtikelNaam) + '</a>' })
         : t('pdNogGeenVervanger')) + '</div>';
     }
-    html += '<div style="margin-top:6px;"><a class="status-edit-link" style="cursor:pointer; text-decoration:underline;">' + t('pdStatusWijzigen') + '</a></div>';
+    if (magProductBewerken()) html += '<div style="margin-top:6px;"><a class="status-edit-link" style="cursor:pointer; text-decoration:underline;">' + t('pdStatusWijzigen') + '</a></div>';
     html += '</div>';
   }
 
@@ -5044,7 +5061,7 @@ function renderProductDetail(data) {
     html += '</div>';
   }
 
-  html += '<div class="section-title">' + t('pdStockByLocation') + '</div><table><tr><th>' + t('colLocation') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th><th>' + t('colValue') + '</th><th>' + t('colStatus') + '</th><th>' + t('pdAdvies') + '</th></tr>';
+  html += '<div class="section-title">' + t('pdStockByLocation') + '</div><table><tr><th>' + t('colLocation') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th>' + (toonPrijzen() ? '<th>' + t('colValue') + '</th>' : '') + '<th>' + t('colStatus') + '</th><th>' + t('pdAdvies') + '</th></tr>';
   data.voorraad_per_locatie.forEach(item => {
     const kastlocHtml = item.kastlocatie ? '<span class="kastlocatie-badge">' + escapeHtml(item.kastlocatie) + '</span>' : '-';
     // Het aggregaat-overzicht (Min/Max Advies) verbergt no-op-
@@ -5071,7 +5088,7 @@ function renderProductDetail(data) {
       }
     }
     const minCel = minCelHtml(item.isBerging, item.min);
-    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + kastlocHtml + '</td><td><strong>' + item.huidig + '</strong></td><td>' + minCel + '</td><td>' + item.max + '</td><td>€' + item.waarde.toFixed(2) + '</td><td>' + statusBadgeHtml(item.status) + '</td><td>' + adviesHtml + '</td></tr>';
+    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + kastlocHtml + '</td><td><strong>' + item.huidig + '</strong></td><td>' + minCel + '</td><td>' + item.max + '</td>' + (toonPrijzen() ? '<td>€' + item.waarde.toFixed(2) + '</td>' : '') + '<td>' + statusBadgeHtml(item.status) + '</td><td>' + adviesHtml + '</td></tr>';
   });
   html += '</table>';
 
@@ -5127,7 +5144,7 @@ function renderProductDetail(data) {
         + '<td><strong>' + groep.huidig + '</strong></td>'
         + '<td>' + statusBadgeHtml(groep.status) + '</td>'
         + '<td>' + barcodeCel + '</td>'
-        + '<td><button type="button" class="action-btn lot-edit-btn" data-idx="' + idx + '">' + t('lotBewerken') + '</button></td>'
+        + '<td>' + (magProductBewerken() ? '<button type="button" class="action-btn lot-edit-btn" data-idx="' + idx + '">' + t('lotBewerken') + '</button>' : '') + '</td>'
         + '</tr>';
       html += '<tr id="lotLocRow' + idx + '" class="batch-lines-row" style="display:none;"><td colspan="7">'
         + '<table class="batch-regels"><tr><th>' + t('colLocation') + '</th><th>' + t('colQuantity') + '</th></tr>'
@@ -7007,7 +7024,7 @@ function renderProductSearch(data, locaties) {
   html += '<div id="searchResults">';
   html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colManufacturer') + '</th>';
   kolomLocaties.forEach(function (naam) { html += '<th>' + escapeHtml(naam) + '</th>'; });
-  html += '<th>' + t('colTotal') + '</th><th>' + t('colOrder') + '</th><th>' + t('colExpiry') + '</th><th>' + t('colValue') + '</th></tr>';
+  html += '<th>' + t('colTotal') + '</th><th>' + t('colOrder') + '</th><th>' + t('colExpiry') + '</th>' + (toonPrijzen() ? '<th>' + t('colValue') + '</th>' : '') + '</tr>';
   data.forEach(item => {
     // Kleine badge naast de naam als dit artikel niet
     // Actief is -- puur informatief, deze lijst zelf blijft altijd alle
@@ -7039,7 +7056,7 @@ function renderProductSearch(data, locaties) {
     html += '<td><strong>' + item.totaalStuks + '</strong></td>'
       + '<td>' + statusBadgeHtml(item.orderStatus || '-') + '</td>'
       + '<td>' + escapeHtml(item.eerstvolgendeVervaldatum || '-') + '</td>'
-      + '<td>€' + item.totaalWaarde.toFixed(2) + '</td>'
+      + (toonPrijzen() ? '<td>€' + item.totaalWaarde.toFixed(2) + '</td>' : '')
       + '</tr>';
   });
   html += '</table>';
@@ -11483,6 +11500,11 @@ function laadKastenBeheer() {
             // Aantal is klikbaar: klapt de producten in deze kast uit.
             const aantalCel = '<a class="lc-kast-toggle" href="#" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">📦 '
               + k.aantal + ' <span class="form-hint">(' + t('lcKastToon') + ')</span></a>';
+            if (!magLocatiesBeheren()) {
+              html += '<tr><td><strong>' + escapeHtml(k.naam) + '</strong></td><td>' + aantalCel + '</td><td></td></tr>'
+                + '<tr class="lc-kast-producten-rij" style="display:none;"><td colspan="3"></td></tr>';
+              return;
+            }
             html += '<tr><td><input type="text" class="lc-kast-naam" maxlength="100" value="' + escapeAttr(k.naam) + '" data-locatie="' + escapeAttr(loc.locatie) + '" data-oud="' + escapeAttr(k.naam) + '"></td>'
               + '<td>' + aantalCel + '</td>'
               + '<td><button class="action-btn lc-kast-opslaan">' + t('save') + '</button>'
@@ -11492,7 +11514,8 @@ function laadKastenBeheer() {
           });
           html += '</table>';
         }
-        // Nieuwe kast aanmaken op deze locatie (migratie 053).
+        // Nieuwe kast aanmaken op deze locatie (migratie 053) -- alleen beheerder.
+        if (!magLocatiesBeheren()) return;
         html += '<div style="display:flex; gap:8px; margin:6px 0 4px; max-width:420px;">'
           + '<input type="text" class="lc-kast-nieuw" maxlength="100" data-locatie="' + escapeAttr(loc.locatie) + '" placeholder="' + escapeAttr(t('lcKastNieuw') + ' -- ' + t('lcKastNieuwPlaceholder')) + '" style="flex:1;">'
           + '<button class="action-btn lc-kast-aanmaken">' + t('lcKastAanmaken') + '</button></div>'
@@ -11612,6 +11635,14 @@ function showLocatiesBeheer() {
 
 function renderLocatiesBeheer(locRows) {
   const sorted = locRows.slice().sort(function (a, b) { return a.volgorde - b.volgorde; });
+  if (!magLocatiesBeheren()) {
+    // Alleen-lezen: locaties met hun kasten en inhoud, zonder bewerkvelden.
+    let lees = '<h2>' + t('locations') + '</h2><p class="form-hint">' + t('lcLeesHint') + '</p>';
+    lees += '<div id="lcKastenPaneel"><p class="form-hint">' + t('loading') + '</p></div>';
+    document.getElementById('content').innerHTML = lees;
+    laadKastenBeheer();
+    return;
+  }
 
   let html = '<h2>' + t('locations') + '</h2>';
   html += '<p class="form-hint">' + t('lcHint') + '</p>';

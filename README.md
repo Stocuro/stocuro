@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.69 — Products and Locations read-only on the scan account.** The
+  shared scan account can search products, open the product page (where it
+  lies: location, cabinet, stock) and view Locations with their cabinets and
+  contents. It cannot change anything: edit buttons are hidden and the
+  server keeps refusing product and location changes. Users without admin
+  rights who have the Locations screen get the same read-only overview
+  (under Dashboards); value columns stay hidden on the scan account.
 - **v1.0.68 — Top scanners merge renamed users.** Scans made before a
   user was renamed were still counted under the old name, so the same
   person appeared twice in Top 10 Scanners (e.g. "rutgersh" and

@@ -41,6 +41,10 @@ const SCANACCOUNT_SCHERMEN = [
     // Bestellen (v1.0.62): elke bestelactie vraagt de personeelspas, zie
     // pasVoorActie() hieronder.
     'bestellers', 'open-orders', 'eenmalige-bestelling',
+    // Alleen-lezen (v1.0.69): producten zoeken (waar ligt iets) en de
+    // locaties met hun kasten. Wijzigen blijft aan beheerders: product_edit
+    // en locaties-POST staan niet op SCANACCOUNT_SCHRIJF_ENDPOINTS.
+    'product-search', 'locaties',
 ];
 
 const SCANACCOUNT_LANDINGSSCHERM = 'scan-verbruik';
