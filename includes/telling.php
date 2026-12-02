@@ -242,7 +242,11 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         $vervaldatumSql = $item['expirySql'];
         $sleutel = tellingLotSleutel($artikel['ean'], $lot, $vervaldatumSql);
         if (!isset($geteldPerLot[$sleutel])) {
-            $geteldPerLot[$sleutel] = ['ean' => $artikel['ean'], 'lot' => $lot, 'vervaldatumSql' => $vervaldatumSql, 'aantal' => 0];
+            // De gescande barcode (eerste regel van deze lotgroep) gaat mee
+            // in de overschot-boeking, zodat de productpagina hem toont
+            // i.p.v. "geen barcode" -- net als bij een Ontvangst.
+            $geteldPerLot[$sleutel] = ['ean' => $artikel['ean'], 'lot' => $lot, 'vervaldatumSql' => $vervaldatumSql, 'aantal' => 0,
+                'gs1Raw' => trim((string) ($item['line'] ?? '')) ?: null];
         }
         $geteldPerLot[$sleutel]['aantal'] += $artikel['hoeveelheid'];
     }
@@ -331,7 +335,9 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         $opmerking = "$opmerkingBron door $gebruikerNaam: systeem $systeemAantal, geteld $geteldAantal$lotToelichting.";
         insertTransactieRegel(
             $tijdstempel, $ean, $lot, $vervaldatumSql, $locatie, $type, abs($diff),
-            (float) $artikel['prijs'], null, null, $opmerking, null, $artikel['productnaam'], $gebruikerNaam
+            (float) $artikel['prijs'], null, null, $opmerking,
+            $diff > 0 ? ($geteldPerLot[$sleutel]['gs1Raw'] ?? null) : null,
+            $artikel['productnaam'], $gebruikerNaam
         );
         $verwerkt++;
     }

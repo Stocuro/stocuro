@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.60 — Stock counts keep the scanned barcode.** A stock-take or
+  cabinet check booked the surplus without the scanned GS1 code, so the
+  product page showed "No barcode (manual entry)" for lots that were in fact
+  scanned. Surplus bookings now store the scanned code (as a receipt does).
+  Bookings from before this version have no stored code; the label now says
+  "No barcode stored" instead of suggesting manual entry.
 - **v1.0.59 — Room minimum shown in the overviews.** Since v1.0.43 a room
   can have an optional minimum, but the stock overview, product page and
   Min/Max advice still showed "n/a" for every room. They now show the room
