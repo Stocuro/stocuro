@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.68 — Top scanners merge renamed users.** Scans made before a
+  user was renamed were still counted under the old name, so the same
+  person appeared twice in Top 10 Scanners (e.g. "rutgersh" and
+  "HarmKlaas Rutgers"). The scan ranking now follows the rename history,
+  like the procedure ranking already did; "scanned by" in Recent
+  transactions and on order pages shows the current name as well.
 - **v1.0.67 — Cabinets: view contents, add new ones; no prices on the scan
   account.** Under Admin → Locations the product count of a cabinet is
   clickable and expands the products in it (photo, category, manufacturer,

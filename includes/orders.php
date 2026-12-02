@@ -422,7 +422,7 @@ function getTransactiesRondOrder(string $ean, string $besteldOp, ?string $eindeV
             // ruwe locatienaam ten tijde van transactie -> huidige naam.
             'locatie' => actueleNaam('locatie', $t['locatie']), 'type' => $t['transactietype'], 'hoeveelheid' => (int) $t['hoeveelheid'],
             'specialist' => $t['specialist'], 'procedure' => $t['procedure_type'], 'opmerking' => $t['opmerking'],
-            'gescandDoor' => $t['aangemaakt_door'],
+            'gescandDoor' => $t['aangemaakt_door'] !== null ? actueleNaam('specialist', (string) $t['aangemaakt_door']) : null,
         ];
     }
     return $result;

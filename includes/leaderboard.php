@@ -68,7 +68,19 @@ function getMeesteScans(string $periode): array {
     if ($dagen !== null) $stmt->bindValue(':dagen', $dagen, PDO::PARAM_INT);
     $stmt->execute();
 
-    return array_map(fn($r) => ['naam' => $r['naam'], 'aantal' => (int) $r['aantal']], $stmt->fetchAll());
+    // Samenvoegen op de HUIDIGE gebruikersnaam (zie includes/hernoemingen.php):
+    // scans van vóór een naamswijziging staan nog onder de oude naam
+    // (bijv. "rutgersh" -> "HarmKlaas Rutgers") en telden anders als een
+    // aparte persoon. Zelfde aanpak als getMeesteProcedures() hieronder.
+    $samengevoegd = [];
+    foreach ($stmt->fetchAll() as $r) {
+        $naam = actueleNaam('specialist', (string) $r['naam']);
+        $samengevoegd[$naam] = ($samengevoegd[$naam] ?? 0) + (int) $r['aantal'];
+    }
+    $rijen = [];
+    foreach ($samengevoegd as $naam => $aantal) $rijen[] = ['naam' => (string) $naam, 'aantal' => $aantal];
+    usort($rijen, fn($a, $b) => $b['aantal'] <=> $a['aantal'] ?: strcmp($a['naam'], $b['naam']));
+    return $rijen;
 }
 
 /**
