@@ -1309,6 +1309,15 @@ const TRANSLATIONS = {
     lcKastenHint: 'Cabinets per location. A cabinet name belongs to its location: renaming Cabinet 1 in one room does not affect Cabinet 1 in another. Renaming changes the cabinet location of every product in it and keeps its last count date. New cabinets are created via Stock-take (Admin tasks) or on the product page.',
     lcKastenGeen: 'No cabinets yet.',
     lcKastProducten: 'Products',
+    lcKastNieuw: 'New cabinet',
+    lcKastNieuwPlaceholder: 'e.g. Cabinet 3',
+    lcKastAanmaken: 'Add',
+    lcKastVerwijderen: 'Remove',
+    lcKastVerwijderVraag: 'Remove the empty cabinet "{naam}" from {locatie}?',
+    lcKastLeeg: 'This cabinet is still empty. Fill it with a stock-take (Tasks → Stock-take).',
+    lcKastToon: 'show',
+    lcKastVerberg: 'hide',
+    hwVervalfocusSummaryAantal: '{n} lot(s) already expired.',
     lcKastSamenvoegen: 'Cabinet "{nieuw}" already exists in {locatie}. Merge "{oud}" into it?',
     lcNamePlaceholder: 'e.g. Room C',
     lcAddButton: 'Add location',
@@ -2419,6 +2428,15 @@ const TRANSLATIONS = {
     lcKastenHint: 'Kasten per locatie. Een kastnaam hoort bij zijn locatie: Kast 1 hernoemen op de ene kamer verandert niets aan Kast 1 op een andere. Hernoemen past de kastlocatie van elk product in die kast aan en houdt de laatste teldatum vast. Nieuwe kasten maak je via Inventarisatie (Beheerder-taken) of op de productpagina.',
     lcKastenGeen: 'Nog geen kasten.',
     lcKastProducten: 'Producten',
+    lcKastNieuw: 'Nieuwe kast',
+    lcKastNieuwPlaceholder: 'bijv. Kast 3',
+    lcKastAanmaken: 'Aanmaken',
+    lcKastVerwijderen: 'Verwijderen',
+    lcKastVerwijderVraag: 'De lege kast "{naam}" op {locatie} verwijderen?',
+    lcKastLeeg: 'Deze kast is nog leeg. Vul hem met een inventarisatie (Taken → Inventarisatie).',
+    lcKastToon: 'tonen',
+    lcKastVerberg: 'verbergen',
+    hwVervalfocusSummaryAantal: '{n} lot(en) al vervallen.',
     lcKastSamenvoegen: 'Kast "{nieuw}" bestaat al op {locatie}. "{oud}" daarmee samenvoegen?',
     lcNamePlaceholder: 'bijv. Kamer C',
     lcAddButton: 'Locatie toevoegen',
@@ -2992,6 +3010,11 @@ function goBack() {
 // includes/api_helpers.php) -- een verborgen knop hier betekent dus ook
 // een 403 bij een directe aanroep, niet alleen een onzichtbare knop.
 /** Mag deze widget op Home getoond worden: eigen scherm-recht, of alleen-lezen widget-recht (scanaccount). */
+/** Prijzen/waarde tonen? Niet op het gedeelde scanaccount (voegt daar in deze fase niets toe). */
+function toonPrijzen() {
+  return !(window.CURRENT_USER && window.CURRENT_USER.is_scanaccount == 1);
+}
+
 /** "Besteld door"-regel: op het scanaccount de pashouder, anders de ingelogde gebruiker. */
 function besteldDoorHint() {
   const u = window.CURRENT_USER || {};
@@ -3601,7 +3624,9 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
     } else if (vervalfocus.items.length === 0) {
       html += '<p class="empty">' + t('hwVervalfocusEmpty') + '</p>';
     } else {
-      html += '<p class="form-hint">' + tf('hwVervalfocusSummary', { n: vervalfocus.tiles.aantalVerlopen, waarde: vervalfocus.tiles.verlopen.toFixed(2) }) + '</p>';
+      html += '<p class="form-hint">' + (toonPrijzen()
+        ? tf('hwVervalfocusSummary', { n: vervalfocus.tiles.aantalVerlopen, waarde: vervalfocus.tiles.verlopen.toFixed(2) })
+        : tf('hwVervalfocusSummaryAantal', { n: vervalfocus.tiles.aantalVerlopen })) + '</p>';
       html += '<table class="home-widget-table"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colUnits') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colStatus') + '</th></tr>';
       vervalfocus.items.slice(0, 8).forEach(function (item) {
         html += '<tr class="' + statusRowClass(item.status) + '"><td>' + escapeHtml(item.product) + '</td><td>' + escapeHtml(item.lot || '') + '</td><td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td><td>' + item.vervaldatum + '</td><td>' + statusBadgeHtml(item.status) + '</td></tr>';
@@ -4981,8 +5006,10 @@ function renderProductDetail(data) {
   if (data.logistiekCode) {
     html += '<div class="info-box"><div class="info-label">' + t('apLogistiekCode') + '</div><div class="info-value">' + escapeHtml(data.logistiekCode) + '</div></div>';
   }
-  html += '<div class="info-box"><div class="info-label">' + t('colPricePerUnit') + '</div><div class="info-value">€' + data.prijs.toFixed(2) + '</div></div>';
-  html += '<div class="info-box"><div class="info-label">' + t('colTotalStockValue') + '</div><div class="info-value">€' + data.totaalWaarde.toFixed(2) + '</div></div>';
+  if (toonPrijzen()) {
+    html += '<div class="info-box"><div class="info-label">' + t('colPricePerUnit') + '</div><div class="info-value">€' + data.prijs.toFixed(2) + '</div></div>';
+    html += '<div class="info-box"><div class="info-label">' + t('colTotalStockValue') + '</div><div class="info-value">€' + data.totaalWaarde.toFixed(2) + '</div></div>';
+  }
   if (data.orderStatus) {
     html += '<div class="info-box"><div class="info-label">' + t('colOrder') + '</div><div class="info-value">' + statusBadgeHtml(data.orderStatus) + '</div></div>';
   }
@@ -6091,7 +6118,7 @@ function renderVoorraadTabel(data) {
   html += '<div class="search-box"><input type="text" id="vtSearchInput" placeholder="' + escapeAttr(t('psPlaceholder')) + '"></div>';
   html += '<div class="vt-filters" id="vtFilters"></div>';
   html += '<div class="vt-cols" id="vtCols">'
-    + '<label><input type="checkbox" id="vtColWaarde"' + (voorraadTabelKolommen.waarde ? ' checked' : '') + '> ' + t('colValue') + '</label>'
+    + (toonPrijzen() ? '<label><input type="checkbox" id="vtColWaarde"' + (voorraadTabelKolommen.waarde ? ' checked' : '') + '> ' + t('colValue') + '</label>' : '')
     + '<label><input type="checkbox" id="vtColAdvies"' + (voorraadTabelKolommen.advies ? ' checked' : '') + '> ' + t('vtColAdvies') + '</label>'
     + '<label><input type="checkbox" id="vtColVervaldatum"' + (voorraadTabelKolommen.vervaldatum ? ' checked' : '') + '> ' + t('colExpiryDate') + '</label>'
     + '<label><input type="checkbox" id="vtColVerbruik"' + (voorraadTabelKolommen.verbruik ? ' checked' : '') + '> ' + t('vtColUsage') + '</label>'
@@ -6175,7 +6202,8 @@ function renderVoorraadTabelInhoud() {
   bergingActiesEl.style.display = voorraadTabelFilter === 'berging' ? '' : 'none';
 
   const rijen = voorraadTabelGefilterd();
-  const k = voorraadTabelKolommen;
+  // Geen waardekolom op het scanaccount (zie toonPrijzen()).
+  const k = toonPrijzen() ? voorraadTabelKolommen : Object.assign({}, voorraadTabelKolommen, { waarde: false });
 
   let html = '';
   if (rijen.length === 0) {
@@ -11447,16 +11475,79 @@ function laadKastenBeheer() {
       let html = '';
       data.forEach(function (loc) {
         html += '<div class="section-subtitle" style="margin-top:1rem;">📍 ' + escapeHtml(loc.locatie) + '</div>';
-        if (loc.kasten.length === 0) { html += '<p class="empty">' + t('lcKastenGeen') + '</p>'; return; }
-        html += '<table><tr><th>' + t('tkHerTellenKastLabel') + '</th><th>' + t('lcKastProducten') + '</th><th></th></tr>';
-        loc.kasten.forEach(function (k) {
-          html += '<tr><td><input type="text" class="lc-kast-naam" maxlength="100" value="' + escapeAttr(k.naam) + '" data-locatie="' + escapeAttr(loc.locatie) + '" data-oud="' + escapeAttr(k.naam) + '"></td>'
-            + '<td>' + k.aantal + '</td>'
-            + '<td><button class="action-btn lc-kast-opslaan">' + t('save') + '</button> <span class="lc-kast-status form-hint"></span></td></tr>';
-        });
-        html += '</table>';
+        if (loc.kasten.length === 0) {
+          html += '<p class="empty">' + t('lcKastenGeen') + '</p>';
+        } else {
+          html += '<table><tr><th>' + t('tkHerTellenKastLabel') + '</th><th>' + t('lcKastProducten') + '</th><th></th></tr>';
+          loc.kasten.forEach(function (k) {
+            // Aantal is klikbaar: klapt de producten in deze kast uit.
+            const aantalCel = '<a class="lc-kast-toggle" href="#" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">📦 '
+              + k.aantal + ' <span class="form-hint">(' + t('lcKastToon') + ')</span></a>';
+            html += '<tr><td><input type="text" class="lc-kast-naam" maxlength="100" value="' + escapeAttr(k.naam) + '" data-locatie="' + escapeAttr(loc.locatie) + '" data-oud="' + escapeAttr(k.naam) + '"></td>'
+              + '<td>' + aantalCel + '</td>'
+              + '<td><button class="action-btn lc-kast-opslaan">' + t('save') + '</button>'
+              + (k.aantal === 0 ? ' <button class="action-btn lc-kast-verwijder" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">' + t('lcKastVerwijderen') + '</button>' : '')
+              + ' <span class="lc-kast-status form-hint"></span></td></tr>'
+              + '<tr class="lc-kast-producten-rij" style="display:none;"><td colspan="3"></td></tr>';
+          });
+          html += '</table>';
+        }
+        // Nieuwe kast aanmaken op deze locatie (migratie 053).
+        html += '<div style="display:flex; gap:8px; margin:6px 0 4px; max-width:420px;">'
+          + '<input type="text" class="lc-kast-nieuw" maxlength="100" data-locatie="' + escapeAttr(loc.locatie) + '" placeholder="' + escapeAttr(t('lcKastNieuw') + ' -- ' + t('lcKastNieuwPlaceholder')) + '" style="flex:1;">'
+          + '<button class="action-btn lc-kast-aanmaken">' + t('lcKastAanmaken') + '</button></div>'
+          + '<p class="lc-kast-nieuw-status form-hint" style="margin-top:0;"></p>';
       });
       paneel.innerHTML = html;
+
+      paneel.querySelectorAll('.lc-kast-toggle').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          const rij = this.closest('tr').nextElementSibling;
+          const label = this.querySelector('.form-hint');
+          if (rij.style.display !== 'none') { rij.style.display = 'none'; label.textContent = '(' + t('lcKastToon') + ')'; return; }
+          rij.style.display = '';
+          label.textContent = '(' + t('lcKastVerberg') + ')';
+          const cel = rij.firstElementChild;
+          cel.innerHTML = '<p class="form-hint">' + t('loading') + '</p>';
+          fetch('api/locaties.php?actie=kast_producten&locatie=' + encodeURIComponent(this.getAttribute('data-locatie')) + '&kast=' + encodeURIComponent(this.getAttribute('data-kast')), { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (lijst) { cel.innerHTML = kastProductenTabelHtml(lijst); wireProductLinks(cel); })
+            .catch(function () { cel.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+        });
+      });
+
+      paneel.querySelectorAll('.lc-kast-aanmaken').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const input = this.previousElementSibling;
+          const status = this.parentElement.nextElementSibling;
+          const naam = input.value.trim();
+          if (!naam) { input.focus(); return; }
+          btn.disabled = true;
+          apiPost('api/locaties.php', { actie: 'kast_toevoegen', locatie: input.getAttribute('data-locatie'), naam: naam }, function (res) {
+            btn.disabled = false;
+            if (res && res.success === false) { status.textContent = res.error || t('somethingWrong'); return; }
+            laadKastenBeheer();
+          }, function (err) { btn.disabled = false; status.textContent = (err && err.error) || t('somethingWrong'); });
+        });
+      });
+      paneel.querySelectorAll('.lc-kast-nieuw').forEach(function (input) {
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.nextElementSibling.click(); } });
+      });
+
+      paneel.querySelectorAll('.lc-kast-verwijder').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const locatie = this.getAttribute('data-locatie');
+          const naam = this.getAttribute('data-kast');
+          if (!confirm(tf('lcKastVerwijderVraag', { naam: naam, locatie: locatie }))) return;
+          const status = this.parentElement.querySelector('.lc-kast-status');
+          btn.disabled = true;
+          apiPost('api/locaties.php', { actie: 'kast_verwijderen', locatie: locatie, naam: naam }, function (res) {
+            if (res && res.success === false) { btn.disabled = false; status.textContent = res.error || t('somethingWrong'); return; }
+            laadKastenBeheer();
+          }, function (err) { btn.disabled = false; status.textContent = (err && err.error) || t('somethingWrong'); });
+        });
+      });
       paneel.querySelectorAll('.lc-kast-opslaan').forEach(function (btn) {
         btn.addEventListener('click', function () {
           const rij = this.closest('tr');
@@ -11488,6 +11579,29 @@ function laadKastenBeheer() {
       const paneel = document.getElementById('lcKastenPaneel');
       if (paneel) paneel.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>';
     });
+}
+
+/** Producten in één kast (Beheer -> Locaties), zelfde opzet als het productoverzicht. */
+function kastProductenTabelHtml(lijst) {
+  if (!Array.isArray(lijst)) return '<p class="empty">' + escapeHtml((lijst && lijst.error) || t('hwLoadError')) + '</p>';
+  if (lijst.length === 0) return '<p class="empty">' + t('lcKastLeeg') + '</p>';
+  let html = '<table class="batch-regels"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colManufacturer') + '</th>'
+    + '<th>' + t('colCurrent') + '</th><th>Min</th><th>Max</th><th>' + t('colStatus') + '</th></tr>';
+  lijst.forEach(function (p) {
+    const statusBadge = p.status && p.status !== 'Actief'
+      ? ' ' + statusBadgeHtml(p.status === 'Niet leverbaar' ? t('statusNietLeverbaar') : t('statusNietMeerInGebruik')) : '';
+    html += '<tr><td>' + listThumbHtml(p.foto, p.naam) + '<a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a>' + statusBadge + '</td>'
+      + '<td>' + escapeHtml(p.categorie || '-') + '</td><td>' + escapeHtml(p.producent || '-') + '</td>'
+      + '<td><strong>' + p.huidig + '</strong></td><td>' + p.min + '</td><td>' + p.max + '</td>'
+      + '<td>' + (p.voorraadStatus ? statusBadgeHtml(p.voorraadStatus) : '-') + '</td></tr>';
+  });
+  return html + '</table>';
+}
+
+function wireProductLinks(container) {
+  container.querySelectorAll('.product-link').forEach(function (el) {
+    el.addEventListener('click', function (e) { e.preventDefault(); showProductDetail(this.getAttribute('data-ean')); });
+  });
 }
 
 function showLocatiesBeheer() {

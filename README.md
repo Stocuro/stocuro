@@ -60,6 +60,15 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.67 — Cabinets: view contents, add new ones; no prices on the scan
+  account.** Under Admin → Locations the product count of a cabinet is
+  clickable and expands the products in it (photo, category, manufacturer,
+  stock, min, max, status; click through to the product). New, still empty
+  cabinets can be created per location (migration 053) -- they appear in
+  the Stock-take cabinet list right away -- and an empty cabinet can be
+  removed again; renaming carries them along. The shared scan account no
+  longer sees prices or stock values (Home expiry widget, stock table value
+  column, product page).
 - **v1.0.66 — Delete an order.** The order page has a "Delete order"
   button. You pick a reason (mistake / not available / other) and can add
   an explanation; the audit log keeps the whole order plus the reason.

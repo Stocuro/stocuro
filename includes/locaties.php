@@ -313,7 +313,7 @@ function kastlocatiesVoorLocatie(string $locatieNaam): array {
         $stmt = db()->query(
             "SELECT DISTINCT $kolom AS v FROM artikelen WHERE $kolom IS NOT NULL AND $kolom <> ''$filter ORDER BY $kolom"
         );
-        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+        return metAangemaakteKasten($locatieNaam, $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
     $locatieExtraId = locatieExtraIdVoorNaam($locatieNaam);
@@ -324,7 +324,94 @@ function kastlocatiesVoorLocatie(string $locatieNaam): array {
          ORDER BY kastlocatie'
     );
     $stmt->execute([':id' => $locatieExtraId]);
-    return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    return metAangemaakteKasten($locatieNaam, $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/** Namen van de vooraf aangemaakte kasten op een locatie (migratie 053). */
+function aangemaakteKasten(string $locatieNaam): array {
+    $sleutel = locatieSleutel($locatieNaam);
+    if ($sleutel === null) return [];
+    try {
+        $stmt = db()->prepare('SELECT naam FROM kasten WHERE locatie_sleutel = :s');
+        $stmt->execute([':s' => $sleutel]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) {
+        return []; // tabel nog niet gemigreerd
+    }
+}
+
+/** Kastenlijst aangevuld met de vooraf aangemaakte (lege) kasten, natuurlijk gesorteerd. */
+function metAangemaakteKasten(string $locatieNaam, array $kasten): array {
+    $alle = array_values(array_unique(array_merge(array_map('strval', $kasten), aangemaakteKasten($locatieNaam))));
+    usort($alle, 'strnatcasecmp');
+    return $alle;
+}
+
+/** Nieuwe (lege) kast aanmaken op een locatie, voor Inventarisatie en kastcontrole. */
+function kastToevoegen(string $locatieNaam, string $naam, ?string $gebruikerNaam = null): array {
+    $naam = trim($naam);
+    if ($naam === '') return ['success' => false, 'error' => 'Vul een kastnaam in'];
+    if (mb_strlen($naam) > 100) return ['success' => false, 'error' => 'Kastnaam is te lang'];
+    $sleutel = locatieSleutel($locatieNaam);
+    if ($sleutel === null) return ['success' => false, 'error' => 'Onbekende locatie'];
+    foreach (kastlocatiesVoorLocatie($locatieNaam) as $bestaand) {
+        if (mb_strtolower((string) $bestaand) === mb_strtolower($naam)) {
+            return ['success' => false, 'error' => "Kast \"$bestaand\" bestaat al op $locatieNaam"];
+        }
+    }
+    db()->prepare('INSERT INTO kasten (locatie_sleutel, naam) VALUES (:s, :n)')->execute([':s' => $sleutel, ':n' => $naam]);
+    if ($gebruikerNaam !== null) logAudit($gebruikerNaam, 'kast_aangemaakt', 'locatie', $locatieNaam, $naam);
+    return ['success' => true];
+}
+
+/** Een lege kast weghalen. Kasten met producten blijven (die volgen uit de producten). */
+function kastVerwijderen(string $locatieNaam, string $naam, ?string $gebruikerNaam = null): array {
+    $o = kastOpslag($locatieNaam);
+    $sleutel = locatieSleutel($locatieNaam);
+    if ($o === null || $sleutel === null) return ['success' => false, 'error' => 'Onbekende locatie'];
+    $tel = db()->prepare("SELECT COUNT(*) FROM {$o['tabel']} WHERE {$o['waar']} AND {$o['kolom']} = :k");
+    $tel->execute($o['params'] + [':k' => $naam]);
+    if ((int) $tel->fetchColumn() > 0) {
+        return ['success' => false, 'error' => 'Deze kast bevat nog producten. Geef die eerst een andere kast, of hernoem de kast.'];
+    }
+    db()->prepare('DELETE FROM kasten WHERE locatie_sleutel = :s AND naam = :n')->execute([':s' => $sleutel, ':n' => $naam]);
+    db()->prepare('DELETE FROM kast_tellingen WHERE locatie_sleutel = :s AND kastlocatie = :n')->execute([':s' => $sleutel, ':n' => $naam]);
+    if ($gebruikerNaam !== null) logAudit($gebruikerNaam, 'kast_verwijderd', 'locatie', $locatieNaam, $naam);
+    return ['success' => true];
+}
+
+/**
+ * Producten in één kast op één locatie, met de voorraad op die locatie --
+ * voor het uitklappen van een kast onder Beheer -> Locaties.
+ */
+function kastProducten(string $locatieNaam, string $kast): array {
+    $o = kastOpslag($locatieNaam);
+    if ($o === null) return [];
+    $stmt = db()->prepare("SELECT ean FROM {$o['tabel']} WHERE {$o['waar']} AND {$o['kolom']} = :k");
+    $stmt->execute($o['params'] + [':k' => $kast]);
+    $eans = array_flip(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
+    if (!$eans) return [];
+
+    $voorraad = [];
+    foreach (voorraadStatus() as $r) {
+        if ($r['locatie'] === $locatieNaam && isset($eans[(string) $r['ean']])) $voorraad[(string) $r['ean']] = $r;
+    }
+    $artikelen = artikelenMap();
+    $rijen = [];
+    foreach (array_keys($eans) as $ean) {
+        $ean = (string) $ean;
+        $a = $artikelen[$ean] ?? null;
+        if ($a === null) continue;
+        [$min, $max] = artikelMinMax($a, $locatieNaam);
+        $rijen[] = [
+            'ean' => $ean, 'naam' => $a['productnaam'], 'categorie' => $a['categorie'] ?? '',
+            'producent' => $a['producent'] ?? '', 'status' => $a['status'] ?? 'Actief',
+            'foto' => !empty($a['foto_data']) ? 'data:' . ($a['foto_mime'] ?: 'image/jpeg') . ';base64,' . base64_encode($a['foto_data']) : null,
+            'huidig' => (int) ($voorraad[$ean]['huidig'] ?? 0), 'min' => $min, 'max' => $max,
+            'voorraadStatus' => $voorraad[$ean]['voorraadStatus'] ?? '',
+        ];
+    }
+    return sorteerArtikelRijen($rijen, $artikelen);
 }
 
 function updateLocatieInstelling(string $slot, string $naam, bool $actief, ?string $gebruikerNaam = null, ?bool $logistiekAutomatisch = null): array {
@@ -430,6 +517,11 @@ function kastenOverzicht(): array {
         );
         $stmt->execute($o['params']);
         $kasten = array_map(fn($r) => ['naam' => (string) $r['naam'], 'aantal' => (int) $r['aantal']], $stmt->fetchAll());
+        // Vooraf aangemaakte, nog lege kasten (migratie 053).
+        $metProducten = array_column($kasten, 'naam');
+        foreach (aangemaakteKasten($locatie) as $naam) {
+            if (!in_array($naam, $metProducten, true)) $kasten[] = ['naam' => (string) $naam, 'aantal' => 0];
+        }
         usort($kasten, fn($a, $b) => strnatcasecmp($a['naam'], $b['naam']));
         $result[] = ['locatie' => $locatie, 'kasten' => $kasten];
     }
@@ -466,6 +558,9 @@ function hernoemKast(string $locatieNaam, string $oud, string $nieuw, ?string $g
 
         $sleutel = locatieSleutel($locatieNaam);
         if ($sleutel !== null) {
+            // Vooraf aangemaakte kast (migratie 053) meenemen.
+            $pdo->prepare('DELETE FROM kasten WHERE locatie_sleutel = :s AND naam = :oud')->execute([':s' => $sleutel, ':oud' => $oud]);
+            $pdo->prepare('INSERT IGNORE INTO kasten (locatie_sleutel, naam) VALUES (:s, :nieuw)')->execute([':s' => $sleutel, ':nieuw' => $nieuw]);
             $data = $pdo->prepare('SELECT kastlocatie, laatst_geteld_op FROM kast_tellingen WHERE locatie_sleutel = :s AND kastlocatie IN (:oud, :nieuw)');
             $data->execute([':s' => $sleutel, ':oud' => $oud, ':nieuw' => $nieuw]);
             $datums = array_column($data->fetchAll(), 'laatst_geteld_op');

@@ -43,7 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $actie = (string) ($body['actie'] ?? '');
     $slot = (string) ($body['slot'] ?? '');
 
-    if ($actie === 'kast_hernoemen') {
+    if ($actie === 'kast_toevoegen') {
+        apiTry(fn() => kastToevoegen((string) ($body['locatie'] ?? ''), (string) ($body['naam'] ?? ''), $user['naam']));
+    } elseif ($actie === 'kast_verwijderen') {
+        apiTry(fn() => kastVerwijderen((string) ($body['locatie'] ?? ''), (string) ($body['naam'] ?? ''), $user['naam']));
+    } elseif ($actie === 'kast_hernoemen') {
         apiTry(fn() => hernoemKast((string) ($body['locatie'] ?? ''), (string) ($body['oud'] ?? ''), (string) ($body['nieuw'] ?? ''), $user['naam']));
     } elseif ($actie === 'toevoegen') {
         apiTry(fn() => voegLocatieToe((string) ($body['naam'] ?? ''), $user['naam']));
@@ -54,6 +58,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         apiTry(fn() => updateLocatieInstelling($slot, (string) ($body['naam'] ?? ''), (bool) ($body['actief'] ?? true), $user['naam'],
             array_key_exists('logistiek_automatisch', $body) ? (bool) $body['logistiek_automatisch'] : null));
     }
+} elseif (($_GET['actie'] ?? '') === 'kast_producten') {
+    // Producten in één kast (Beheer -> Locaties, kast uitklappen).
+    apiRequireBeheerder();
+    require_once __DIR__ . '/../includes/voorraad.php';
+    apiTry(fn() => kastProducten((string) ($_GET['locatie'] ?? ''), (string) ($_GET['kast'] ?? '')));
 } elseif (($_GET['actie'] ?? '') === 'kasten') {
     // Kasten per locatie voor Beheer -> Locaties (zie kastenOverzicht()).
     apiRequireBeheerder();

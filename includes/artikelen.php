@@ -77,6 +77,11 @@ function getKastlocatieSuggesties(): array {
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $v) {
         $waardes[$v] = true;
     }
+    // Vooraf aangemaakte kasten (migratie 053).
+    try {
+        foreach (db()->query('SELECT DISTINCT naam FROM kasten')->fetchAll(PDO::FETCH_COLUMN) as $v) $waardes[$v] = true;
+    } catch (Throwable $e) {
+    }
     $lijst = array_keys($waardes);
     sort($lijst, SORT_NATURAL | SORT_FLAG_CASE);
     return $lijst;

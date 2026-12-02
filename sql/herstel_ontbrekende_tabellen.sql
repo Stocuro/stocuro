@@ -362,6 +362,17 @@ CREATE TABLE IF NOT EXISTS app_instellingen (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
+-- kasten (053) -- vooraf aangemaakte (nog lege) kasten per locatie
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS kasten (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  locatie_sleutel VARCHAR(30) NOT NULL,
+  naam VARCHAR(100) NOT NULL,
+  aangemaakt_op DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_locatie_naam (locatie_sleutel, naam)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------
 -- order_ontvangsten (052) -- welke ontvangst-scan op welke order is afgeboekt
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS order_ontvangsten (
