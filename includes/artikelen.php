@@ -929,10 +929,9 @@ function getProductDetail(string $ean): array {
             'locatie' => $row['locatie'], 'huidig' => $row['huidig'], 'min' => $row['min'],
             'max' => $row['max'], 'status' => $row['voorraadStatus'],
             'kastlocatie' => $row['kastlocatie'], 'waarde' => $row['waarde'],
-            // Kamers hebben geen eigen
-            // minimum meer (altijd 0, geen aparte kolom) -- de frontend
-            // gebruikt deze vlag om 'min'/'adviesMin' voor kamers als "n.v.t."
-            // te tonen i.p.v. een misleidende 0.
+            // Kamer-min is optioneel (v1.0.43): de frontend toont een
+            // kamer-min van 0 als "-", en vergelijkt het advies voor kamers
+            // alleen op de max (het advies rekent daar geen min uit).
             'isBerging' => locatieSlotVoorNaam($row['locatie']) === 'berging',
             'minmaxAdvies' => $advies === null ? null : [
                 'status' => $advies['status'],

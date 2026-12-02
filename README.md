@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.59 — Room minimum shown in the overviews.** Since v1.0.43 a room
+  can have an optional minimum, but the stock overview, product page and
+  Min/Max advice still showed "n/a" for every room. They now show the room
+  minimum when one is set, and "–" (with a tooltip) when it is 0, meaning
+  the room is refilled as soon as it drops below the maximum. The advised
+  minimum stays "n/a" for rooms: the advice only calculates a maximum there,
+  and applying it leaves a room minimum untouched.
 - **v1.0.58 — Better lot/expiry reading without separators.** Scanners
   send no separator between GS1 fields, so the parser has to guess where a
   lot ends. A "240" (internal reference) is now only treated as a new field

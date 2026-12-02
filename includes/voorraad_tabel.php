@@ -258,8 +258,8 @@ function getVoorraadTabel(): array {
                 ? 'data:' . ($artikel['foto_mime'] ?: 'image/jpeg') . ';base64,' . base64_encode($artikel['foto_data'])
                 : null,
             'locatie' => $loc,
-            // Frontend gebruikt dit om de Min-kolom voor
-            // kamers als "n.v.t." te tonen (kamers hebben geen minimum meer).
+            // Frontend: Berging toont altijd zijn min; een kamer-min is
+            // optioneel (v1.0.43) en wordt als "-" getoond als hij 0 is.
             'isBerging' => $isBerging,
             'huidig' => $weergaveHuidig,
             'min' => $row['min'],

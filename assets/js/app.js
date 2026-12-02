@@ -1424,7 +1424,7 @@ const TRANSLATIONS = {
     mdTypeOverig: 'Other',
 
     minmaxAdvies: '📦 Min/Max Advies',
-    mmHint: 'Suggested stock levels per product and location, based on historical usage, peak usage, shelf life and lead time -- we never want more stock on hand than necessary. Two formulas, depending on the location\'s role: rooms are guaranteed to be refilled to their maximum from Storage the same day, so a separate reorder minimum never had a function there -- only a maximum (par level, sized on the busiest single day seen) applies. Storage is the only location that actually waits on an external supplier, so it still has a real reorder minimum (average weekly usage x (lead time in weeks + a safety buffer)) alongside its maximum (min + peak weekly usage x a coverage window). Both maximums are capped so the suggestion never exceeds what could realistically be used before the product\'s average shelf life runs out. Nothing is applied automatically -- review each suggestion and apply it yourself, per row.',
+    mmHint: 'Suggested stock levels per product and location, based on historical usage, peak usage, shelf life and lead time -- we never want more stock on hand than necessary. Two formulas, depending on the location\'s role: rooms are guaranteed to be refilled to their maximum from Storage the same day, so the suggestion only covers a maximum there (par level, sized on the busiest single day seen). A room minimum is optional and set by hand (e.g. for products you work through for a while); applying a suggestion leaves it untouched. Storage is the only location that actually waits on an external supplier, so it still has a real reorder minimum (average weekly usage x (lead time in weeks + a safety buffer)) alongside its maximum (min + peak weekly usage x a coverage window). Both maximums are capped so the suggestion never exceeds what could realistically be used before the product\'s average shelf life runs out. Nothing is applied automatically -- review each suggestion and apply it yourself, per row.',
     mmEmpty: 'No product/location combinations with a min or max currently configured.',
     mmCurrentMin: 'Current min',
     mmCurrentMax: 'Current max',
@@ -1433,6 +1433,7 @@ const TRANSLATIONS = {
     // Rooms no longer have a minimum (see mmHint above) --
     // shown in the Current min/Advised min columns for room rows.
     mmNotApplicable: 'n/a',
+    mmGeenKamerMin: 'No minimum: refilled as soon as stock drops below the maximum',
     mmBasis: 'Basis',
     mmBasisDayStock: 'Day-stock ({dagen}d): avg {gemDag}/day, peak {piekDag}/day',
     mmBasisLeadTime: 'Lead time {leverDagen}d ({bron}): avg {gemWeek}/wk, peak {piekWeek}/wk',
@@ -2491,7 +2492,7 @@ const TRANSLATIONS = {
     mdTypeOverig: 'Overig',
 
     minmaxAdvies: '📦 Min/Max Advies',
-    mmHint: 'Geadviseerd voorraadniveau per product en locatie, op basis van historisch verbruik, piekverbruik, houdbaarheid en levertijd -- we willen nooit meer voorraad aanhouden dan nodig. Twee formules, afhankelijk van de rol van de locatie: kamers worden gegarandeerd dezelfde dag tot hun maximum bijgevuld vanuit Berging, dus een apart reorder-minimum heeft daar nooit een functie gehad -- alleen een maximum (parwaarde, gebaseerd op de drukste dag ooit gezien) is van toepassing. Berging is de enige locatie die daadwerkelijk op een externe leverancier wacht, dus die heeft nog wel een echt reorder-minimum (gemiddeld weekverbruik x (levertijd in weken + een veiligheidsmarge)) naast haar maximum (min + piekweekverbruik x een dekkingsperiode). Beide maxima begrensd zodat het advies nooit meer is dan wat er redelijkerwijs verbruikt kan worden vóórdat de gemiddelde houdbaarheid van het product verstrijkt. Er wordt niets automatisch toegepast -- beoordeel elk advies en pas het zelf toe, per rij.',
+    mmHint: 'Geadviseerd voorraadniveau per product en locatie, op basis van historisch verbruik, piekverbruik, houdbaarheid en levertijd -- we willen nooit meer voorraad aanhouden dan nodig. Twee formules, afhankelijk van de rol van de locatie: kamers worden gegarandeerd dezelfde dag tot hun maximum bijgevuld vanuit Berging, dus het advies geeft daar alleen een maximum (parwaarde, gebaseerd op de drukste dag ooit gezien). Een kamer-min is optioneel en stel je zelf in (bijv. voor producten waar je een tijd mee doorwerkt); Toepassen laat die ongemoeid. Berging is de enige locatie die daadwerkelijk op een externe leverancier wacht, dus die heeft nog wel een echt reorder-minimum (gemiddeld weekverbruik x (levertijd in weken + een veiligheidsmarge)) naast haar maximum (min + piekweekverbruik x een dekkingsperiode). Beide maxima begrensd zodat het advies nooit meer is dan wat er redelijkerwijs verbruikt kan worden vóórdat de gemiddelde houdbaarheid van het product verstrijkt. Er wordt niets automatisch toegepast -- beoordeel elk advies en pas het zelf toe, per rij.',
     mmEmpty: 'Geen product/locatie-combinaties met op dit moment een ingesteld min of max.',
     mmCurrentMin: 'Huidig min',
     mmCurrentMax: 'Huidig max',
@@ -2500,6 +2501,7 @@ const TRANSLATIONS = {
     // Kamers hebben geen minimum meer (zie mmHint hierboven)
     // -- getoond in de Huidig min/Advies min-kolommen bij kamer-rijen.
     mmNotApplicable: 'n.v.t.',
+    mmGeenKamerMin: 'Geen min: wordt bijgevuld zodra de voorraad onder de max komt',
     mmBasis: 'Basis',
     mmBasisDayStock: 'Dagvoorraad ({dagen}d): gem. {gemDag}/dag, piek {piekDag}/dag',
     mmBasisLeadTime: 'Levertijd {leverDagen}d ({bron}): gem. {gemWeek}/wk, piek {piekWeek}/wk',
@@ -2670,6 +2672,14 @@ var STATUS_BADGE_LABEL_KEYS = {
   'NIET MEER IN GEBRUIK': 'statusNietMeerInGebruik',
   'TEKORT': 'statusBadgeTekort',
 };
+
+// Min-cel voor een locatie. Berging toont altijd zijn min. Een kamer heeft
+// sinds v1.0.43 een optionele min: ingesteld (> 0) -> dat getal; 0 -> geen
+// min ("-"), dan wordt bijgevuld zodra de voorraad onder de max komt.
+function minCelHtml(isBerging, min) {
+  if (isBerging || Number(min) > 0) return String(min);
+  return '<span class="muted" title="' + escapeAttr(t('mmGeenKamerMin')) + '">&ndash;</span>';
+}
 
 function statusBadgeHtml(text) {
   var raw = String(text || '').trim();
@@ -4917,7 +4927,7 @@ function renderProductDetail(data) {
         }
       }
     }
-    const minCel = item.isBerging ? item.min : '&ndash;';
+    const minCel = minCelHtml(item.isBerging, item.min);
     html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + kastlocHtml + '</td><td><strong>' + item.huidig + '</strong></td><td>' + minCel + '</td><td>' + item.max + '</td><td>€' + item.waarde.toFixed(2) + '</td><td>' + statusBadgeHtml(item.status) + '</td><td>' + adviesHtml + '</td></tr>';
   });
   html += '</table>';
@@ -6076,10 +6086,8 @@ function renderVoorraadTabelInhoud() {
       const statusBadge = r.status && r.status !== 'Actief'
         ? ' ' + statusBadgeHtml(r.status === 'Niet leverbaar' ? t('statusNietLeverbaar') : t('statusNietMeerInGebruik'))
         : '';
-      // Kamers hebben geen eigen minimum
-      // meer -- r.min is voor die rijen altijd 0 (geen aparte kolom, niet
-      // "minimum is 0"), dus toon "n.v.t." i.p.v. een misleidende 0.
-      const minCel = r.isBerging ? r.min : '<span class="muted">' + t('mmNotApplicable') + '</span>';
+      // Kamer-min is optioneel (v1.0.43), zie minCelHtml().
+      const minCel = minCelHtml(r.isBerging, r.min);
       html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>' + statusBadge + '</td>'
         + '<td>' + escapeHtml(r.categorie || '-') + '</td>'
         + '<td>' + escapeHtml(r.locatie) + '</td>'
@@ -8754,7 +8762,7 @@ function renderMinMaxAdvies(data) {
       const productCell = '<a class="product-link" data-ean="' + r.ean + '">' + escapeHtml(r.naam) + '</a>';
 
       if (r.status === 'onvoldoende_data') {
-        const huidigMinCelMuted = r.isBerging ? r.huidigMin : '<span class="muted">' + t('mmNotApplicable') + '</span>';
+        const huidigMinCelMuted = minCelHtml(r.isBerging, r.huidigMin);
         html += '<tr class="mm-row-muted"><td>' + productCell + '</td><td>' + escapeHtml(r.locatie) + '</td>'
           + '<td>' + huidigMinCelMuted + '</td><td>' + r.huidigMax + '</td>'
           + '<td colspan="4"><em>' + tf('mmInsufficientData', { weken: r.wekenGedekt, minimum: r.minWekenHistorie }) + '</em></td><td></td></tr>';
@@ -8781,10 +8789,10 @@ function renderMinMaxAdvies(data) {
           });
       const houdbaarheidLabel = r.houdbaarheidMaanden !== null ? r.houdbaarheidMaanden + ' ' + t('mmMonths') : t('mmUnknown');
 
-      // Kamers hebben geen eigen minimum
-      // meer -- r.huidigMin/r.adviesMin zijn dan 0 resp. null (geen kolom
-      // meer, niet "advies is 0"). Toon "n.v.t." i.p.v. een misleidend getal.
-      const huidigMinCel = r.isBerging ? r.huidigMin : '<span class="muted">' + t('mmNotApplicable') + '</span>';
+      // Huidig min: kamer-min is optioneel (v1.0.43), zie minCelHtml().
+      // Advies min: het advies rekent voor kamers alleen een max uit, dus
+      // daar blijft "n.v.t." staan (Toepassen laat een kamer-min ongemoeid).
+      const huidigMinCel = minCelHtml(r.isBerging, r.huidigMin);
       const adviesMinCel = r.isBerging ? '<strong>' + r.adviesMin + '</strong>' : '<span class="muted">' + t('mmNotApplicable') + '</span>';
       const dataMin = r.isBerging ? r.adviesMin : 0;
       html += '<tr><td>' + productCell + '</td><td>' + escapeHtml(r.locatie) + '</td>'

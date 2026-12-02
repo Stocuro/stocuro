@@ -429,8 +429,8 @@ function getMinMaxAdviesOverzicht(?string $alleenEan = null, bool $inclusiefAlle
                 [
                     'ean' => $ean, 'naam' => $artikel['productnaam'], 'locatie' => $locatie,
                     'huidigMin' => $huidigMin, 'huidigMax' => $huidigMax,
-                    // Frontend gebruikt dit om de Min-kolom voor
-                    // kamers als "n.v.t." te tonen i.p.v. een misleidende 0.
+                    // Frontend: huidig min van een kamer is optioneel
+                    // (v1.0.43, "-" als 0); advies min blijft "n.v.t.".
                     'isBerging' => $isBerging,
                 ],
                 $advies
