@@ -27,6 +27,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($actie === 'wisselen') {
             return setProcedureTypeActief((int) ($body['id'] ?? 0), (bool) ($body['actief'] ?? false), $user['naam']);
         }
+        if ($actie === 'verbruik_velden') {
+            // Procedure type + Specialist tonen op Materiaal verbruik (aan/uit).
+            require_once __DIR__ . '/../includes/backup.php';
+            $aan = !empty($body['aan']);
+            zetAppInstelling('verbruik_procedure_specialist', $aan ? '1' : '0');
+            logAudit($user['naam'], 'instelling_gewijzigd', 'instelling', 'verbruik_procedure_specialist', $aan ? 'aan' : 'uit');
+            return ['success' => true, 'aan' => $aan];
+        }
         if ($actie === 'laborant_wisselen') {
             return setProcedureTypeLaborantToegestaan((int) ($body['id'] ?? 0), (bool) ($body['laborant_toegestaan'] ?? false), $user['naam']);
         }

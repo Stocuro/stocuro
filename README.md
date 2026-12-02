@@ -60,6 +60,15 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.61 — Simpler Material Usage, fuller Home for the scan account.**
+  Procedure type and Specialist are hidden on Material Usage by default
+  (the server never required them); an admin can turn them back on under
+  Admin → Master data. The shared scan account's Home now shows open orders,
+  news, new products, top 10 scanners, tasks, transfer advice and expiry
+  risk. It gets read-only access to that data only: the full screens stay
+  out of its menu, writes stay blocked, and "see all" links only appear for
+  screens it may open. Transfer advice now spans the full width (top 8),
+  like expiry risk.
 - **v1.0.60 — Stock counts keep the scanned barcode.** A stock-take or
   cabinet check booked the surplus without the scanned GS1 code, so the
   product page showed "No barcode (manual entry)" for lots that were in fact

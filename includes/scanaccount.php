@@ -42,6 +42,18 @@ const SCANACCOUNT_SCHERMEN = [
 
 const SCANACCOUNT_LANDINGSSCHERM = 'scan-verbruik';
 
+/**
+ * Schermen waarvan het scanaccount alleen de GEGEVENS mag lezen voor de
+ * widgets op Home (bestellingen, nieuws/nieuwe producten, top 10 scanners,
+ * vervaldatum-risico, verplaatsadvies). Het scherm zelf staat niet in het
+ * menu; apiRequireScherm() laat alleen een GET op het endpoint toe.
+ */
+const SCANACCOUNT_HOME_WIDGETS = ['open-orders', 'nieuws', 'leaderboard', 'vervalfocus', 'verplaatsadvies'];
+
+function homeWidgetSchermen(?int $gebruikerId): array {
+    return isScanaccount($gebruikerId) ? SCANACCOUNT_HOME_WIDGETS : [];
+}
+
 /** Bestandsnamen in api/ waar het scanaccount mag schrijven -- elk daarvan roept scanrondePersoon() aan. */
 const SCANACCOUNT_SCHRIJF_ENDPOINTS = [
     'scan_ontvangst.php', 'scan_verbruik.php', 'verplaatsing.php', 'telling.php', 'inventarisatie.php',

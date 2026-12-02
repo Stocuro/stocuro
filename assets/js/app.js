@@ -243,6 +243,8 @@ const TRANSLATIONS = {
     // widgets op de Home-pagina zelf (zie laadHomeWidgets()/
     // renderHomeWidgets() in assets/js/app.js).
     hwMijnBestellingen: '📦 My Orders',
+    hwOpenBestellingen: '📦 Open Orders',
+    hwNaarOpenBestellingen: 'See all open orders',
     hwLoadError: 'Could not load this right now.',
     hwGeenOpenBestellingen: 'No open orders right now.',
     hwEnMeer: '+ {n} more',
@@ -1245,6 +1247,8 @@ const TRANSLATIONS = {
     mdNothingAdded: 'Nothing added yet',
     mdProcedureTypes: '🏥 Procedure types',
     mdLaborantToegestaan: 'Also allowed for Lab technician',
+    mdVerbruikVelden: 'Show Procedure type and Specialist on Material Usage',
+    mdVerbruikVeldenHint: 'Off: Material Usage only asks for the location and the scans. Turn on once procedures and specialists should be registered.',
     mdLaborantHint: 'Checking this for a procedure (in practice, PICC line placements) allows a Lab technician to be picked as the performer of that procedure on the Material Usage form -- unchecked procedures require a Specialist.',
     mdNewProcedure: 'New procedure',
     mdActivate: 'Activate',
@@ -1466,6 +1470,8 @@ const TRANSLATIONS = {
     signOut: 'Uitloggen',
     dashboards: 'Dashboards',
     hwMijnBestellingen: '📦 Mijn Bestellingen',
+    hwOpenBestellingen: '📦 Openstaande bestellingen',
+    hwNaarOpenBestellingen: 'Bekijk alle openstaande bestellingen',
     hwLoadError: 'Kon dit nu niet laden.',
     hwGeenOpenBestellingen: 'Op dit moment geen open bestellingen.',
     hwEnMeer: '+ {n} meer',
@@ -2341,6 +2347,8 @@ const TRANSLATIONS = {
     mdNothingAdded: 'Nog niets toegevoegd',
     mdProcedureTypes: '🏥 Procedure typen',
     mdLaborantToegestaan: 'Ook toegestaan voor Laborant',
+    mdVerbruikVelden: 'Procedure type en Specialist tonen bij Materiaal verbruik',
+    mdVerbruikVeldenHint: 'Uit: Materiaal verbruik vraagt alleen de locatie en de scans. Zet aan zodra procedures en specialisten geregistreerd moeten worden.',
     mdLaborantHint: 'Dit aanvinken voor een procedure (in de praktijk PICC-lijnen) zorgt dat een Laborant gekozen kan worden als uitvoerder van die procedure op het Materiaal verbruik-formulier -- niet aangevinkte procedures vereisen een Specialist.',
     mdNewProcedure: 'Nieuwe procedure',
     mdActivate: 'Activeren',
@@ -2941,6 +2949,19 @@ function goBack() {
 // endpoint doet dezelfde check server-side via apiRequireScherm() (zie
 // includes/api_helpers.php) -- een verborgen knop hier betekent dus ook
 // een 403 bij een directe aanroep, niet alleen een onzichtbare knop.
+/** Mag deze widget op Home getoond worden: eigen scherm-recht, of alleen-lezen widget-recht (scanaccount). */
+function heeftHomeWidget(schermKey) {
+  return heeftScherm(schermKey)
+    || !!(window.CURRENT_USER && Array.isArray(window.CURRENT_USER.homeWidgets) && window.CURRENT_USER.homeWidgets.indexOf(schermKey) !== -1);
+}
+
+/** "Naar ..."-link onder een Home-widget, alleen als de gebruiker dat scherm ook echt mag openen. */
+function hwDrillLink(id, labelKey, schermKeys) {
+  const keys = Array.isArray(schermKeys) ? schermKeys : [schermKeys];
+  if (!keys.some(heeftScherm)) return '';
+  return '<a class="mc-drill-link" id="' + id + '">' + t(labelKey) + ' →</a>';
+}
+
 function heeftScherm(schermKey) {
   return !!(window.CURRENT_USER && Array.isArray(window.CURRENT_USER.schermen) && window.CURRENT_USER.schermen.indexOf(schermKey) !== -1);
 }
@@ -3166,8 +3187,15 @@ function showHome() {
  * aanpak wordt hierboven al gebruikt voor de twee taken-badge-aanroepen.
  */
 function laadHomeWidgets() {
-  const magNieuws = heeftScherm('nieuws');
-  const magLeaderboard = heeftScherm('leaderboard');
+  const magNieuws = heeftHomeWidget('nieuws');
+  // Top 10 Scanners mag ook via het alleen-lezen widget-recht; de PICC-
+  // rotatie ("wie is aan de beurt") alleen met het volledige scherm-recht.
+  const magLeaderboard = heeftHomeWidget('leaderboard');
+  const magPicc = heeftScherm('leaderboard');
+  // Openstaande bestellingen (alle open orders) -- alleen via het widget-
+  // recht (scanaccount); gewone gebruikers houden "Mijn Bestellingen".
+  const magOpenBestellingen = !!(window.CURRENT_USER && Array.isArray(window.CURRENT_USER.homeWidgets)
+    && window.CURRENT_USER.homeWidgets.indexOf('open-orders') !== -1);
   // Niet langer beperkt tot rol specialist/laborant, zie de
   // toelichting bij showHome() hierboven.
   const magMijnBestellingen = heeftScherm('mijn-bestellingen');
@@ -3186,8 +3214,8 @@ function laadHomeWidgets() {
   // getVervaldatumFocus()/getVerplaatsAdviesOverzicht() (die ook de
   // volledige Vervaldatums&Lotbeheer- resp. Verplaatsadvies-pagina's voeden)
   // hier nogmaals aanroepen voor een compacte Home-samenvatting.
-  const magVervalfocus = heeftScherm('vervalfocus');
-  const magVerplaatsadvies = heeftScherm('verplaatsadvies');
+  const magVervalfocus = heeftHomeWidget('vervalfocus');
+  const magVerplaatsadvies = heeftHomeWidget('verplaatsadvies');
   // ("Home: sectie
   // met gebruikers/licentie-informatie"): dit hergebruikt gewoon de
   // bestaande api/gebruikers.php GET (beheerder-only, apiRequireBeheerder())
@@ -3199,15 +3227,17 @@ function laadHomeWidgets() {
   // requireBeheerder()).
   const magGebruikersLicentie = !!(window.CURRENT_USER && window.CURRENT_USER.is_beheerder);
   if (!magNieuws && !magLeaderboard && !magMijnBestellingen && !magTakenBeheerder && !magTakenLaborant
-    && !magVervalfocus && !magVerplaatsadvies && !magGebruikersLicentie) return;
+    && !magVervalfocus && !magVerplaatsadvies && !magGebruikersLicentie && !magOpenBestellingen) return;
 
   let bestellingenData = null, eigenOrdersData = null, nieuwsData = null, leaderboardData = null, piccData = null;
   let takenBeheerderData = null, takenLaborantData = null;
   let vervalfocusData = null, verplaatsadviesData = null;
   let gebruikersLicentieData = null;
+  let openBestellingenData = null;
   // MagMijnBestellingen telt nu voor 2 (twee bronnen -- zie
   // toelichting bij de twee aanroepen hieronder).
-  let nogTeLaden = (magMijnBestellingen ? 2 : 0) + (magNieuws ? 1 : 0) + (magLeaderboard ? 2 : 0)
+  let nogTeLaden = (magMijnBestellingen ? 2 : 0) + (magNieuws ? 1 : 0) + (magLeaderboard ? 1 : 0) + (magPicc ? 1 : 0)
+    + (magOpenBestellingen ? 1 : 0)
     + (magTakenBeheerder ? 1 : 0) + (magTakenLaborant ? 1 : 0)
     + (magVervalfocus ? 1 : 0) + (magVerplaatsadvies ? 1 : 0)
     + (magGebruikersLicentie ? 1 : 0);
@@ -3217,7 +3247,7 @@ function laadHomeWidgets() {
     renderHomeWidgets(magMijnBestellingen, bestellingenData, eigenOrdersData, magNieuws, nieuwsData, magLeaderboard, leaderboardData, piccData,
       magTakenBeheerder, takenBeheerderData, magTakenLaborant, takenLaborantData,
       magVervalfocus, vervalfocusData, magVerplaatsadvies, verplaatsadviesData,
-      magGebruikersLicentie, gebruikersLicentieData);
+      magGebruikersLicentie, gebruikersLicentieData, magPicc, magOpenBestellingen, openBestellingenData);
   }
   if (magMijnBestellingen) {
     // ("ik zie niet op het homescherm al
@@ -3239,8 +3269,14 @@ function laadHomeWidgets() {
   if (magLeaderboard) {
     StocuroRun.withSuccessHandler(function (data) { leaderboardData = data; nogTeLaden--; klaarAlsAlles(); })
       .withFailureHandler(function () { nogTeLaden--; klaarAlsAlles(); }).getLeaderboardData('maand', '');
+  }
+  if (magPicc) {
     StocuroRun.withSuccessHandler(function (data) { piccData = data; nogTeLaden--; klaarAlsAlles(); })
       .withFailureHandler(function () { nogTeLaden--; klaarAlsAlles(); }).getPiccRotatie('picc_rotatie');
+  }
+  if (magOpenBestellingen) {
+    StocuroRun.withSuccessHandler(function (data) { openBestellingenData = data; nogTeLaden--; klaarAlsAlles(); })
+      .withFailureHandler(function () { nogTeLaden--; klaarAlsAlles(); }).getOpenOrders();
   }
   if (magTakenBeheerder) {
     StocuroRun.withSuccessHandler(function (data) { takenBeheerderData = data; nogTeLaden--; klaarAlsAlles(); })
@@ -3273,7 +3309,7 @@ function laadHomeWidgets() {
 function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNieuws, nieuws, magLeaderboard, leaderboard, piccRotaties,
   magTakenBeheerder, takenBeheerder, magTakenLaborant, takenLaborant,
   magVervalfocus, vervalfocus, magVerplaatsadvies, verplaatsadvies,
-  magGebruikersLicentie, gebruikersLicentie) {
+  magGebruikersLicentie, gebruikersLicentie, magPicc, magOpenBestellingen, openBestellingen) {
   const container = document.getElementById('homeWidgets');
   if (!container) return; // van pagina gewisseld terwijl dit nog laadde
 
@@ -3307,6 +3343,24 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
     html += '<a class="mc-drill-link" id="hwNaarMijnBestellingen">' + t('hwNaarMijnBestellingen') + ' →</a></div>';
   }
 
+  // Openstaande bestellingen (alle open orders), voor het scanaccount.
+  if (magOpenBestellingen) {
+    html += '<div class="home-widget-card"><div class="home-widget-title">' + t('hwOpenBestellingen') + '</div>';
+    if (!openBestellingen) {
+      html += '<p class="empty">' + t('hwLoadError') + '</p>';
+    } else if (openBestellingen.length === 0) {
+      html += '<p class="empty">' + t('hwGeenOpenBestellingen') + '</p>';
+    } else {
+      html += '<ul>';
+      openBestellingen.slice(0, 6).forEach(function (o) {
+        html += '<li>' + escapeHtml(o.naam || '-') + ' (' + o.nog + ') -- ' + statusBadgeHtml(o.status) + '</li>';
+      });
+      html += '</ul>';
+      if (openBestellingen.length > 6) html += '<p class="form-hint">' + tf('hwEnMeer', { n: openBestellingen.length - 6 }) + '</p>';
+    }
+    html += hwDrillLink('hwNaarOpenBestellingen', 'hwNaarOpenBestellingen', ['open-orders', 'bestellingen']) + '</div>';
+  }
+
   if (magNieuws) {
     html += '<div class="home-widget-card"><div class="home-widget-title">' + t('hwNieuws') + '</div>';
     if (!nieuws) {
@@ -3323,10 +3377,10 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
         html += '</ul>';
       }
     }
-    html += '<a class="mc-drill-link" id="hwNaarNieuws">' + t('hwNaarNieuws') + ' →</a></div>';
+    html += hwDrillLink('hwNaarNieuws', 'hwNaarNieuws', 'nieuws') + '</div>';
   }
 
-  if (magLeaderboard) {
+  if (magPicc) {
     html += '<div class="home-widget-card"><div class="home-widget-title">' + t('hwPiccTitle') + '</div>';
     if (!piccRotaties) {
       html += '<p class="empty">' + t('hwLoadError') + '</p>';
@@ -3334,6 +3388,9 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
       html += piccRotatieHtml(piccRotaties);
     }
     html += '<a class="mc-drill-link" id="hwNaarLeaderboardPicc">' + t('hwNaarLeaderboard') + ' →</a></div>';
+  }
+
+  if (magLeaderboard) {
 
     html += '<div class="home-widget-card"><div class="home-widget-title">' + t('hwTopScanners') + '</div>';
     if (!leaderboard || !leaderboard.scans || leaderboard.scans.length === 0) {
@@ -3345,7 +3402,7 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
       });
       html += '</ul>';
     }
-    html += '<a class="mc-drill-link" id="hwNaarLeaderboardScanners">' + t('hwNaarLeaderboard') + ' →</a></div>';
+    html += hwDrillLink('hwNaarLeaderboardScanners', 'hwNaarLeaderboard', 'leaderboard') + '</div>';
   }
 
   // ("taken widget toevoegen"): zelfde
@@ -3376,7 +3433,7 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
         html += '<ul>' + regels.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>';
       }
     }
-    html += '<a class="mc-drill-link" id="hwNaarTaken">' + t('hwNaarTaken') + ' →</a></div>';
+    html += hwDrillLink('hwNaarTaken', 'hwNaarTaken', ['taken-laborant', 'taken-beheerder']) + '</div>';
   }
 
   // ("Home: sectie
@@ -3424,23 +3481,23 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
   // renderVerplaatsAdvies()) -- top 5, meest urgente (kortste daysLeft)
   // eerst, want die staan al zo gesorteerd uit de backend.
   if (magVerplaatsadvies) {
-    html += '<div class="home-widget-card"><div class="home-widget-title">' + t('hwVerplaatsadviesTitle') + '</div>';
+    html += '<div class="home-widget-card home-widget-card-wide"><div class="home-widget-title">' + t('hwVerplaatsadviesTitle') + '</div>';
     if (!verplaatsadvies) {
       html += '<p class="empty">' + t('hwLoadError') + '</p>';
     } else if (verplaatsadvies.length === 0) {
       html += '<p class="empty">' + t('hwVerplaatsadviesEmpty') + '</p>';
     } else {
       html += '<table class="home-widget-table"><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th><th>' + t('vaDaysLeft') + '</th><th>' + t('vaRecommendedLocation') + '</th></tr>';
-      verplaatsadvies.slice(0, 5).forEach(function (r) {
+      verplaatsadvies.slice(0, 8).forEach(function (r) {
         const aanbevolenCell = r.aanbevolenLocatie
           ? '<strong>' + escapeHtml(r.aanbevolenLocatie) + '</strong>'
           : '<em>' + t('vaNoFasterLocation') + '</em>';
         html += '<tr class="' + statusRowClass('SPOEDGEBRUIK') + '"><td>' + escapeHtml(r.product) + '</td><td>' + escapeHtml(r.huidigeLocatie) + '</td><td><strong>' + r.daysLeft + '</strong></td><td>' + aanbevolenCell + '</td></tr>';
       });
       html += '</table>';
-      if (verplaatsadvies.length > 5) html += '<p class="form-hint">' + tf('hwEnMeer', { n: verplaatsadvies.length - 5 }) + '</p>';
+      if (verplaatsadvies.length > 8) html += '<p class="form-hint">' + tf('hwEnMeer', { n: verplaatsadvies.length - 8 }) + '</p>';
     }
-    html += '<a class="mc-drill-link" id="hwNaarVerplaatsadvies">' + t('hwNaarVerplaatsadvies') + ' →</a></div>';
+    html += hwDrillLink('hwNaarVerplaatsadvies', 'hwNaarVerplaatsadvies', 'verplaatsadvies') + '</div>';
   }
 
   // ("Nieuwe
@@ -3472,7 +3529,7 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
       });
       html += '</div>';
     }
-    html += '<a class="mc-drill-link" id="hwNaarNieuweProducten">' + t('hwNaarNieuws') + ' →</a></div>';
+    html += hwDrillLink('hwNaarNieuweProducten', 'hwNaarNieuws', 'nieuws') + '</div>';
   }
 
   // ("materiaal wat over datum dreigt te
@@ -3500,7 +3557,7 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
       html += '</table>';
       if (vervalfocus.items.length > 8) html += '<p class="form-hint">' + tf('hwEnMeer', { n: vervalfocus.items.length - 8 }) + '</p>';
     }
-    html += '<a class="mc-drill-link" id="hwNaarVervalfocus">' + t('hwNaarVervalfocus') + ' →</a></div>';
+    html += hwDrillLink('hwNaarVervalfocus', 'hwNaarVervalfocus', 'vervalfocus') + '</div>';
   }
 
   html += '</div>';
@@ -3509,9 +3566,16 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
   wire('hwNaarMijnBestellingen', showMijnBestellingen);
   wire('hwNaarNieuws', showNieuwsDashboard);
   wire('hwNaarNieuweProducten', showNieuwsDashboard);
-  document.querySelectorAll('.home-product-tile').forEach(function (tile) {
-    tile.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); });
-  });
+  // Productpagina openen alleen met recht op Product zoeken (het scanaccount
+  // ziet de tegels wel, maar zonder klik).
+  if (heeftScherm('product-search')) {
+    document.querySelectorAll('.home-product-tile').forEach(function (tile) {
+      tile.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); });
+    });
+  } else {
+    document.querySelectorAll('.home-product-tile').forEach(function (tile) { tile.style.cursor = 'default'; });
+  }
+  wire('hwNaarOpenBestellingen', function () { showBestellingen(); });
   wire('hwNaarLeaderboardPicc', showLeaderboard);
   wire('hwNaarLeaderboardScanners', showLeaderboard);
   wire('hwNaarTaken', showTaken);
@@ -10119,14 +10183,19 @@ function renderScanVerbruikForm(specialisten, procedures, locRows) {
     return map;
   }
 
+  // Procedure type + Specialist zijn optioneel (standaard verborgen), aan te
+  // zetten onder Beheer -> Stamgegevens. De server vereist ze niet.
+  const toonProcSpec = !!(window.CURRENT_USER && window.CURRENT_USER.verbruikProcedureSpecialist);
   let html = '<h2>' + t('scanUsage') + '</h2>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
-  if (actieveSpecialisten.length === 0 || actieveProcedures.length === 0) {
+  if (toonProcSpec && (actieveSpecialisten.length === 0 || actieveProcedures.length === 0)) {
     html += '<p class="form-hint">' + t('suNotEnough') + '</p>';
   }
   html += '<div class="form-group"><label>' + t('suLocationUsed') + '</label>' + keuzeknoppenHtml('verbruikLocatie', locNamen, locNamen[0]) + '</div>';
-  html += '<div class="form-group"><label>' + t('suProcedure') + '</label>' + keuzeknoppenHtml('verbruikProcedure', procedureNamen, '') + '</div>';
-  html += '<div class="form-group"><label>' + t('suSpecialist') + '</label><div id="verbruikSpecialistWrap">' + keuzeknoppenHtml('verbruikSpecialist', specialistNamenVoorProcedure(''), '', specialistLicentieDisabledMap()) + '</div><p class="form-hint">' + t('suPiccHint') + '</p></div>';
+  if (toonProcSpec) {
+    html += '<div class="form-group"><label>' + t('suProcedure') + '</label>' + keuzeknoppenHtml('verbruikProcedure', procedureNamen, '') + '</div>';
+    html += '<div class="form-group"><label>' + t('suSpecialist') + '</label><div id="verbruikSpecialistWrap">' + keuzeknoppenHtml('verbruikSpecialist', specialistNamenVoorProcedure(''), '', specialistLicentieDisabledMap()) + '</div><p class="form-hint">' + t('suPiccHint') + '</p></div>';
+  }
   html += '<div class="form-group"><label>' + t('suScans') + '</label><textarea id="verbruikGs1" rows="8" placeholder="Scan hier..."></textarea><div id="verbruikGs1Hint" class="gs1-hint" style="display:none;"></div></div>';
   html += '<div class="form-group"><label>' + t('suNote') + '</label><textarea id="verbruikOpmerking" rows="2"></textarea></div>';
   html += '<div id="onbekendPaneel"></div>';
@@ -10148,7 +10217,9 @@ function renderScanVerbruikForm(specialisten, procedures, locRows) {
     // Laborant nadat je terugschakelt naar een gewone procedure) wordt
     // daarbij niet automatisch overgenomen; de gebruiker moet dan
     // opnieuw kiezen.
-    document.getElementById('verbruikSpecialistWrap').innerHTML = keuzeknoppenHtml('verbruikSpecialist', specialistNamenVoorProcedure(gekozenProcedure), '', specialistLicentieDisabledMap());
+    const wrap = document.getElementById('verbruikSpecialistWrap');
+    if (!wrap) return;
+    wrap.innerHTML = keuzeknoppenHtml('verbruikSpecialist', specialistNamenVoorProcedure(gekozenProcedure), '', specialistLicentieDisabledMap());
     bindKeuzeknoppen('verbruikSpecialist');
   });
 
@@ -10162,8 +10233,8 @@ function renderScanVerbruikForm(specialisten, procedures, locRows) {
 
     apiPost('api/scan_verbruik.php', {
       locatie: document.getElementById('verbruikLocatie').value,
-      specialist: document.getElementById('verbruikSpecialist').value,
-      procedure_type: document.getElementById('verbruikProcedure').value,
+      specialist: toonProcSpec ? document.getElementById('verbruikSpecialist').value : '',
+      procedure_type: toonProcSpec ? document.getElementById('verbruikProcedure').value : '',
       gs1_raw: document.getElementById('verbruikGs1').value,
       opmerking: document.getElementById('verbruikOpmerking').value,
       omschrijvingen: omschrijvingen || {},
@@ -11128,6 +11199,8 @@ function renderStamgegevens(procedures, categorieen) {
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
 
   html += '<div class="section-title">' + t('mdProcedureTypes') + '</div>';
+  const verbruikVeldenAan = !!(window.CURRENT_USER && window.CURRENT_USER.verbruikProcedureSpecialist);
+  html += '<div class="form-group"><label style="font-weight:normal;"><input type="checkbox" id="mdVerbruikVelden"' + (verbruikVeldenAan ? ' checked' : '') + (window.CURRENT_USER && window.CURRENT_USER.is_beheerder ? '' : ' disabled') + '> ' + t('mdVerbruikVelden') + '</label><p class="form-hint">' + t('mdVerbruikVeldenHint') + '</p></div>';
   html += '<p class="form-hint">' + t('mdLaborantHint') + '</p>';
   html += renderProcedureTypenTabel(procedures);
   html += '<div class="form-group"><label>' + t('mdNewProcedure') + '</label><input type="text" id="nieuweProcedure"></div>';
@@ -11161,6 +11234,20 @@ function renderStamgegevens(procedures, categorieen) {
       apiPost('api/procedure_typen.php', { actie: 'wisselen', id: id, actief: !actief }, showStamgegevens, toonFout);
     });
   });
+
+  const verbruikVeldenCheck = document.getElementById('mdVerbruikVelden');
+  if (verbruikVeldenCheck) {
+    verbruikVeldenCheck.addEventListener('change', function () {
+      errorEl.style.display = 'none';
+      const aan = this.checked;
+      apiPost('api/procedure_typen.php', { actie: 'verbruik_velden', aan: aan }, function () {
+        if (window.CURRENT_USER) window.CURRENT_USER.verbruikProcedureSpecialist = aan;
+      }, function (err) {
+        verbruikVeldenCheck.checked = !aan;
+        toonFout(err);
+      });
+    });
+  }
 
   document.querySelectorAll('.proc-laborant-check').forEach(function (checkbox) {
     checkbox.addEventListener('change', function () {

@@ -93,7 +93,12 @@ function apiRequireScherm(string $schermKey): array {
     $user = requireLoginOfGast();
     $isGast = ($user['rol'] ?? '') === ROL_GAST;
     $schermen = gebruikerSchermen($isGast ? null : (int) ($user['id'] ?? 0), (bool) ($user['is_beheerder'] ?? false), $isGast);
-    if (!in_array($schermKey, $schermen, true)) {
+    // Alleen-lezen voor de Home-widgets van het scanaccount (zie
+    // SCANACCOUNT_HOME_WIDGETS in includes/scanaccount.php).
+    $alleenWidget = !$isGast && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+        && function_exists('homeWidgetSchermen')
+        && in_array($schermKey, homeWidgetSchermen((int) ($user['id'] ?? 0)), true);
+    if (!in_array($schermKey, $schermen, true) && !$alleenWidget) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['error' => 'Geen toegang tot dit scherm -- vraag een beheerder om je groep aan te passen.']);

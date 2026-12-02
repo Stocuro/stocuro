@@ -34,6 +34,13 @@ $user['landingScherm'] = gebruikerLandingScherm($user['id'], (bool) $user['is_be
 // de frontend verbergt dan o.a. de Berging-bestellijst.
 require_once __DIR__ . '/includes/locaties.php';
 $user['logistiekMagazijn'] = logistiekBeheertMagazijn();
+// Home-widgets die alleen-lezen getoond mogen worden zonder het scherm zelf
+// (scanaccount, zie includes/scanaccount.php).
+$user['homeWidgets'] = $isGast ? [] : homeWidgetSchermen((int) $user['id']);
+// Procedure type + Specialist op Materiaal verbruik: standaard verborgen,
+// aan te zetten onder Beheer -> Stamgegevens.
+require_once __DIR__ . '/includes/backup.php';
+$user['verbruikProcedureSpecialist'] = appInstelling('verbruik_procedure_specialist', '0') === '1';
 ?>
 <!DOCTYPE html>
 <html lang="en">
