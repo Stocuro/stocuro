@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.71 — Units per internal logistics code.** An internal code (e.g. the
+  hospital warehouse's article number) can stand for a box or pack instead of
+  a single unit. The new field "Units per internal code" next to the internal
+  logistics code says how many: scanning the code then books that many units
+  at once (receipt, transfer, usage, count), and the product page shows e.g.
+  "10000548: box of 25 units". Data quality (incomplete product data) gets a
+  new item, "Box packaging does not match internal code", when the code is per
+  box but Stocuro has no box packaging, or a different box size. Migration 054.
 - **v1.0.70 — Duplicate "Manual Order" menu item removed.** It opened the
   same page as Orders under Dashboards; ordering goes through the "To order"
   filter there.

@@ -742,6 +742,7 @@ const TRANSLATIONS = {
     tkVeld_prijs: 'Price',
     tkVeld_categorie: 'Category',
     tkVeld_doosInconsistent: 'Box packaging incomplete',
+    tkVeld_doosInterneCode: 'Box packaging does not match internal code',
     tkVeld_naamMaten: 'Name and sizes differ',
     tkVeld_lotNogAanvullen: 'Lot registration still to be completed',
     nmWaarschuwing: 'The sizes in the name do not match the properties: {lijst}. Check for a typo.',
@@ -1250,6 +1251,10 @@ const TRANSLATIONS = {
     apAltCodesRemove: 'Remove',
     apAltCodesRemoveConfirm: 'Remove this alternative code? Scanning it will no longer be recognized for this product.',
     apLogistiekCode: 'Internal logistics code',
+    apLogistiekEenheden: 'Units per internal code',
+    apLogistiekEenhedenHint: 'Leave empty if the internal code stands for a single unit. Fill in the number of units if the code stands for a box or pack (e.g. 25 for "box of 25"): scanning the internal code then books that many units at once.',
+    pdLogistiekPerStuk: 'per unit',
+    pdLogistiekPerDoos: 'box of {n} units',
     apMinMax: 'Min/max per location',
     apMin: 'Min ',
     apMax: 'Max ',
@@ -1927,6 +1932,7 @@ const TRANSLATIONS = {
     tkVeld_prijs: 'Prijs',
     tkVeld_categorie: 'Categorie',
     tkVeld_doosInconsistent: 'Doosverpakking onvolledig',
+    tkVeld_doosInterneCode: 'Doosverpakking past niet bij interne code',
     tkVeld_naamMaten: 'Naam en maten verschillen',
     tkVeld_lotNogAanvullen: 'Lotregistratie nog aanvullen',
     nmWaarschuwing: 'De maten in de naam kloppen niet met de eigenschappen: {lijst}. Controleer op een tikfout.',
@@ -2374,6 +2380,10 @@ const TRANSLATIONS = {
     apAltCodesRemove: 'Verwijderen',
     apAltCodesRemoveConfirm: 'Deze alternatieve code verwijderen? Scannen hiervan wordt dan niet meer herkend voor dit product.',
     apLogistiekCode: 'Interne logistiekcode',
+    apLogistiekEenheden: 'Stuks per interne code',
+    apLogistiekEenhedenHint: 'Leeg laten als de interne code voor één stuk staat. Vul het aantal stuks in als de code voor een doos of pak staat (bijv. 25 bij "doos à 25"): een scan van de interne code boekt dan dat aantal stuks in één keer.',
+    pdLogistiekPerStuk: 'per stuk',
+    pdLogistiekPerDoos: 'doos à {n} stuks',
     apMinMax: 'Min/max per locatie',
     apMin: 'Min ',
     apMax: 'Max ',
@@ -5021,7 +5031,11 @@ function renderProductDetail(data) {
     html += '<div class="info-box"><div class="info-label">' + t('apEenhedenPerDoos') + '</div><div class="info-value">' + data.eenhedenPerDoos + '</div></div>';
   }
   if (data.logistiekCode) {
-    html += '<div class="info-box"><div class="info-label">' + t('apLogistiekCode') + '</div><div class="info-value">' + escapeHtml(data.logistiekCode) + '</div></div>';
+    // Stuks per interne code (migratie 054): "10000548: doos à 25 stuks".
+    const logistiekEenheid = data.logistiekEenheden
+      ? tf('pdLogistiekPerDoos', { n: data.logistiekEenheden })
+      : t('pdLogistiekPerStuk');
+    html += '<div class="info-box"><div class="info-label">' + t('apLogistiekCode') + '</div><div class="info-value">' + escapeHtml(data.logistiekCode) + ': ' + escapeHtml(logistiekEenheid) + '</div></div>';
   }
   if (toonPrijzen()) {
     html += '<div class="info-box"><div class="info-label">' + t('colPricePerUnit') + '</div><div class="info-value">€' + data.prijs.toFixed(2) + '</div></div>';
@@ -5616,7 +5630,10 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
   // --- Logistiek. ---
   html += '<div class="edit-section-box"><div class="section-title">' + t('apLogistiekTitle') + '</div>';
   html += '<p class="form-hint">' + t('apLogistiekHint') + '</p>';
+  html += '<div class="edit-grid">';
   html += '<div class="form-group"><label>' + t('apLogistiekCode') + '</label><input type="text" data-key="logistiek_code" value="' + escapeAttr(veld('logistiek_code')) + '"></div>';
+  html += '<div class="form-group"><label>' + t('apLogistiekEenheden') + '</label><input type="number" min="1" data-key="logistiek_eenheden" value="' + escapeAttr(veld('logistiek_eenheden')) + '"></div>';
+  html += '</div><p class="form-hint">' + t('apLogistiekEenhedenHint') + '</p>';
   html += '</div>';
 
   // --- Alternatieve barcodes/QR-codes ("ik heb ook sommige producten die
@@ -10771,7 +10788,7 @@ function dupliceerProduct(ean) {
     if (data.error) { alert(data.error); return; }
     const pre = { productnaam: data.naam, specs: {}, lot_tracking: data.lotTracking };
     (data.commonFields || []).forEach(function (f) {
-      if (f.key === 'gs1_raw' || f.key === 'doos_ean' || f.key === 'logistiek_code' || f.key.indexOf('extra_') === 0) return;
+      if (f.key === 'gs1_raw' || f.key === 'doos_ean' || f.key === 'logistiek_code' || f.key === 'logistiek_eenheden' || f.key.indexOf('extra_') === 0) return;
       pre[f.key] = f.value === null ? '' : f.value;
     });
     (data.specFields || []).forEach(function (f) { pre.specs[f.key] = f.value === null ? '' : String(f.value); });
@@ -11123,7 +11140,10 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
   // includes/artikelen.php.
   html += '<div class="edit-section-box"><div class="section-title">' + t('apLogistiekTitle') + '</div>';
   html += '<p class="form-hint">' + t('apLogistiekHint') + '</p>';
+  html += '<div class="edit-grid">';
   html += '<div class="form-group"><label>' + t('apLogistiekCode') + '</label><input type="text" id="naLogistiekCode"></div>';
+  html += '<div class="form-group"><label>' + t('apLogistiekEenheden') + '</label><input type="number" min="1" id="naLogistiekEenheden"></div>';
+  html += '</div><p class="form-hint">' + t('apLogistiekEenhedenHint') + '</p>';
   html += '</div>';
 
   html += '<div class="edit-actions"><button class="edit-save" id="naSubmit">' + t('apAdd') + '</button></div>';
@@ -11248,6 +11268,7 @@ function renderArtikelToevoegenForm(locRows, prefillEan, prefillData, vervangtVo
       doos_ean: document.getElementById('naDoosEan').value,
       eenheden_per_doos: document.getElementById('naEenhedenPerDoos').value,
       logistiek_code: document.getElementById('naLogistiekCode').value,
+      logistiek_eenheden: document.getElementById('naLogistiekEenheden').value,
       // 'met_lot' heeft geen eigen vinkje op dit formulier -- bij een
       // duplicaat (of vervanger) blijft die instelling van het origineel
       // behouden zolang het "geen lot"-vinkje uit staat.

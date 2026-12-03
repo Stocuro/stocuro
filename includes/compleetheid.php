@@ -27,6 +27,13 @@
  *                       Ingevuld -- dan werkt de
  *                       doosherkenning bij het scannen stil niet zoals
  *                       bedoeld.
+ *   - doosInterneCode : de interne logistiekcode staat voor een doos/pak
+ *                       van N stuks (logistiek_eenheden >= 2, migratie
+ *                       054), maar Stocuro kent die doos niet (geen
+ *                       eenheden_per_doos) of kent een andere doosgrootte.
+ *                       Dan rondt het bestel-/aanvuladvies niet af op de
+ *                       doos waarin het magazijn levert, en wordt een
+ *                       doosbarcode niet herkend.
  */
 
 declare(strict_types=1);
@@ -124,7 +131,7 @@ function getOnvolledigeProducten(): array {
     // hieronder checkt voor kamers dus alleen nog max, en voor Berging
     // (die wél een echt reorder-minimum heeft) blijft min meetellen.
     $artikelen = db()->query(
-        "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos, specs, lot_tracking,
+        "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos, logistiek_code, logistiek_eenheden, specs, lot_tracking,
                 min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar
          FROM artikelen ORDER BY productnaam"
@@ -171,6 +178,14 @@ function getOnvolledigeProducten(): array {
         $heeftDoosEan = !empty($a['doos_ean']);
         $heeftEenhedenPerDoos = !empty($a['eenheden_per_doos']);
         if ($heeftDoosEan !== $heeftEenhedenPerDoos) $ontbrekend[] = 'doosInconsistent';
+
+        // Interne code per doos (migratie 054), maar geen of een andere
+        // doosgrootte in Stocuro.
+        $stuksPerCode = (int) ($a['logistiek_eenheden'] ?? 0);
+        if (trim((string) ($a['logistiek_code'] ?? '')) !== '' && $stuksPerCode >= 2
+            && (int) ($a['eenheden_per_doos'] ?? 0) !== $stuksPerCode) {
+            $ontbrekend[] = 'doosInterneCode';
+        }
 
         // Maten in de naam wijken af van de eigenschappen (bijv. "1200mm"
         // in de naam, 40 als eigenschap) -- zie naamMatenAfwijkingen().

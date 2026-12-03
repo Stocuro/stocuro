@@ -115,6 +115,11 @@ const ARTIKEL_EDIT_FIELDS = [
     // fallback herkend bij het scannen, zie includes/transacties.php::
     // lookupArtikelen().
     'logistiek_code' => 'Interne logistiekcode (optioneel, voor een eigen schaplabel)',
+    // Migratie 054: hoeveel stuks de interne code voorstelt. Een
+    // ziekenhuismagazijn geeft sommige artikelen per doos/pak uit onder
+    // één intern artikelnummer ("doos à 25"); een scan van de code boekt
+    // dan dit aantal stuks. Leeg/1 = per stuk.
+    'logistiek_eenheden' => 'Stuks per interne code',
     // Sommige producten (voerdraden,
     // sheaths, katheters, PICC-lijnen) worden per stuk verbruikt/
     // verplaatst maar door de leverancier per doos geleverd, met een
@@ -731,6 +736,9 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
                 // < 2 is geen zinvolle doosgrootte ("doos van 1" is gewoon
                 // het stuk zelf) -- dan liever NULL dan een misleidend getal.
                 $value = ($value !== null && trim((string) $value) !== '' && (int) $value >= 2) ? (int) $value : null;
+            } elseif ($key === 'logistiek_eenheden') {
+                // < 2 = per stuk -> NULL (zelfde regel als eenheden_per_doos).
+                $value = ($value !== null && trim((string) $value) !== '' && (int) $value >= 2) ? (int) $value : null;
             } elseif ($key === 'logistiek_code') {
                 // Leeg -> NULL (niet lege string): de UNIQUE-kolom staat wel
                 // meerdere NULLs toe, maar niet meerdere lege strings.
@@ -926,6 +934,8 @@ function getProductDetail(string $ean): array {
         'producentInfo' => vindProducentVoorNaam($artikel['producent'] ?? null),
         'artikelRef' => $artikel['artikelref'] ?? '',
         'logistiekCode' => $artikel['logistiek_code'] ?? '',
+        // Stuks per interne code (migratie 054); null = per stuk.
+        'logistiekEenheden' => !empty($artikel['logistiek_eenheden']) && (int) $artikel['logistiek_eenheden'] >= 2 ? (int) $artikel['logistiek_eenheden'] : null,
         'gs1Raw' => $artikel['gs1_raw'] ?? '',
         'prijs' => $prijs,
         'orderStatus' => $orderStatusMap[$eanNorm] ?? '',
@@ -1140,6 +1150,9 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
         ? (int) $data['eenheden_per_doos'] : null;
     // Handmatige interne code, geen normalisatie (vrije tekst).
     $logistiekCode = !empty($data['logistiek_code']) ? trim((string) $data['logistiek_code']) : null;
+    // Stuks per interne code (migratie 054); < 2 = per stuk (NULL).
+    $logistiekEenheden = ($logistiekCode !== null && !empty($data['logistiek_eenheden']) && (int) $data['logistiek_eenheden'] >= 2)
+        ? (int) $data['logistiek_eenheden'] : null;
 
     // Lot-tracking-override, zie ARTIKEL_LOT_TRACKING_WAARDEN hieronder --
     // standaard 'automatisch' (afleiden uit scangeschiedenis), tenzij bij
@@ -1162,11 +1175,11 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
             'INSERT INTO artikelen
                 (ean, doos_ean, eenheden_per_doos, productnaam, gs1_raw, foto_link, categorie, besteltype,
                  min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
-                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar, artikelref, logistiek_code, producent, merk, prijs, specs, lot_tracking)
+                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar, artikelref, logistiek_code, logistiek_eenheden, producent, merk, prijs, specs, lot_tracking)
              VALUES
                 (:ean, :doos_ean, :eenheden_per_doos, :naam, :gs1_raw, :foto, :cat, :besteltype,
                  :min_ik, :max_ik, :min_hybok, :max_hybok, :min_kar, :max_kar, :min_berging, :max_berging,
-                 :loc_ik, :loc_berging, :loc_hybok, :loc_kar, :artikelref, :logistiek_code, :producent, :merk, :prijs, :specs, :lot_tracking)'
+                 :loc_ik, :loc_berging, :loc_hybok, :loc_kar, :artikelref, :logistiek_code, :logistiek_eenheden, :producent, :merk, :prijs, :specs, :lot_tracking)'
         )->execute([
             ':ean' => $ean, ':doos_ean' => $doosEan, ':eenheden_per_doos' => $eenhedenPerDoos,
             ':naam' => $productnaam, ':gs1_raw' => $data['gs1_raw'] ?? null,
@@ -1184,6 +1197,7 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
             ':loc_kar' => $data['locatie_kar'] ?? null,
             ':artikelref' => $data['artikelref'] ?? null,
             ':logistiek_code' => $logistiekCode,
+            ':logistiek_eenheden' => $logistiekEenheden,
             ':producent' => $data['producent'] ?? null,
             ':merk' => trim((string) ($data['merk'] ?? '')) !== '' ? trim((string) $data['merk']) : null,
             ':prijs' => (float) ($data['prijs'] ?? 0),

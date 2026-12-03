@@ -44,9 +44,11 @@ require_once __DIR__ . '/lot_correcties.php';
  * gewoon meerdere codes"), en een product kan daarnaast nog een eigen
  * geprint schaplabel (logistiek_code) hebben. Een stuk-EAN matcht met
  * hoeveelheid 1; een doos-EAN matcht met hoeveelheid =
- * artikelen.eenheden_per_doos; een alternatieve code en logistiek_code
- * matchen ook met hoeveelheid 1 (allebei een productidentiteit, geen
- * doos). Alle vier geven ALTIJD het stuk-EAN terug (voorraad wordt nooit
+ * artikelen.eenheden_per_doos; een alternatieve code matcht met
+ * hoeveelheid 1 (een productidentiteit, geen doos). Een logistiek_code
+ * matcht met hoeveelheid = artikelen.logistiek_eenheden (migratie 054):
+ * een interne code kan voor een doos/pak staan (bv. het interne
+ * artikelnummer van een ziekenhuismagazijn, "doos à 25"); leeg = 1 stuk. Alle vier geven ALTIJD het stuk-EAN terug (voorraad wordt nooit
  * in "dozen" of onder een andere code bijgehouden) -- de aanroeper
  * (verwerkScan()/verplaatsing()/retournering() hieronder) hoeft dus niet
  * te weten welke van de vier gescand is, alleen hoeveel stuks het
@@ -126,11 +128,13 @@ function lookupArtikelen(string $ean): ?array {
     // Ook niet als alternatieve code -- proberen als interne
     // logistiek_code. Geen normalizeEAN(): exacte, getrimde tekstmatch.
     if ($codeTrimmed !== '') {
-        $stmt = db()->prepare('SELECT ean, productnaam, prijs FROM artikelen WHERE logistiek_code = :code');
+        $stmt = db()->prepare('SELECT ean, productnaam, prijs, logistiek_eenheden FROM artikelen WHERE logistiek_code = :code');
         $stmt->execute([':code' => $codeTrimmed]);
         $row = $stmt->fetch();
         if ($row) {
-            return ['ean' => $row['ean'], 'naam' => $row['productnaam'], 'prijs' => (float) $row['prijs'], 'hoeveelheid' => 1];
+            // Stuks per interne code (migratie 054); leeg/0 = 1 stuk.
+            $hoeveelheid = max(1, (int) $row['logistiek_eenheden']);
+            return ['ean' => $row['ean'], 'naam' => $row['productnaam'], 'prijs' => (float) $row['prijs'], 'hoeveelheid' => $hoeveelheid];
         }
     }
 
