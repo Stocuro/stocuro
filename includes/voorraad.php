@@ -723,13 +723,23 @@ function fefoKiesLot(array $lotenHier): ?array {
 // =====================================================================
 // DASHBOARD: OVERZICHT — poort van getOverzichtData()
 // =====================================================================
+/** Opgeslagen productfoto als data-URI, of null (v1.0.76, voor de overzichten). */
+function artikelFotoUri(array $artikel): ?string {
+    return !empty($artikel['foto_data'])
+        ? 'data:' . ($artikel['foto_mime'] ?: 'image/jpeg') . ';base64,' . base64_encode($artikel['foto_data'])
+        : null;
+}
+
 function getOverzichtData(): array {
     $result = [];
+    $artikelen = artikelenMap();
     foreach (voorraadStatus() as $row) {
         $result[$row['locatie']][] = [
             'ean' => $row['ean'], 'naam' => $row['naam'], 'huidig' => $row['huidig'],
             'min' => $row['min'], 'max' => $row['max'], 'voorraadStatus' => $row['voorraadStatus'],
             'orderStatus' => $row['orderStatus'], 'kastlocatie' => $row['kastlocatie'],
+            'besteltype' => $row['besteltype'],
+            'foto' => artikelFotoUri($artikelen[$row['ean']] ?? []),
             'prijs' => $row['prijs'], 'waarde' => $row['waarde'],
         ];
     }

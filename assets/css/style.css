@@ -136,6 +136,15 @@ table { width: 100%; border-collapse: collapse; background: white; margin: 1rem 
 th { background: #667eea; color: white; padding: 0.75rem; text-align: left; font-weight: bold; }
 td { padding: 0.75rem; border-bottom: 1px solid #ddd; }
 tr:hover { background: #f9f9f9; }
+/* Productnaam op een eigen regel boven de details (v1.0.76, stapelNaamKolom() in app.js). */
+table.naam-boven tr:hover { background: none; }
+table.naam-boven tbody.naam-groep:hover { background: #f9f9f9; }
+table.naam-boven tr.naam-rij td { border-bottom: none; padding: 0.6rem 0.75rem 0.15rem; font-weight: 600; font-size: 15px; }
+table.naam-boven tr.detail-rij td { padding-top: 0.2rem; padding-bottom: 0.6rem; color: #444; }
+table.naam-boven th.foto-kop { width: 72px; }
+table.naam-boven tr.naam-rij td.foto-cel { width: 72px; padding: 0.5rem 0.25rem 0.5rem 0.75rem; vertical-align: middle; border-bottom: 1px solid #ddd; }
+table.naam-boven td.foto-cel .list-thumb,
+table.naam-boven td.foto-cel .list-thumb-placeholder { width: 60px; height: 60px; margin: 0; border-radius: 6px; font-size: 22px; }
 a.product-link, a.eb-link { color: #667eea; text-decoration: underline; cursor: pointer; }
 a.product-link:hover, a.eb-link:hover { color: #764ba2; }
 a.producent-link { color: #667eea; text-decoration: underline; cursor: pointer; font-size: 0.9em; }
@@ -329,6 +338,11 @@ h3 { color: #667eea; margin-top: 1rem; margin-bottom: 0.5rem; font-size: 15px; }
 .photo-modal img { max-width: 90%; max-height: 90%; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
 .photo-modal-close { position: absolute; top: 1.5rem; right: 2rem; color: white; font-size: 40px; font-weight: bold; cursor: pointer; line-height: 1; }
 /* Status-badges: CSS + tekst, geen emoji-afhankelijkheid. */
+/* Besteltype (v1.0.76): Automatisch / Handmatig / Eenmalig in de overzichten. */
+.bt-badge { display: inline-block; padding: 0.1rem 0.45rem; border-radius: 4px; font-size: 12px; white-space: nowrap; border: 1px solid transparent; }
+.bt-automatisch { background: #eef4ff; color: #1e4fa8; border-color: #c9d8f5; }
+.bt-handmatig   { background: #fff4e5; color: #9a5b00; border-color: #f3d6a8; }
+.bt-eenmalig    { background: #f4ecfb; color: #6b3fa0; border-color: #dccbee; }
 .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 12px; font-weight: bold; letter-spacing: 0.3px; white-space: nowrap; border: 1px solid transparent; }
 .badge-ok         { background: #e6f6ec; color: #137a3d; border-color: #b7e3c8; }
 .badge-geldig     { background: #e6f6ec; color: #137a3d; border-color: #b7e3c8; }

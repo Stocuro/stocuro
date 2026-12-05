@@ -406,6 +406,7 @@ function kastProducten(string $locatieNaam, string $kast): array {
         $rijen[] = [
             'ean' => $ean, 'naam' => $a['productnaam'], 'categorie' => $a['categorie'] ?? '',
             'producent' => $a['producent'] ?? '', 'status' => $a['status'] ?? 'Actief',
+            'besteltype' => $a['besteltype'] ?? '',
             'foto' => !empty($a['foto_data']) ? 'data:' . ($a['foto_mime'] ?: 'image/jpeg') . ';base64,' . base64_encode($a['foto_data']) : null,
             'huidig' => (int) ($voorraad[$ean]['huidig'] ?? 0), 'min' => $min, 'max' => $max,
             'voorraadStatus' => $voorraad[$ean]['voorraadStatus'] ?? '',

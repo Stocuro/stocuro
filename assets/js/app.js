@@ -323,6 +323,8 @@ const TRANSLATIONS = {
     bvHint: 'Products below minimum that Storage ({berging}) can supply right now — scan below to transfer them.',
     bvHintGeenBerging: 'No storage location is configured, so nothing can be transferred here.',
     bvAllesOpPeil: 'All locations have sufficient stock — nothing to refill right now.',
+    bvTeBestellen: '{n} product(s) with order type Manual or One-off are below their level but not in the warehouse. They cannot be refilled; they need to be ordered and are listed under Orders.',
+    bvNaarBestellingen: 'Go to Orders',
     bvAantalProducten: '{n} product(s)',
     bvColHuidig: 'Current',
     bvColBijvullen: 'To add',
@@ -916,6 +918,7 @@ const TRANSLATIONS = {
     // Product search
     psPlaceholder: 'Search by product name or EAN...',
     psAllCategories: 'All categories',
+    psAlleBesteltypes: 'All order types',
     psColStockByLocation: 'Stock by location',
     colExpiry: 'Next expiry',
 
@@ -1572,6 +1575,8 @@ const TRANSLATIONS = {
     bvHint: 'Producten onder het minimum die Berging ({berging}) nu kan leveren — scan hieronder om ze te verplaatsen.',
     bvHintGeenBerging: 'Er is geen berging-locatie ingesteld, dus hier kan niets verplaatst worden.',
     bvAllesOpPeil: 'Alle locaties hebben voldoende voorraad — nu niets bij te vullen.',
+    bvTeBestellen: '{n} product(en) met besteltype Handmatig of Eenmalig zitten onder hun niveau, maar liggen niet in het magazijn. Die kun je niet bijvullen: ze moeten worden besteld en staan onder Bestellingen.',
+    bvNaarBestellingen: 'Naar Bestellingen',
     bvAantalProducten: '{n} product(en)',
     bvColHuidig: 'Huidig',
     bvColBijvullen: 'Bij te vullen',
@@ -2096,6 +2101,7 @@ const TRANSLATIONS = {
 
     psPlaceholder: 'Zoeken op productnaam of EAN...',
     psAllCategories: 'Alle categorieën',
+    psAlleBesteltypes: 'Alle besteltypes',
     psColStockByLocation: 'Voorraad per locatie',
     colExpiry: 'Eerstvolgende vervaldatum',
 
@@ -2823,6 +2829,136 @@ function orderTypeLabel(type) {
     'Eenmalig': t('apOrderTypeOnce'),
   };
   return map[type] || type;
+}
+
+// Productnaam op een eigen regel (v1.0.76): in tabellen met class
+// "naam-boven" wordt de eerste kolom (de productnaam) uit elke rij gehaald
+// en als volle-breedte-regel BOVEN de details gezet, zodat lange namen
+// leesbaar blijven. Elk paar (naam + details) komt in een eigen <tbody
+// class="naam-groep">, met de data-*-attributen van de oorspronkelijke rij,
+// zodat filters het paar samen kunnen tonen/verbergen.
+//
+// Standaardopmaak voor alle productlijsten: een tabel krijgt alleen class
+// "naam-boven" en de MutationObserver onderaan (initStandaardLijstOpmaak)
+// stapelt hem vanzelf zodra hij in #content verschijnt. Rijen die geen
+// productregel zijn (totaalregel: class "geen-stapel", of een eerste cel
+// met colspan) blijven één regel. Foto's die de lijst zelf niet meestuurt, worden achteraf
+// opgehaald (vulLijstFotos()) op basis van de data-ean in de rij.
+function stapelNaamKolom(container) {
+  if (!container) return;
+  container.querySelectorAll('table.naam-boven').forEach(function (table) {
+    if (table.dataset.gestapeld === '1') return;
+    table.dataset.gestapeld = '1';
+    const rijen = Array.from(table.rows);
+    if (rijen.length === 0) return;
+    const kop = rijen[0];
+    const kolommen = kop.cells.length;
+    if (kolommen < 2) return;
+    // Productnaam-kop eruit; vooraan een lege kop boven de fotokolom.
+    kop.cells[0].remove();
+    kop.insertBefore(document.createElement('th'), kop.firstChild);
+    kop.cells[0].className = 'foto-kop';
+    const thead = document.createElement('thead');
+    thead.appendChild(kop);
+    const oudeBodies = Array.from(table.tBodies);
+    table.insertBefore(thead, table.firstChild);
+    rijen.slice(1).forEach(function (tr) {
+      const groep = document.createElement('tbody');
+      groep.className = 'naam-groep';
+      Array.from(tr.attributes).forEach(function (a) {
+        if (a.name.indexOf('data-') === 0) groep.setAttribute(a.name, a.value);
+      });
+      const geenProductRij = tr.cells.length < 2 || tr.classList.contains('geen-stapel') || tr.cells[0].colSpan > 1;
+      if (geenProductRij) {
+        // Blijft één regel; de kolommen kloppen al (productkolom eruit,
+        // fotokolom erin), dus de eerste cel valt nu onder de fotokolom.
+      } else {
+        const naamRij = document.createElement('tr');
+        naamRij.className = ('naam-rij ' + tr.className).trim(); // rijkleur (bv. verlopen) ook op de naamregel
+        const naamCel = tr.cells[0];
+        // Foto vooraan, over beide regels (naam + details).
+        const fotoCel = document.createElement('td');
+        fotoCel.className = 'foto-cel';
+        fotoCel.rowSpan = 2;
+        const eanEl = tr.getAttribute('data-ean') ? tr : tr.querySelector('[data-ean]');
+        if (eanEl) fotoCel.setAttribute('data-ean', eanEl.getAttribute('data-ean'));
+        const thumb = naamCel.querySelector('.list-thumb, .list-thumb-placeholder');
+        if (thumb) {
+          fotoCel.appendChild(thumb);
+        } else {
+          const letter = document.createElement('span');
+          letter.className = 'list-thumb-placeholder';
+          letter.textContent = (naamCel.textContent || '?').trim().charAt(0).toUpperCase() || '?';
+          fotoCel.appendChild(letter);
+        }
+        naamRij.appendChild(fotoCel);
+        naamCel.colSpan = kolommen - 1;
+        naamRij.appendChild(naamCel);
+        groep.appendChild(naamRij);
+        tr.classList.add('detail-rij');
+      }
+      groep.appendChild(tr);
+      table.appendChild(groep);
+    });
+    oudeBodies.forEach(function (b) { if (b.rows.length === 0) b.remove(); });
+    vulLijstFotos(table);
+  });
+}
+
+// Foto's achteraf invullen voor lijsten die zelf geen foto meesturen
+// (api/product_fotos.php). Eén verzoek per tabel, met een cache zodat een
+// foto maar één keer per sessie wordt opgehaald.
+const lijstFotoCache = {};
+function vulLijstFotos(table) {
+  const cellen = Array.from(table.querySelectorAll('td.foto-cel[data-ean]')).filter(function (c) {
+    return c.querySelector('.list-thumb-placeholder');
+  });
+  if (cellen.length === 0) return;
+  const zetFotos = function () {
+    cellen.forEach(function (c) {
+      const foto = lijstFotoCache[c.getAttribute('data-ean')];
+      const plek = c.querySelector('.list-thumb-placeholder');
+      if (foto && plek) {
+        const img = document.createElement('img');
+        img.className = 'list-thumb';
+        img.alt = '';
+        img.src = foto;
+        plek.replaceWith(img);
+      }
+    });
+  };
+  const ontbrekend = Array.from(new Set(cellen.map(function (c) { return c.getAttribute('data-ean'); })))
+    .filter(function (e) { return !(e in lijstFotoCache); });
+  if (ontbrekend.length === 0) { zetFotos(); return; }
+  apiPost('api/product_fotos.php', { eans: ontbrekend }, function (fotos) {
+    ontbrekend.forEach(function (e) { lijstFotoCache[e] = (fotos && fotos[e]) || null; });
+    zetFotos();
+  }, function () {});
+}
+
+// Elke tabel met class "naam-boven" die in #content verschijnt, krijgt
+// vanzelf de standaardopmaak (ook lijsten die later worden ingeladen, zoals
+// de producten van een kast). Idempotent: al gestapelde tabellen worden
+// overgeslagen.
+function initStandaardLijstOpmaak() {
+  const content = document.getElementById('content');
+  if (!content || typeof MutationObserver === 'undefined') return;
+  let gepland = false;
+  new MutationObserver(function () {
+    if (gepland) return;
+    gepland = true;
+    Promise.resolve().then(function () {
+      gepland = false;
+      if (content.querySelector('table.naam-boven:not([data-gestapeld="1"])')) stapelNaamKolom(content);
+    });
+  }).observe(content, { childList: true, subtree: true });
+}
+
+// Besteltype als badge in de overzichten (v1.0.76).
+function besteltypeBadgeHtml(type) {
+  if (!type) return '<span class="muted">-</span>';
+  const cls = { 'Automatisch': 'bt-automatisch', 'Handmatig': 'bt-handmatig', 'Eenmalig': 'bt-eenmalig' }[type] || '';
+  return '<span class="bt-badge ' + cls + '">' + escapeHtml(orderTypeLabel(type)) + '</span>';
 }
 
 function statusRowClass(text) {
@@ -3823,16 +3959,15 @@ function renderOverzichtTabellen(data, hideEmpty) {
     const rows = hideEmpty ? data[loc].filter(item => item.huidig > 0) : data[loc];
     if (rows.length === 0) continue;
     anyRows = true;
-    html += '<div class="section-title">' + loc + '</div><table><tr><th>' + t('colProduct') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th><th>' + t('colValue') + '</th><th>' + t('colStockStatus') + '</th><th>' + t('colOrderStatus') + '</th></tr>';
+    html += '<div class="section-title">' + loc + '</div><table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th><th>' + t('colStockStatus') + '</th><th>' + t('colOrderStatus') + '</th></tr>';
     rows.forEach(item => {
       const kastlocHtml = item.kastlocatie ? '<span class="kastlocatie-badge">' + escapeHtml(item.kastlocatie) + '</span>' : '-';
-      const waardeHtml = '€' + item.waarde.toFixed(2);
       // Orderstatus klikbaar naar de
       // order-detailpagina, als er daadwerkelijk een openstaande order is.
       const orderStatusHtml = item.orderStatus
         ? '<a class="order-status-link" data-ean="' + item.ean + '">' + statusBadgeHtml(item.orderStatus) + '</a>'
         : statusBadgeHtml('-');
-      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + kastlocHtml + '</td><td>' + item.huidig + '</td><td>' + item.min + '</td><td>' + item.max + '</td><td>' + waardeHtml + '</td><td>' + statusBadgeHtml(item.voorraadStatus) + '</td><td>' + orderStatusHtml + '</td></tr>';
+      html += '<tr><td>' + listThumbHtml(item.foto, item.naam) + '<a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + besteltypeBadgeHtml(item.besteltype) + '</td><td>' + kastlocHtml + '</td><td>' + item.huidig + '</td><td>' + item.min + '</td><td>' + item.max + '</td><td>' + statusBadgeHtml(item.voorraadStatus) + '</td><td>' + orderStatusHtml + '</td></tr>';
     });
     html += '</table>';
   }
@@ -3853,6 +3988,7 @@ function renderOverzicht(data) {
     html += '<div class="form-group"><label><input type="checkbox" id="overzichtHideEmpty"' + (hideEmpty ? ' checked' : '') + '> ' + t('ovHideEmpty') + '</label></div>';
     html += renderOverzichtTabellen(data, hideEmpty);
     document.getElementById('content').innerHTML = html;
+    stapelNaamKolom(document.getElementById('content'));
     wire('backBtn', goBack);
     document.getElementById('overzichtHideEmpty').addEventListener('change', function () { draw(this.checked); });
     document.querySelectorAll('.product-link').forEach(el => {
@@ -4197,7 +4333,7 @@ function takenLaborantHtml(data, locRows) {
   if (data.vervallen.length === 0) {
     html += '<p class="empty">' + t('tkNothingExpired') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th><th>' + t('colExpiryDate') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th><th>' + t('colExpiryDate') + '</th></tr>';
     data.vervallen.forEach(function (item) {
       html += '<tr class="critical"><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.lot || '-') + '</td>'
         + '<td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td><td>' + escapeHtml(String(item.vervaldatum)) + '</td></tr>';
@@ -4235,7 +4371,7 @@ function takenBeheerderHtml(data) {
   if (!data.onvolledigeProducten || data.onvolledigeProducten.length === 0) {
     html += '<p class="empty">' + t('tkOnvolledigGeen') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('tkOntbrekendeVelden') + '</th><th></th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('tkOntbrekendeVelden') + '</th><th></th></tr>';
     data.onvolledigeProducten.forEach(function (item) {
       const badges = item.ontbrekend.map(function (veld) {
         return '<span class="kastlocatie-badge" style="margin-right:4px;">' + escapeHtml(t('tkVeld_' + veld)) + '</span>';
@@ -4259,7 +4395,7 @@ function takenBeheerderHtml(data) {
   if (ontbrekendeBatch.length === 0) {
     html += '<p class="empty">' + t('tkOntbrekendeBatchGeen') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th></tr>';
     ontbrekendeBatch.forEach(function (item) {
       html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td></tr>';
     });
@@ -4418,7 +4554,7 @@ function renderTakenLaborant(data) {
   if (data.vervallen.length === 0) {
     html += '<p class="empty">' + t('tkNothingExpired') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th><th>' + t('colExpiryDate') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th><th>' + t('colExpiryDate') + '</th></tr>';
     data.vervallen.forEach(function (item) {
       html += '<tr class="critical"><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.lot || '-') + '</td>'
         + '<td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td><td>' + escapeHtml(String(item.vervaldatum)) + '</td></tr>';
@@ -4439,7 +4575,7 @@ function renderTakenLaborant(data) {
   if (ontbrekendeBatch.length === 0) {
     html += '<p class="empty">' + t('tkOntbrekendeBatchGeen') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th></tr>';
     ontbrekendeBatch.forEach(function (item) {
       html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td></tr>';
     });
@@ -4499,7 +4635,7 @@ function renderTakenBeheerder(data) {
   if (!data.onvolledigeProducten || data.onvolledigeProducten.length === 0) {
     html += '<p class="empty">' + t('tkOnvolledigGeen') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('tkOntbrekendeVelden') + '</th><th></th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('tkOntbrekendeVelden') + '</th><th></th></tr>';
     data.onvolledigeProducten.forEach(function (item) {
       const badges = item.ontbrekend.map(function (veld) {
         return '<span class="kastlocatie-badge" style="margin-right:4px;">' + escapeHtml(t('tkVeld_' + veld)) + '</span>';
@@ -4602,7 +4738,7 @@ function renderTellingResultaat(locatie, kastlocatie, result) {
 
   const afwijkingen = (result.regels || []).filter(function (r) { return r.verschil !== 0; });
   if (afwijkingen.length > 0) {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colSystem') + '</th><th>' + t('colCounted') + '</th><th>' + t('colDifference') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colSystem') + '</th><th>' + t('colCounted') + '</th><th>' + t('colDifference') + '</th></tr>';
     afwijkingen.forEach(function (r) {
       const teken = r.verschil > 0 ? '+' + r.verschil : String(r.verschil);
       html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeem + '</td><td>' + r.geteld + '</td><td>' + teken + '</td></tr>';
@@ -4620,7 +4756,7 @@ function renderTellingResultaat(locatie, kastlocatie, result) {
   if (result.verkeerdeKast && result.verkeerdeKast.length) {
     html += '<div class="section-title" style="margin-top:1rem;">' + t('tlVerkeerdeKastTitel') + '</div>';
     html += '<p class="form-hint">' + t('tlVerkeerdeKastHint') + '</p>';
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('tlVerkeerdeKastWerkelijk') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('tlVerkeerdeKastWerkelijk') + '</th></tr>';
     result.verkeerdeKast.forEach(function (r) {
       html += '<tr><td>' + escapeHtml(r.naam || r.ean) + '</td><td>' + escapeHtml(r.werkelijkeKast || '-') + '</td></tr>';
     });
@@ -4759,7 +4895,7 @@ function renderInventarisatieControle(voorbeeld) {
   if (voorbeeld.regels.length === 0 && voorbeeld.nieuweArtikelen.length === 0) {
     html += '<p class="empty">' + t('ivNiets') + '</p>';
   } else if (voorbeeld.regels.length > 0) {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colCounted') + '</th><th>' + t('colMax') + '</th><th>' + t('ivColNieuweMax') + '</th><th>' + t('ivColMin') + '</th>'
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colCounted') + '</th><th>' + t('colMax') + '</th><th>' + t('ivColNieuweMax') + '</th><th>' + t('ivColMin') + '</th>'
       + '<th>' + t('ivColHuidigeKast') + '</th></tr>';
     voorbeeld.regels.forEach(function (r) {
       let kastCel = escapeHtml(r.huidigeKast || '-');
@@ -4798,7 +4934,7 @@ function renderInventarisatieControle(voorbeeld) {
   if (voorbeeld.nietAangetroffen.length > 0) {
     html += '<div class="section-title" style="margin-top:1rem;">' + t('ivNietAangetroffen') + '</div>';
     html += '<p class="form-hint">' + t('ivNietAangetroffenHint') + '</p>';
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMax') + '</th><th>' + t('ivWeghalen') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMax') + '</th><th>' + t('ivWeghalen') + '</th></tr>';
     voorbeeld.nietAangetroffen.forEach(function (r) {
       html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + r.huidigeMax + '</td>'
         + '<td><input type="checkbox" class="iv-weghalen" data-ean="' + escapeAttr(r.ean) + '"></td></tr>';
@@ -4909,7 +5045,7 @@ function renderInventarisatieResultaat(result) {
 
   const afwijkingen = (result.regels || []).filter(function (r) { return r.verschil !== 0; });
   if (afwijkingen.length > 0) {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colSystem') + '</th><th>' + t('colCounted') + '</th><th>' + t('colDifference') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colSystem') + '</th><th>' + t('colCounted') + '</th><th>' + t('colDifference') + '</th></tr>';
     afwijkingen.forEach(function (r) {
       const teken = r.verschil > 0 ? '+' + r.verschil : String(r.verschil);
       html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeem + '</td><td>' + r.geteld + '</td><td>' + teken + '</td></tr>';
@@ -5093,10 +5229,9 @@ function renderProductDetail(data) {
       : t('pdLogistiekPerStuk');
     html += '<div class="info-box"><div class="info-label">' + t('apLogistiekCode') + '</div><div class="info-value">' + escapeHtml(data.logistiekCode) + ': ' + escapeHtml(logistiekEenheid) + '</div></div>';
   }
-  if (toonPrijzen()) {
-    html += '<div class="info-box"><div class="info-label">' + t('colPricePerUnit') + '</div><div class="info-value">€' + data.prijs.toFixed(2) + '</div></div>';
-    html += '<div class="info-box"><div class="info-label">' + t('colTotalStockValue') + '</div><div class="info-value">€' + data.totaalWaarde.toFixed(2) + '</div></div>';
-  }
+  // Productpagina: alles zichtbaar, ook op het scanaccount (v1.0.76).
+  html += '<div class="info-box"><div class="info-label">' + t('colPricePerUnit') + '</div><div class="info-value">€' + data.prijs.toFixed(2) + '</div></div>';
+  html += '<div class="info-box"><div class="info-label">' + t('colTotalStockValue') + '</div><div class="info-value">€' + data.totaalWaarde.toFixed(2) + '</div></div>';
   if (data.orderStatus) {
     html += '<div class="info-box"><div class="info-label">' + t('colOrder') + '</div><div class="info-value">' + statusBadgeHtml(data.orderStatus) + '</div></div>';
   }
@@ -5131,7 +5266,7 @@ function renderProductDetail(data) {
     html += '</div>';
   }
 
-  html += '<div class="section-title">' + t('pdStockByLocation') + '</div><table><tr><th>' + t('colLocation') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th>' + (toonPrijzen() ? '<th>' + t('colValue') + '</th>' : '') + '<th>' + t('colStatus') + '</th><th>' + t('pdAdvies') + '</th></tr>';
+  html += '<div class="section-title">' + t('pdStockByLocation') + '</div><table><tr><th>' + t('colLocation') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th><th>' + t('colValue') + '</th><th>' + t('colStatus') + '</th><th>' + t('pdAdvies') + '</th></tr>';
   data.voorraad_per_locatie.forEach(item => {
     const kastlocHtml = item.kastlocatie ? '<span class="kastlocatie-badge">' + escapeHtml(item.kastlocatie) + '</span>' : '-';
     // Het aggregaat-overzicht (Min/Max Advies) verbergt no-op-
@@ -5158,7 +5293,7 @@ function renderProductDetail(data) {
       }
     }
     const minCel = minCelHtml(item.isBerging, item.min);
-    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + kastlocHtml + '</td><td><strong>' + item.huidig + '</strong></td><td>' + minCel + '</td><td>' + item.max + '</td>' + (toonPrijzen() ? '<td>€' + item.waarde.toFixed(2) + '</td>' : '') + '<td>' + statusBadgeHtml(item.status) + '</td><td>' + adviesHtml + '</td></tr>';
+    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + kastlocHtml + '</td><td><strong>' + item.huidig + '</strong></td><td>' + minCel + '</td><td>' + item.max + '</td><td>€' + item.waarde.toFixed(2) + '</td><td>' + statusBadgeHtml(item.status) + '</td><td>' + adviesHtml + '</td></tr>';
   });
   html += '</table>';
 
@@ -6116,7 +6251,7 @@ function renderBeschikbaarheid(data) {
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('beschikbaarheidTitle') + '</h2>';
   html += '<p class="form-hint">' + t('bhHint') + '</p>';
   html += '<div class="search-box"><input type="text" id="bhSearchInput" placeholder="' + escapeAttr(t('psPlaceholder')) + '"></div>';
-  html += '<div id="bhResults"><table><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colStatus') + '</th><th>' + t('bhTotalUnits') + '</th><th>' + t('colLocation') + '</th><th>' + t('colExpiryDate') + '</th><th>' + tf('bhUsageDays', { n: BESCHIKBAARHEID_VERBRUIK_DAGEN_JS }) + '</th><th>' + t('colPricePerUnit') + '</th><th>' + t('colValue') + '</th></tr>';
+  html += '<div id="bhResults"><table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colStatus') + '</th><th>' + t('bhTotalUnits') + '</th><th>' + t('colLocation') + '</th><th>' + t('colExpiryDate') + '</th><th>' + tf('bhUsageDays', { n: BESCHIKBAARHEID_VERBRUIK_DAGEN_JS }) + '</th></tr>';
   data.forEach(function (item) {
     const statusBadge = item.status && item.status !== 'Actief'
       ? ' ' + statusBadgeHtml(item.status === 'Niet leverbaar' ? t('statusNietLeverbaar') : t('statusNietMeerInGebruik'))
@@ -6124,19 +6259,19 @@ function renderBeschikbaarheid(data) {
     const vervalHtml = item.eerstvolgendeVervaldatum
       ? item.eerstvolgendeVervaldatum + (item.loten6 > 0 ? ' ' + statusBadgeHtml('MONITOREN') : '')
       : '<span class="muted">-</span>';
-    html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.naam) + '</a>' + statusBadge + '</td>'
+    html += '<tr><td>' + listThumbHtml(item.foto, item.naam) + '<a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.naam) + '</a>' + statusBadge + '</td>'
       + '<td>' + escapeHtml(item.categorie || '-') + '</td>'
+      + '<td>' + besteltypeBadgeHtml(item.besteltype) + '</td>'
       + '<td>' + statusBadgeHtml(item.voorraadStatus) + '</td>'
       + '<td><strong>' + item.totaalStuks + '</strong></td>'
       + '<td>' + beschikbaarheidLocatiesHtml(item.locaties) + '</td>'
       + '<td>' + vervalHtml + '</td>'
-      + '<td>' + item.verbruikRecent + '</td>'
-      + '<td>€' + item.prijs.toFixed(2) + '</td>'
-      + '<td>€' + item.totaalWaarde.toFixed(2) + '</td></tr>';
+      + '<td>' + item.verbruikRecent + '</td></tr>';
   });
   html += '</table></div>';
 
   document.getElementById('content').innerHTML = html;
+  stapelNaamKolom(document.getElementById('bhResults'));
   wire('backBtn', goBack);
 
   document.querySelectorAll('.product-link').forEach(function (el) {
@@ -6145,8 +6280,7 @@ function renderBeschikbaarheid(data) {
 
   document.getElementById('bhSearchInput').addEventListener('keyup', function () {
     const query = this.value.toLowerCase();
-    document.querySelectorAll('#bhResults tr').forEach(function (row, idx) {
-      if (idx === 0) return;
+    document.querySelectorAll('#bhResults tbody.naam-groep').forEach(function (row) {
       row.style.display = row.textContent.toLowerCase().includes(query) ? '' : 'none';
     });
   });
@@ -6171,7 +6305,7 @@ function renderBeschikbaarheid(data) {
 let voorraadTabelData = [];
 let voorraadTabelFilter = 'alles';
 let voorraadTabelZoek = '';
-const voorraadTabelKolommen = { waarde: true, advies: false, vervaldatum: true, verbruik: false, producent: false, kastlocatie: false };
+const voorraadTabelKolommen = { advies: false, vervaldatum: true, verbruik: false, producent: false, kastlocatie: false };
 
 const VOORRAAD_TABEL_FILTERS = [
   ['alles', 'vtFilterAlles', function (r) { return true; }],
@@ -6208,7 +6342,6 @@ function renderVoorraadTabel(data) {
   html += '<div class="search-box"><input type="text" id="vtSearchInput" placeholder="' + escapeAttr(t('psPlaceholder')) + '"></div>';
   html += '<div class="vt-filters" id="vtFilters"></div>';
   html += '<div class="vt-cols" id="vtCols">'
-    + (toonPrijzen() ? '<label><input type="checkbox" id="vtColWaarde"' + (voorraadTabelKolommen.waarde ? ' checked' : '') + '> ' + t('colValue') + '</label>' : '')
     + '<label><input type="checkbox" id="vtColAdvies"' + (voorraadTabelKolommen.advies ? ' checked' : '') + '> ' + t('vtColAdvies') + '</label>'
     + '<label><input type="checkbox" id="vtColVervaldatum"' + (voorraadTabelKolommen.vervaldatum ? ' checked' : '') + '> ' + t('colExpiryDate') + '</label>'
     + '<label><input type="checkbox" id="vtColVerbruik"' + (voorraadTabelKolommen.verbruik ? ' checked' : '') + '> ' + t('vtColUsage') + '</label>'
@@ -6232,7 +6365,7 @@ function renderVoorraadTabel(data) {
     voorraadTabelZoek = this.value.toLowerCase();
     renderVoorraadTabelInhoud();
   });
-  ['waarde', 'advies', 'vervaldatum', 'verbruik', 'producent', 'kastlocatie'].forEach(function (kolom) {
+  ['advies', 'vervaldatum', 'verbruik', 'producent', 'kastlocatie'].forEach(function (kolom) {
     document.getElementById('vtCol' + kolom.charAt(0).toUpperCase() + kolom.slice(1)).addEventListener('change', function () {
       voorraadTabelKolommen[kolom] = this.checked;
       renderVoorraadTabelInhoud();
@@ -6265,7 +6398,7 @@ function voorraadTabelGefilterd() {
   let rijen = voorraadTabelData.filter(pred);
   if (voorraadTabelZoek) {
     rijen = rijen.filter(function (r) {
-      return (r.naam + ' ' + r.ean + ' ' + r.categorie + ' ' + r.locatie + ' ' + r.producent).toLowerCase().includes(voorraadTabelZoek);
+      return (r.naam + ' ' + r.ean + ' ' + r.categorie + ' ' + r.locatie + ' ' + r.producent + ' ' + orderTypeLabel(r.besteltype)).toLowerCase().includes(voorraadTabelZoek);
     });
   }
   return rijen;
@@ -6292,14 +6425,15 @@ function renderVoorraadTabelInhoud() {
   bergingActiesEl.style.display = voorraadTabelFilter === 'berging' ? '' : 'none';
 
   const rijen = voorraadTabelGefilterd();
-  // Geen waardekolom op het scanaccount (zie toonPrijzen()).
-  const k = toonPrijzen() ? voorraadTabelKolommen : Object.assign({}, voorraadTabelKolommen, { waarde: false });
+  // Geen prijs-/waardekolom meer in de lijstoverzichten (v1.0.76): prijzen
+  // staan op de productpagina.
+  const k = voorraadTabelKolommen;
 
   let html = '';
   if (rijen.length === 0) {
     html = '<p class="empty">' + t('vtEmpty') + '</p>';
   } else {
-    html = '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colLocation') + '</th>'
+    html = '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colLocation') + '</th>'
       + '<th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th><th>' + t('colStockStatus') + '</th>'
       // "voorraad scherm moet ook laten
       // zien wanneer een product in bestelling is, dit is geen actie maar
@@ -6308,7 +6442,6 @@ function renderVoorraadTabelInhoud() {
       // actiekolom verderop (die toont alleen wat je NU zou kunnen doen,
       // dit is een blijvende status ongeacht welke actie er verder is).
       + '<th>' + t('colOrderStatus') + '</th>'
-      + (k.waarde ? '<th>' + t('colValue') + '</th>' : '')
       + (k.advies ? '<th>' + t('vtColAdvies') + '</th>' : '')
       + (k.vervaldatum ? '<th>' + t('colExpiryDate') + '</th>' : '')
       + (k.verbruik ? '<th>' + tf('bhUsageDays', { n: BESCHIKBAARHEID_VERBRUIK_DAGEN_JS }) + '</th>' : '')
@@ -6322,8 +6455,9 @@ function renderVoorraadTabelInhoud() {
         : '';
       // Kamer-min is optioneel (v1.0.43), zie minCelHtml().
       const minCel = minCelHtml(r.isBerging, r.min);
-      html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>' + statusBadge + '</td>'
+      html += '<tr><td>' + listThumbHtml(r.foto, r.naam) + '<a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>' + statusBadge + '</td>'
         + '<td>' + escapeHtml(r.categorie || '-') + '</td>'
+        + '<td>' + besteltypeBadgeHtml(r.besteltype) + '</td>'
         + '<td>' + escapeHtml(r.locatie) + '</td>'
         + '<td>' + r.huidig + '</td><td>' + minCel + '</td><td>' + r.max + '</td>'
         + '<td>' + statusBadgeHtml(r.voorraadStatus) + '</td>';
@@ -6334,7 +6468,6 @@ function renderVoorraadTabelInhoud() {
         ? '<td><a class="order-status-link" data-ean="' + escapeAttr(r.ean) + '">' + statusBadgeHtml(r.orderStatus) + '</a></td>'
         : '<td>' + statusBadgeHtml('-') + '</td>';
 
-      if (k.waarde) html += '<td>€' + r.waarde.toFixed(2) + '</td>';
       if (k.advies) {
         // r.minMaxAdvies.min is null voor kamers (geen minimum-advies meer)
         // -- toon dan alleen het max-advies, en stuur data-min=0 mee (de
@@ -6388,6 +6521,7 @@ function renderVoorraadTabelInhoud() {
   }
 
   document.getElementById('vtTableContainer').innerHTML = html;
+  stapelNaamKolom(document.getElementById('vtTableContainer'));
 
   document.querySelectorAll('.product-link').forEach(function (el) {
     el.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); });
@@ -6516,7 +6650,18 @@ function renderBijvullen(voorraad, locRows) {
   // fors tekort was. "moetBijgevuld" (server-side, includes/voorraad_tabel.php)
   // laat elk tekort zien, ook als Berging het nu niet kan vullen; per rij
   // wordt hieronder apart getoond of het NU al kan (magBijvullen) of niet.
-  const rijen = voorraad.filter(function (r) { return r.moetBijgevuld; });
+  //
+  // v1.0.76: Handmatig/Eenmalig bestelde producten die het magazijn NIET
+  // heeft, horen hier niet -- die kun je niet bijvullen, die moeten besteld
+  // worden (Bestellingen). Ligt zo'n product wél in het magazijn
+  // (magBijvullen), dan blijft het staan: dan kan het gewoon bijgevuld
+  // worden. Automatisch-producten met een leeg magazijn blijven als
+  // waarschuwing staan (zie hierboven).
+  const kanNietBijvullen = function (r) { return !r.magBijvullen && r.besteltype !== 'Automatisch'; };
+  const rijen = voorraad.filter(function (r) { return r.moetBijgevuld && !kanNietBijvullen(r); });
+  const teBestellenEans = {};
+  voorraad.forEach(function (r) { if (r.moetBijgevuld && kanNietBijvullen(r)) teBestellenEans[r.ean] = true; });
+  const aantalTeBestellen = Object.keys(teBestellenEans).length;
   const perLocatie = {};
   rijen.forEach(function (r) {
     perLocatie[r.locatie] = perLocatie[r.locatie] || [];
@@ -6530,12 +6675,17 @@ function renderBijvullen(voorraad, locRows) {
   }
 
   const locatiesMetTekort = Object.keys(perLocatie).sort();
+  if (aantalTeBestellen > 0) {
+    const magBestellingen = ['bestellingen', 'bestellers', 'open-orders', 'mijn-bestellingen'].some(heeftScherm);
+    html += '<p class="form-hint">' + escapeHtml(tf('bvTeBestellen', { n: aantalTeBestellen }))
+      + (magBestellingen ? ' <button class="action-btn" id="bvNaarBestellingen">' + t('bvNaarBestellingen') + '</button>' : '') + '</p>';
+  }
   if (locatiesMetTekort.length === 0) {
     html += '<p class="empty">' + t('bvAllesOpPeil') + '</p>';
   } else {
     locatiesMetTekort.forEach(function (loc) {
       html += '<div class="section-title" style="margin-top:1.5rem;">📍 ' + escapeHtml(loc) + ' <span style="font-weight:normal;color:#888;font-size:13px;">(' + tf('bvAantalProducten', { n: perLocatie[loc].length }) + ')</span></div>';
-      html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('bvColHuidig') + '</th><th>' + t('bvColBijvullen') + '</th>'
+      html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colOrderType') + '</th><th>' + t('bvColHuidig') + '</th><th>' + t('bvColBijvullen') + '</th>'
         + '<th>' + t('bvColVanaf') + '</th><th>' + t('bvColNaar') + '</th></tr>';
       perLocatie[loc].forEach(function (r) {
         const naarLabel = locatieMetKastlocatieLabel(loc, r.kastlocatie);
@@ -6544,6 +6694,7 @@ function renderBijvullen(voorraad, locRows) {
           // duidelijk als waarschuwing tonen i.p.v. als gewone "+N"-actie,
           // zodat dit nooit met "voldoende voorraad" verward kan worden.
           html += '<tr><td>' + listThumbHtml(r.foto, r.naam) + '<a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a></td>'
+            + '<td>' + besteltypeBadgeHtml(r.besteltype) + '</td>'
             + '<td>' + r.huidig + '</td>'
             + '<td colspan="3" style="color:#b45309;">' + tf('bvBergingLeeg', { n: r.bijvullenHoeveel }) + '</td></tr>';
           return;
@@ -6553,6 +6704,7 @@ function renderBijvullen(voorraad, locRows) {
         // -- Bijvullen is een fysieke scan-to-transfer-taak, dus visueel
         // herkennen van het juiste product helpt net als bij Product Zoeken.
         html += '<tr><td>' + listThumbHtml(r.foto, r.naam) + '<a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a></td>'
+          + '<td>' + besteltypeBadgeHtml(r.besteltype) + '</td>'
           + '<td>' + r.huidig + '</td>'
           + '<td><strong>+' + r.bijvullenHoeveel + '</strong></td>'
           + '<td>' + escapeHtml(vanafLabel) + '</td>'
@@ -6572,6 +6724,8 @@ function renderBijvullen(voorraad, locRows) {
   html += '<div class="edit-actions"><button class="edit-save" id="bvSubmit">' + t('tfSave') + '</button></div>';
 
   document.getElementById('content').innerHTML = html;
+  stapelNaamKolom(document.getElementById('content'));
+  wire('bvNaarBestellingen', function () { showBestellingen('teBestellen'); });
   bindKeuzeknoppen('bvNaarLocatie');
   initGs1ScanHint('bvGs1', 'bvGs1Hint');
   // Zonder Product-rechten (bijv. het scanaccount) geen klikbare
@@ -6631,6 +6785,7 @@ function renderBijvullen(voorraad, locRows) {
 // =================================================================
 let bestellingenData = [];
 let bestellingenFilter = 'alles';
+let bestellingenFotos = {};
 
 const BESTELLINGEN_FILTERS = [
   ['alles', 'bsFilterAlles', function (r) { return true; }],
@@ -6654,7 +6809,17 @@ function showBestellingen(startFilter) {
   StocuroRun.withSuccessHandler(function (bestellers) {
     StocuroRun.withSuccessHandler(function (orders) {
       StocuroRun.withSuccessHandler(function (eenmalig) {
-        renderBestellingen(bestellers, orders, eenmalig);
+        // Productfoto's (v1.0.76): de drie bronnen sturen zelf geen foto mee.
+        const eans = [];
+        [bestellers, orders, eenmalig].forEach(function (lijst) {
+          if (Array.isArray(lijst)) lijst.forEach(function (r) { if (r.ean) eans.push(r.ean); });
+        });
+        const klaar = function (fotos) {
+          bestellingenFotos = (fotos && !fotos.error) ? fotos : {};
+          renderBestellingen(bestellers, orders, eenmalig);
+        };
+        if (eans.length === 0) { klaar({}); return; }
+        apiPost('api/product_fotos.php', { eans: eans }, klaar, function () { klaar({}); });
       }).getOpenEenmaligeBestellingen(1);
     }).getOpenOrders();
   }).getBestellersData();
@@ -6767,7 +6932,7 @@ function renderBestellingenInhoud(heeftMijn) {
     // Automatisch) erbij, zodat losse orders voor hetzelfde product hier
     // duidelijk individueel te onderscheiden zijn i.p.v. optisch identiek
     // (zelfde reden als bestellingenNormaliseer() hierboven).
-    html = '<table><tr><th>' + t('colProduct') + '</th><th>' + t('bsColType') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colOrderedOn') + '</th><th>' + t('colDaysOpen') + '</th><th>' + t('colTotalNeeded') + '</th>'
+    html = '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('bsColType') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colOrderedOn') + '</th><th>' + t('colDaysOpen') + '</th><th>' + t('colTotalNeeded') + '</th>'
       + '<th>' + t('colStockStatus') + '</th><th>' + t('orderedBy') + '</th><th>' + t('colAction') + '</th></tr>';
     rijen.forEach(function (r) {
       const typeLabel = r.type === 'handmatig' ? t('bsTypeHandmatig') : (r.type === 'eenmalig' ? t('bsTypeEenmalig') : t('bsTypeOrder'));
@@ -6798,7 +6963,7 @@ function renderBestellingenInhoud(heeftMijn) {
       const productCelHtml = r.type === 'eenmalig'
         ? '<a class="product-link bs-detail-link" data-type="' + r.type + '" data-id="' + r.id + '">' + escapeHtml(r.naam) + '</a>'
         : (r.ean ? '<a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>' : escapeHtml(r.naam));
-      html += '<tr><td>' + productCelHtml + '</td>'
+      html += '<tr><td>' + listThumbHtml(r.ean ? bestellingenFotos[r.ean] : null, r.naam) + productCelHtml + '</td>'
         + '<td>' + typeLabel + '</td>'
         + '<td>' + escapeHtml(r.besteltype) + '</td>'
         + '<td>' + (r.datum ? escapeHtml(r.datum) : '-') + '</td>'
@@ -6812,6 +6977,7 @@ function renderBestellingenInhoud(heeftMijn) {
   }
 
   document.getElementById('bsTableContainer').innerHTML = html;
+  stapelNaamKolom(document.getElementById('bsTableContainer'));
   document.querySelectorAll('.product-link[data-ean]').forEach(function (el) {
     el.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); });
   });
@@ -7092,12 +7258,17 @@ function renderProductSearch(data, locaties) {
   categorieen.forEach(function (cat) {
     html += '<option value="' + escapeAttr(cat) + '">' + escapeHtml(cat) + '</option>';
   });
+  html += '</select> ';
+  html += '<select id="psBesteltypeFilter"><option value="">' + t('psAlleBesteltypes') + '</option>';
+  ['Automatisch', 'Handmatig', 'Eenmalig'].forEach(function (bt) {
+    html += '<option value="' + bt + '">' + escapeHtml(orderTypeLabel(bt)) + '</option>';
+  });
   html += '</select>';
   html += '</div>';
   html += '<div id="searchResults">';
-  html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colManufacturer') + '</th>';
+  html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colManufacturer') + '</th>';
   kolomLocaties.forEach(function (naam) { html += '<th>' + escapeHtml(naam) + '</th>'; });
-  html += '<th>' + t('colTotal') + '</th><th>' + t('colOrder') + '</th><th>' + t('colExpiry') + '</th>' + (toonPrijzen() ? '<th>' + t('colValue') + '</th>' : '') + '</tr>';
+  html += '<th>' + t('colTotal') + '</th><th>' + t('colOrder') + '</th><th>' + t('colExpiry') + '</th></tr>';
   data.forEach(item => {
     // Kleine badge naast de naam als dit artikel niet
     // Actief is -- puur informatief, deze lijst zelf blijft altijd alle
@@ -7114,13 +7285,14 @@ function renderProductSearch(data, locaties) {
     // zichtbaar te houden i.p.v. te suggereren dat er bewust 0 op voorraad is.
     const perLocatie = {};
     (item.locaties || []).forEach(function (l) { perLocatie[l.locatie] = l.huidig; });
-    html += '<tr data-categorie="' + escapeAttr(item.categorie || '') + '">'
+    html += '<tr data-categorie="' + escapeAttr(item.categorie || '') + '" data-besteltype="' + escapeAttr(item.besteltype || '') + '">'
       // Duimnagelfoto voor de
       // productnaam, zelfde listThumbHtml()-helper als hieronder bij
       // Bijvullen -- helpt bij het herkennen van een product in de lijst
       // zonder eerst te hoeven doorklikken naar de detailpagina.
       + '<td>' + listThumbHtml(item.foto, item.naam) + '<a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a>' + statusBadge + '</td>'
       + '<td>' + escapeHtml(item.categorie || '-') + '</td>'
+      + '<td>' + besteltypeBadgeHtml(item.besteltype) + '</td>'
       + '<td>' + escapeHtml(item.producent || '-') + '</td>';
     kolomLocaties.forEach(function (naam) {
       const aantal = perLocatie[naam];
@@ -7129,13 +7301,13 @@ function renderProductSearch(data, locaties) {
     html += '<td><strong>' + item.totaalStuks + '</strong></td>'
       + '<td>' + statusBadgeHtml(item.orderStatus || '-') + '</td>'
       + '<td>' + escapeHtml(item.eerstvolgendeVervaldatum || '-') + '</td>'
-      + (toonPrijzen() ? '<td>€' + item.totaalWaarde.toFixed(2) + '</td>' : '')
       + '</tr>';
   });
   html += '</table>';
   html += '</div>';
 
   document.getElementById('content').innerHTML = html;
+  stapelNaamKolom(document.getElementById('searchResults'));
   wire('backBtn', goBack);
 
   document.querySelectorAll('.product-link').forEach(el => {
@@ -7149,16 +7321,18 @@ function renderProductSearch(data, locaties) {
   function toepassenProductZoekenFilters() {
     const query = document.getElementById('searchInput').value.toLowerCase();
     const categorie = document.getElementById('psCategorieFilter').value;
-    document.querySelectorAll('#searchResults tr').forEach((row, idx) => {
-      if (idx === 0) return;
+    const besteltype = document.getElementById('psBesteltypeFilter').value;
+    document.querySelectorAll('#searchResults tbody.naam-groep').forEach((row) => {
       const text = row.textContent.toLowerCase();
       const matchTekst = !query || text.includes(query);
       const matchCategorie = !categorie || row.getAttribute('data-categorie') === categorie;
-      row.style.display = (matchTekst && matchCategorie) ? '' : 'none';
+      const matchBesteltype = !besteltype || row.getAttribute('data-besteltype') === besteltype;
+      row.style.display = (matchTekst && matchCategorie && matchBesteltype) ? '' : 'none';
     });
   }
   document.getElementById('searchInput').addEventListener('keyup', toepassenProductZoekenFilters);
   document.getElementById('psCategorieFilter').addEventListener('change', toepassenProductZoekenFilters);
+  document.getElementById('psBesteltypeFilter').addEventListener('change', toepassenProductZoekenFilters);
 }
 
 function showBoodschappenlijst() {
@@ -7613,7 +7787,7 @@ function renderVervaldatums(data) {
   if (data.length === 0) {
     html += '<p class="empty">' + t('edNone') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colUnits') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colMonths') + '</th><th>' + t('colStatus') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colUnits') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colMonths') + '</th><th>' + t('colStatus') + '</th></tr>';
     data.forEach(item => {
       html += '<tr class="' + statusRowClass(item.status) + '"><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.product) + '</a></td><td>' + item.lot + '</td><td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td><td>' + item.vervaldatum + '</td><td><strong>' + item.monthsLeft + '</strong></td><td style="text-align: center;">' + statusBadgeHtml(item.status) + '</td></tr>';
     });
@@ -7659,7 +7833,7 @@ function renderLotTracking(data) {
     hasData = true;
 
     html += '<div class="section-title">' + loc + '</div>';
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colMonths') + '</th><th>' + t('colQuantity') + '</th><th>' + t('colStatus') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colMonths') + '</th><th>' + t('colQuantity') + '</th><th>' + t('colStatus') + '</th></tr>';
 
     data[loc].forEach(item => {
       html += '<tr class="' + statusRowClass(item.status) + '"><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.product) + '</a></td><td>' + item.lot + '</td><td>' + item.vervaldatum + '</td><td><strong>' + item.monthsLeft + '</strong></td><td><strong>' + item.huidig + '</strong></td><td style="text-align: center;">' + statusBadgeHtml(item.status) + '</td></tr>';
@@ -7773,7 +7947,7 @@ function renderVerbruik(data) {
         + ' · ' + tf('usAvgItems', { n: procEntry.gemiddeldArtikelen })
         + ' · ' + tf('usAvgCost', { bedrag: gemKosten }) + ')</span></div>';
 
-      html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colUsedIn') + '</th><th>' + t('colAvgPerProcedure') + '</th><th>' + t('colTotal') + '</th><th>' + t('colCostPrice') + '</th></tr>';
+      html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colUsedIn') + '</th><th>' + t('colAvgPerProcedure') + '</th><th>' + t('colTotal') + '</th><th>' + t('colCostPrice') + '</th></tr>';
 
       Object.values(procEntry.producten).forEach(p => {
         const kosten = parseFloat(p.kosten || 0).toFixed(2);
@@ -8019,7 +8193,7 @@ function renderVervalFocusTable() {
   } else {
     let totaalWaarde = 0;
     items.forEach(item => { totaalWaarde += item.waarde; });
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colUnits') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colMonths') + '</th><th>' + t('colValue') + '</th><th>' + t('colStatus') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colUnits') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colMonths') + '</th><th>' + t('colValue') + '</th><th>' + t('colStatus') + '</th></tr>';
     items.forEach(item => {
       html += '<tr class="' + statusRowClass(item.status) + '"><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.product) + '</a></td><td>' + item.lot + '</td><td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td><td>' + item.vervaldatum + '</td><td><strong>' + item.maanden + '</strong></td><td>€' + item.waarde.toFixed(2) + '</td><td>' + statusBadgeHtml(item.status) + '</td></tr>';
     });
@@ -8102,11 +8276,11 @@ function showCategorieDetail(cat, filterLoten6) {
   if (artikelen.length === 0) {
     html += '<p class="empty">' + t(filterLoten6 ? 'cgNoneLoten6' : 'cgNoneInCategory') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colManufacturer') + '</th><th>' + t('colPrice') + '</th><th>' + t('colUnits') + '</th><th>' + t('colValue') + '</th><th>' + t('colStatus') + '</th><th>' + t('colOrder') + '</th><th>' + t('colLotsUnder6mo') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colManufacturer') + '</th><th>' + t('colUnits') + '</th><th>' + t('colStatus') + '</th><th>' + t('colOrder') + '</th><th>' + t('colLotsUnder6mo') + '</th></tr>';
     artikelen.forEach(item => {
       const statusHtml = item.onderMin ? statusBadgeHtml('LAAG') : (item.stuks === 0 ? statusBadgeHtml('LEEG') : statusBadgeHtml('OK'));
       const lotenCelHtml = item.loten6 > 0 ? statusBadgeHtml('MONITOREN') + ' ' + item.loten6 : '0';
-      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + escapeHtml(item.producent) + '</td><td>€' + item.prijs.toFixed(2) + '</td><td>' + item.stuks + '</td><td>€' + item.waarde.toFixed(2) + '</td><td>' + statusHtml + '</td><td>' + statusBadgeHtml(item.orderStatus || '-') + '</td><td>' + lotenCelHtml + '</td></tr>';
+      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + escapeHtml(item.producent) + '</td><td>' + item.stuks + '</td><td>' + statusHtml + '</td><td>' + statusBadgeHtml(item.orderStatus || '-') + '</td><td>' + lotenCelHtml + '</td></tr>';
     });
     html += '</table>';
   }
@@ -8386,7 +8560,7 @@ const EB_ITEM_STATUS_LABEL = { ontvangen: 'ebStatusOntvangen', verbruikt: 'ebSta
 function eenmaligeBestellingItemsTabelHtml(items) {
   let html = '<div class="section-title">' + t('ebItemsTitle') + '</div>';
   if (items && items.length > 0) {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colEan') + '</th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colStatus') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colEan') + '</th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colStatus') + '</th></tr>';
     html += items.map(function (item) {
       const naamHtml = item.onbekend
         ? '<span class="badge badge-monitoren">' + escapeHtml(t('ebItemOnbekend')) + '</span>'
@@ -8394,7 +8568,7 @@ function eenmaligeBestellingItemsTabelHtml(items) {
       const statusKlasse = EB_ITEM_STATUS_BADGE[item.status] || 'neutraal';
       const statusLabel = t(EB_ITEM_STATUS_LABEL[item.status] || 'ebStatusOntvangen');
       const statusHtml = '<span class="badge badge-' + statusKlasse + '">' + escapeHtml(statusLabel) + '</span>';
-      return '<tr><td>' + naamHtml + '</td><td>' + escapeHtml(item.ean || '-') + '</td><td>' + escapeHtml(item.lot || '-') + '</td><td>' + escapeHtml(item.vervaldatum || '-') + '</td><td>' + statusHtml + '</td></tr>';
+      return '<tr' + (item.ean ? ' data-ean="' + escapeAttr(item.ean) + '"' : '') + '><td>' + naamHtml + '</td><td>' + escapeHtml(item.ean || '-') + '</td><td>' + escapeHtml(item.lot || '-') + '</td><td>' + escapeHtml(item.vervaldatum || '-') + '</td><td>' + statusHtml + '</td></tr>';
     }).join('');
     html += '</table>';
   } else {
@@ -8731,7 +8905,7 @@ function renderTrends(data) {
     let totaalWaarde = 0;
     data.slowMovers.forEach(item => { totaalWaarde += item.waarde; });
     html += '<div class="value-tiles"><div class="value-tile"><div class="value-label">' + t('trCapitalTied') + '</div><div class="value-amount" style="color:#a16207;">€' + totaalWaarde.toFixed(2) + '</div><div class="value-sub">' + data.slowMovers.length + ' ' + t('trItems') + '</div></div></div>';
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colUnits') + '</th><th>' + t('colValue') + '</th><th>' + t('colLastUsage') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colUnits') + '</th><th>' + t('colValue') + '</th><th>' + t('colLastUsage') + '</th></tr>';
     data.slowMovers.forEach(item => {
       const laatsteHtml = item.laatste === 'Nooit' ? '<em>' + t('trNever') + '</em>' : escapeHtml(item.laatste) + ' (' + item.dagenGeleden + ' ' + t('trDaysAbbrev') + ')';
       html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + escapeHtml(item.categorie) + '</td><td>' + item.stuks + '</td><td>€' + item.waarde.toFixed(2) + '</td><td>' + laatsteHtml + '</td></tr>';
@@ -8779,11 +8953,11 @@ function renderVerbruiksTrendDetail(data, titel) {
   if (data.regels.length === 0) {
     html += '<p class="empty">' + t('trDrillNone') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colQty') + '</th><th>' + t('colValue') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colQty') + '</th><th>' + t('colValue') + '</th></tr>';
     data.regels.forEach(function (r) {
       html += '<tr><td><a class="product-link" data-ean="' + r.ean + '">' + escapeHtml(r.naam) + '</a></td><td>' + r.hoeveelheid + '</td><td>€' + r.waarde.toFixed(2) + '</td></tr>';
     });
-    html += '<tr><td><strong>' + t('cgTotal') + '</strong></td><td><strong>' + data.totaalAantal + '</strong></td><td><strong>€' + data.totaalWaarde.toFixed(2) + '</strong></td></tr>';
+    html += '<tr class="geen-stapel"><td><strong>' + t('cgTotal') + '</strong></td><td><strong>' + data.totaalAantal + '</strong></td><td><strong>€' + data.totaalWaarde.toFixed(2) + '</strong></td></tr>';
     html += '</table>';
   }
 
@@ -9050,7 +9224,7 @@ function renderMinMaxAdvies(data) {
   if (data.length === 0) {
     html += '<p class="empty">' + t('mmEmpty') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th>'
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th>'
       + '<th>' + t('mmCurrentMin') + '</th><th>' + t('mmCurrentMax') + '</th>'
       + '<th>' + t('mmAdvisedMin') + '</th><th>' + t('mmAdvisedMax') + '</th>'
       + '<th>' + t('mmBasis') + '</th><th>' + t('mmShelfLife') + '</th><th></th></tr>';
@@ -9202,7 +9376,7 @@ function renderVerplaatsAdvies(data) {
   if (data.length === 0) {
     html += '<p class="empty">' + t('vaEmpty') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th>'
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th>'
       + '<th>' + t('colUnits') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('vaDaysLeft') + '</th>'
       + '<th>' + t('vaCurrentUsage') + '</th><th>' + t('vaRecommendedLocation') + '</th></tr>';
 
@@ -11612,7 +11786,7 @@ function laadKastenBeheer() {
           cel.innerHTML = '<p class="form-hint">' + t('loading') + '</p>';
           fetch('api/locaties.php?actie=kast_producten&locatie=' + encodeURIComponent(this.getAttribute('data-locatie')) + '&kast=' + encodeURIComponent(this.getAttribute('data-kast')), { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
-            .then(function (lijst) { cel.innerHTML = kastProductenTabelHtml(lijst); wireProductLinks(cel); })
+            .then(function (lijst) { cel.innerHTML = kastProductenTabelHtml(lijst); stapelNaamKolom(cel); wireProductLinks(cel); })
             .catch(function () { cel.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
         });
       });
@@ -11685,13 +11859,15 @@ function laadKastenBeheer() {
 function kastProductenTabelHtml(lijst) {
   if (!Array.isArray(lijst)) return '<p class="empty">' + escapeHtml((lijst && lijst.error) || t('hwLoadError')) + '</p>';
   if (lijst.length === 0) return '<p class="empty">' + t('lcKastLeeg') + '</p>';
-  let html = '<table class="batch-regels"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colManufacturer') + '</th>'
+  // v1.0.76: zelfde indeling als het productoverzicht -- foto vooraan, naam
+  // op een eigen regel, details eronder (stapelNaamKolom() na het invoegen).
+  let html = '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colManufacturer') + '</th>'
     + '<th>' + t('colCurrent') + '</th><th>Min</th><th>Max</th><th>' + t('colStatus') + '</th></tr>';
   lijst.forEach(function (p) {
     const statusBadge = p.status && p.status !== 'Actief'
       ? ' ' + statusBadgeHtml(p.status === 'Niet leverbaar' ? t('statusNietLeverbaar') : t('statusNietMeerInGebruik')) : '';
     html += '<tr><td>' + listThumbHtml(p.foto, p.naam) + '<a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a>' + statusBadge + '</td>'
-      + '<td>' + escapeHtml(p.categorie || '-') + '</td><td>' + escapeHtml(p.producent || '-') + '</td>'
+      + '<td>' + escapeHtml(p.categorie || '-') + '</td><td>' + besteltypeBadgeHtml(p.besteltype) + '</td><td>' + escapeHtml(p.producent || '-') + '</td>'
       + '<td><strong>' + p.huidig + '</strong></td><td>' + p.min + '</td><td>' + p.max + '</td>'
       + '<td>' + (p.voorraadStatus ? statusBadgeHtml(p.voorraadStatus) : '-') + '</td></tr>';
   });
@@ -12757,7 +12933,7 @@ function renderNieuwsDashboard(data) {
   if (data.nieuwsteProducten.length === 0) {
     html += '<p class="empty">' + t('newsNoProducts') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colManufacturer') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colManufacturer') + '</th></tr>';
     data.nieuwsteProducten.forEach(function (item) {
       html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + escapeHtml(item.categorie || '-') + '</td><td>' + escapeHtml(item.producent || '-') + '</td></tr>';
     });
@@ -12768,7 +12944,7 @@ function renderNieuwsDashboard(data) {
   if (data.vervangers.length === 0) {
     html += '<p class="empty">' + t('newsNoReplacements') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('newsReplacedBy') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('newsReplacedBy') + '</th></tr>';
     data.vervangers.forEach(function (item) {
       html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td>'
         + '<td><a class="product-link" data-ean="' + item.vervangerEan + '">' + escapeHtml(item.vervangerNaam) + '</a></td></tr>';
@@ -13046,7 +13222,7 @@ function renderProducentDetail(data) {
   if (data.artikelen.length === 0) {
     html += '<p class="empty">' + t('prNoLinkedProducts') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('colCategoryLabel') + '</th><th>' + t('colEan') + '</th></tr>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategoryLabel') + '</th><th>' + t('colEan') + '</th></tr>';
     data.artikelen.forEach(function (a) {
       html += '<tr><td><a class="product-link" data-ean="' + a.ean + '">' + escapeHtml(a.productnaam) + '</a></td><td>' + escapeHtml(a.categorie || '-') + '</td><td>' + a.ean + '</td></tr>';
     });
@@ -13222,6 +13398,8 @@ applyStaticTranslations();
 // opbouwen, vóór de route bepaald wordt hieronder -- de eerste showXxx()
 // die bootstrapRoute() aanroept, zet via setRoute() meteen de juiste
 // actieve link (zie updateSidebarActive()).
+// Standaardopmaak productlijsten (foto, naam, details), zie stapelNaamKolom().
+initStandaardLijstOpmaak();
 renderSidebar();
 // Dagelijkse automatische back-up, zie startDagelijkseBackup().
 setTimeout(startDagelijkseBackup, 3000);

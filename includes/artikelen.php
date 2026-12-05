@@ -245,6 +245,7 @@ function getProductList(): array {
             'ean' => $ean,
             'naam' => $artikel['productnaam'],
             'categorie' => $artikel['categorie'] ?: '',
+            'besteltype' => $artikel['besteltype'] ?? '',
             'producent' => $artikel['producent'] ?: '',
             // Levensstatus van het artikel zelf (Actief/Niet
             // leverbaar/Niet meer in gebruik) -- puur informatief, deze

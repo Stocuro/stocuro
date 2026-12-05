@@ -60,6 +60,26 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.76 — Order type visible in the overviews; readable product names.** Stock, Products,
+  Refill, Overview and Availability show the order type (Automatic / Manual /
+  One-off) as a coloured badge. The product list can also be filtered on order
+  type, and the stock search matches it. In these overviews and in Orders the
+  product name now sits on its own full-width line, with the details on the
+  line below, so long names stay readable. A larger product photo sits at the
+  front of each row, spanning both lines (new endpoint `api/product_fotos.php`
+  supplies the photos for Orders). The product list of a cabinet under
+  Locations uses the same layout and shows the order type too. The layout is
+  now the standard for every product list: a table only needs the class
+  `naam-boven`; a MutationObserver on `#content` applies it and fills in
+  missing photos. Also applied to Tasks, Expiry dates, Lot tracking, Expiry
+  focus, Usage, Trends, Min/Max advice, Relocation advice, Category detail
+  (now without price/value), News, Manufacturer detail, one-off order items
+  and the count/inventory screens. Refill no longer lists Manual or
+  One-off products that the warehouse does not have: those need ordering, so
+  Refill shows how many there are with a button to Orders. Price and value
+  columns are gone from the list overviews (Stock, Products, Overview,
+  Availability) for every account; the product page shows prices for every
+  account, including the shared scan account.
 - **v1.0.75 — Inventory: products kept in more than one cabinet.** When an
   inventory scans a product whose fixed cabinet is another cabinet in the same
   location, that cabinet stays the fixed cabinet and the scanned quantity is

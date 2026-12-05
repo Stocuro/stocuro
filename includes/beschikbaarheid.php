@@ -104,6 +104,8 @@ function getBeschikbaarheid(): array {
             'ean' => $ean,
             'naam' => $artikel['productnaam'],
             'categorie' => $artikel['categorie'] ?: '',
+            'besteltype' => $artikel['besteltype'] ?? '',
+            'foto' => artikelFotoUri($artikel),
             'producent' => $artikel['producent'] ?: '',
             'status' => $artikel['status'] ?? 'Actief', // levensstatus artikel (Actief/Niet leverbaar/Niet meer in gebruik)
             'voorraadStatus' => $agg['status'], // status van de VOORRAAD (LEEG/LAAG/OK/HOOG)
