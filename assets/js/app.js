@@ -711,7 +711,7 @@ const TRANSLATIONS = {
     ivColNieuweMax: 'New max',
     ivColMin: 'Min',
     ivOngeldig: 'Check the numbers: min and max must be 0 or more, and the min cannot be higher than the max.',
-    ivMinHint: 'Min: leave empty to keep the current min. 0 = refill to max as soon as anything is missing; higher = only refill once stock drops below the min.',
+    ivMinHint: 'Min: by default equal to the new max (it follows the max until you change the min yourself). Empty = keep the current min. 0 = refill to max as soon as anything is missing; higher = only refill once stock drops below the min.',
     ivColHuidigeKast: 'Current cabinet',
     ivAndereKast: 'moves from {kast}',
     ivNieuweArtikelen: 'New products (created on save, max = counted)',
@@ -1901,7 +1901,7 @@ const TRANSLATIONS = {
     ivColNieuweMax: 'Nieuwe max',
     ivColMin: 'Min',
     ivOngeldig: 'Controleer de aantallen: min en max moeten 0 of meer zijn, en de min mag niet hoger zijn dan de max.',
-    ivMinHint: 'Min: leeg laten = huidige min blijft staan. 0 = aanvullen tot max zodra er iets ontbreekt; hoger = pas aanvullen als de voorraad onder de min zakt.',
+    ivMinHint: 'Min: standaard gelijk aan de nieuwe max (volgt de max zolang je de min niet zelf aanpast). Leeg = huidige min blijft staan. 0 = aanvullen tot max zodra er iets ontbreekt; hoger = pas aanvullen als de voorraad onder de min zakt.',
     ivColHuidigeKast: 'Huidige kast',
     ivAndereKast: 'verhuist van {kast}',
     ivNieuweArtikelen: 'Nieuwe producten (worden bij opslaan aangemaakt, max = geteld)',
@@ -4750,7 +4750,9 @@ function renderInventarisatieControle(voorbeeld) {
       if (r.andereKast) kastCel = '<span class="kastlocatie-badge" style="background:#fff3cd;color:#856404;">⚠️ ' + escapeHtml(tf('ivAndereKast', { kast: r.huidigeKast })) + '</span>';
       html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + r.geteld + '</td><td>' + r.huidigeMax + '</td>'
         + '<td><input type="number" min="0" step="1" class="iv-max" data-ean="' + escapeAttr(r.ean) + '" value="' + r.geteld + '" style="width:5rem;"></td>'
-        + '<td><input type="number" min="0" step="1" class="iv-min" data-ean="' + escapeAttr(r.ean) + '" placeholder="' + r.huidigeMin + '" style="width:5rem;"></td>'
+        // Nieuwe min standaard = nieuwe max (= getelde aantal); volgt de
+        // max tot de min zelf wordt aangepast, zie de listeners hieronder.
+        + '<td><input type="number" min="0" step="1" class="iv-min" data-ean="' + escapeAttr(r.ean) + '" value="' + r.geteld + '" placeholder="' + r.huidigeMin + '" style="width:5rem;"></td>'
         + '<td>' + kastCel + '</td></tr>';
     });
     html += '</table>';
@@ -4785,6 +4787,17 @@ function renderInventarisatieControle(voorbeeld) {
     + '<button class="edit-save" id="ivOpslaan"' + (voorbeeld.regels.length === 0 && voorbeeld.nieuweArtikelen.length === 0 ? ' disabled' : '') + '>' + t('ivOpslaan') + '</button></div>';
 
   document.getElementById('content').innerHTML = html;
+
+  // Min volgt de max zolang de min niet met de hand is gewijzigd.
+  document.querySelectorAll('.iv-min').forEach(function (inp) {
+    inp.addEventListener('input', function () { inp.dataset.handmatig = '1'; });
+  });
+  document.querySelectorAll('.iv-max').forEach(function (inp) {
+    inp.addEventListener('input', function () {
+      const minInp = document.querySelector('.iv-min[data-ean="' + inp.getAttribute('data-ean') + '"]');
+      if (minInp && minInp.dataset.handmatig !== '1') minInp.value = inp.value;
+    });
+  });
 
   document.getElementById('ivTerug').addEventListener('click', function () {
     const bewaard = inventarisatieStaat;

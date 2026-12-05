@@ -13,7 +13,9 @@
  *     stond wordt "verhuisd" -- de controlestap waarschuwt daarvoor);
  *   - de max = het getelde aantal, tenzij in de controlestap aangepast.
  * De min wordt alleen gezet als die in de controlestap is ingevuld (leeg =
- * huidige min blijft staan), zie locatieHeeftGat() in voorraad.php.
+ * huidige min blijft staan), zie locatieHeeftGat() in voorraad.php. Het
+ * min-veld staat in de controlestap standaard op de nieuwe max en volgt
+ * die tot de beheerder de min zelf aanpast (v1.0.73).
  *
  * Twee stappen, zelfde scanblok:
  *   1. inventarisatieVoorbeeld(): niets opslaan, alleen tonen wat er zou

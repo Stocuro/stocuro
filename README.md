@@ -60,6 +60,10 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.73 — Inventory: new min defaults to the new max.** In the review
+  step of a cabinet inventory, the min field is pre-filled with the new max
+  (the counted quantity) and follows it while you adjust the max, until you
+  change the min yourself. Emptying the field still keeps the current min.
 - **v1.0.72 — Larger backup uploads in Docker.** The Docker image raises
   PHP's upload limit from 2 MB to 64 MB, so a backup (a few MB gzipped) can
   be uploaded under Beheer -> Back-ups and restored. Rebuild the image once:
