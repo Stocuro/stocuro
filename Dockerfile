@@ -36,4 +36,14 @@ RUN { \
     } > /etc/apache2/conf-available/stocuro-htaccess.conf \
     && a2enconf stocuro-htaccess
 
+# Upload limit: PHP's default is 2M, but a Stocuro backup (Beheer ->
+# Back-ups -> uploaden) is a few MB gzipped and grows with the data and the
+# stored product photos. Restoring streams the file (gzopen), so memory is
+# not the bottleneck -- only the upload size is. post_max_size must be at
+# least upload_max_filesize, plus room for the other form fields.
+RUN { \
+      echo 'upload_max_filesize = 64M'; \
+      echo 'post_max_size = 70M'; \
+    } > /usr/local/etc/php/conf.d/stocuro-uploads.ini
+
 WORKDIR /var/www/html

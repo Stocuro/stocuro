@@ -60,6 +60,10 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.72 — Larger backup uploads in Docker.** The Docker image raises
+  PHP's upload limit from 2 MB to 64 MB, so a backup (a few MB gzipped) can
+  be uploaded under Beheer -> Back-ups and restored. Rebuild the image once:
+  `docker compose up -d --build`.
 - **v1.0.71 — Units per internal logistics code.** An internal code (e.g. the
   hospital warehouse's article number) can stand for a box or pack instead of
   a single unit. The new field "Units per internal code" next to the internal

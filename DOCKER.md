@@ -80,8 +80,8 @@ Identical in spirit to the FTP update path:
    etc., but leaves `config/database.local.php`, `config/instance.local.php`,
    `install.lock`, and `uploads/` alone, since those aren't part of the
    release zip.
-2. If the `Dockerfile` itself changed (rare — only if a new PHP
-   extension is needed), rebuild: `docker compose up -d --build`.
+2. If the `Dockerfile` itself changed (rare — a new PHP extension or
+   PHP setting, e.g. the upload limit in v1.0.72), rebuild: `docker compose up -d --build`.
    Otherwise a plain `docker compose up -d` (or nothing at all — PHP is
    interpreted, changes to `.php` files take effect on the next request)
    is enough.
@@ -117,8 +117,10 @@ tables and only then swaps them in at once — if anything goes wrong while
 loading, the current data is untouched. Saving is blocked for those few
 seconds, and database migrations run afterwards so an older backup works
 with the current version. A backup downloaded earlier (e.g. before moving
-to a new server) can be uploaded on that screen and then restored;
-mind the hosting's upload size limit.
+to a new server) can be uploaded on that screen and then restored. The
+Docker image raises PHP's upload limit to 64 MB for this (PHP's default is
+2 MB, smaller than a typical backup); on shared hosting, mind the hosting's
+upload size limit.
 
 Without the admin panel, a backup (gzipped SQL) can also be restored with:
 
