@@ -712,6 +712,9 @@ const TRANSLATIONS = {
     ivColMin: 'Min',
     ivOngeldig: 'Check the numbers: min and max must be 0 or more, and the min cannot be higher than the max.',
     ivMinHint: 'Min: by default equal to the new max (it follows the max until you change the min yourself). Empty = keep the current min. 0 = refill to max as soon as anything is missing; higher = only refill once stock drops below the min.',
+    ivAanvullen: 'Add to an earlier inventory of this cabinet (e.g. the bottom shelves)',
+    ivAanvullenUitleg: 'For a cabinet you do in parts. Products already in this cabinet: the scanned quantity is added to the current stock and max. Products of this cabinet you do not scan stay untouched. Products not yet in this cabinet are counted as usual.',
+    ivAanvullenHint: 'Adding to an earlier inventory: for products already in this cabinet, "counted" = current stock + scanned now. Products of this cabinet that were not scanned stay untouched.',
     ivColHuidigeKast: 'Current cabinet',
     ivAndereKast: 'moves from {kast}',
     ivNieuweArtikelen: 'New products (created on save, max = counted)',
@@ -1902,6 +1905,9 @@ const TRANSLATIONS = {
     ivColMin: 'Min',
     ivOngeldig: 'Controleer de aantallen: min en max moeten 0 of meer zijn, en de min mag niet hoger zijn dan de max.',
     ivMinHint: 'Min: standaard gelijk aan de nieuwe max (volgt de max zolang je de min niet zelf aanpast). Leeg = huidige min blijft staan. 0 = aanvullen tot max zodra er iets ontbreekt; hoger = pas aanvullen als de voorraad onder de min zakt.',
+    ivAanvullen: 'Aanvullen op een eerdere inventarisatie van deze kast (bv. de onderste planken)',
+    ivAanvullenUitleg: 'Voor een kast die je in delen doet. Producten die al in deze kast staan: het gescande aantal komt bij de huidige voorraad en max. Producten van deze kast die je niet scant, blijven ongemoeid. Producten die nog niet in deze kast staan, worden gewoon geteld.',
+    ivAanvullenHint: 'Aanvullen op een eerdere inventarisatie: bij producten die al in deze kast stonden is "geteld" = huidige voorraad + nu gescand. Niet-gescande producten van deze kast blijven ongemoeid.',
     ivColHuidigeKast: 'Huidige kast',
     ivAndereKast: 'verhuist van {kast}',
     ivNieuweArtikelen: 'Nieuwe producten (worden bij opslaan aangemaakt, max = geteld)',
@@ -4646,7 +4652,7 @@ function showInventarisatie(vorigeLocatie) {
 function renderInventarisatieForm(locRows, startLocatie) {
   const locaties = actieveLocatieNamen(locRows || []);
   const gekozen = startLocatie && locaties.indexOf(startLocatie) !== -1 ? startLocatie : locaties[0];
-  inventarisatieStaat = { locRows: locRows, locatie: gekozen, kast: '', gs1: '', omschrijvingen: {}, lotInvoer: {} };
+  inventarisatieStaat = { locRows: locRows, locatie: gekozen, kast: '', gs1: '', omschrijvingen: {}, lotInvoer: {}, aanvullen: false };
 
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('ivTitel') + '</h2>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
@@ -4654,6 +4660,9 @@ function renderInventarisatieForm(locRows, startLocatie) {
   html += '<div class="form-group" id="ivKastGroep"><label>' + t('ivKastLabel') + '</label><div id="ivKastPaneel"></div>'
     + '<div style="margin-top:0.5rem;"><label for="ivNieuweKast" style="display:inline;font-weight:normal;">' + t('ivNieuweKast') + '</label> '
     + '<input type="text" id="ivNieuweKast" maxlength="100" placeholder="' + escapeAttr(t('ivNieuweKastPlaceholder')) + '" style="width:12rem;"></div></div>';
+  // Aanvullen (v1.0.74): kast in delen inventariseren.
+  html += '<div class="form-group"><label style="font-weight:normal;"><input type="checkbox" id="ivAanvullen"> ' + t('ivAanvullen') + '</label>'
+    + '<p class="form-hint">' + t('ivAanvullenUitleg') + '</p></div>';
   html += '<p class="form-hint">' + t('ivScanHint') + '</p>';
   html += '<div class="form-group"><label>' + t('tlScansLabel') + '</label><textarea id="ivGs1" rows="10" placeholder="Scan hier..."></textarea><div id="ivGs1Hint" class="gs1-hint" style="display:none;"></div></div>';
   html += '<div id="onbekendPaneel"></div>';
@@ -4702,6 +4711,7 @@ function renderInventarisatieForm(locRows, startLocatie) {
     const nieuweKast = document.getElementById('ivNieuweKast').value.trim();
     if (nieuweKast !== '') staat.kast = nieuweKast;
     staat.gs1 = document.getElementById('ivGs1').value;
+    staat.aanvullen = document.getElementById('ivAanvullen').checked;
     staat.omschrijvingen = omschrijvingen || {};
     if (!staat.kast) {
       errorEl.textContent = t('ivKiesKast');
@@ -4711,7 +4721,7 @@ function renderInventarisatieForm(locRows, startLocatie) {
     btn.disabled = true;
     apiPost('api/inventarisatie.php', {
       actie: 'voorbeeld', locatie: staat.locatie, kastlocatie: staat.kast,
-      gs1_raw: staat.gs1, omschrijvingen: staat.omschrijvingen,
+      gs1_raw: staat.gs1, omschrijvingen: staat.omschrijvingen, aanvullen: staat.aanvullen,
     }, function (result) {
       btn.disabled = false;
       if (result.onbekend) {
@@ -4738,6 +4748,7 @@ function renderInventarisatieControle(voorbeeld) {
   html += '<div class="section-title">' + t('ivControleTitel') + '</div>';
   html += '<p class="form-hint">' + t('ivControleHint') + '</p>';
   html += '<p class="form-hint">' + t('ivMinHint') + '</p>';
+  if (voorbeeld.aanvullen) html += '<p class="form-hint" style="color:#856404;"><b>' + t('ivAanvullenHint') + '</b></p>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
 
   if (voorbeeld.regels.length === 0 && voorbeeld.nieuweArtikelen.length === 0) {
@@ -4748,7 +4759,9 @@ function renderInventarisatieControle(voorbeeld) {
     voorbeeld.regels.forEach(function (r) {
       let kastCel = escapeHtml(r.huidigeKast || '-');
       if (r.andereKast) kastCel = '<span class="kastlocatie-badge" style="background:#fff3cd;color:#856404;">⚠️ ' + escapeHtml(tf('ivAndereKast', { kast: r.huidigeKast })) + '</span>';
-      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + r.geteld + '</td><td>' + r.huidigeMax + '</td>'
+      // Aanvullen: "huidig + gescand = totaal" laten zien.
+      const geteldCel = r.opgeteld ? Math.max(0, r.systeemVoorraad) + ' + ' + r.bijgescand + ' = <b>' + r.geteld + '</b>' : String(r.geteld);
+      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + geteldCel + '</td><td>' + r.huidigeMax + '</td>'
         + '<td><input type="number" min="0" step="1" class="iv-max" data-ean="' + escapeAttr(r.ean) + '" value="' + r.geteld + '" style="width:5rem;"></td>'
         // Nieuwe min standaard = nieuwe max (= getelde aantal); volgt de
         // max tot de min zelf wordt aangepast, zie de listeners hieronder.
@@ -4806,6 +4819,8 @@ function renderInventarisatieControle(voorbeeld) {
     inventarisatieStaat.kast = bewaard.kast;
     document.getElementById('ivGs1').value = bewaard.gs1;
     if (bewaard.kast) document.getElementById('ivNieuweKast').value = bewaard.kast;
+    inventarisatieStaat.aanvullen = bewaard.aanvullen;
+    document.getElementById('ivAanvullen').checked = !!bewaard.aanvullen;
   });
 
   const btn = document.getElementById('ivOpslaan');
@@ -4835,7 +4850,7 @@ function renderInventarisatieControle(voorbeeld) {
     btn.disabled = true;
     apiPost('api/inventarisatie.php', {
       actie: 'verwerk', locatie: staat.locatie, kastlocatie: staat.kast, gs1_raw: staat.gs1,
-      omschrijvingen: staat.omschrijvingen, lot_invoer: lotInvoer || {}, max: max, min: min, weghalen: weghalen,
+      omschrijvingen: staat.omschrijvingen, lot_invoer: lotInvoer || {}, max: max, min: min, weghalen: weghalen, aanvullen: staat.aanvullen,
     }, function (result) {
       if (result.lotOntbrekend) {
         btn.disabled = false;

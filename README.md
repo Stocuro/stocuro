@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.74 — Inventory in parts ("add to an earlier inventory").** A large
+  cabinet no longer has to be done in one go. With the new checkbox, products
+  already in the cabinet get the scanned quantity added to their current stock
+  and max (shown as "current + scanned = total"), products of the cabinet that
+  are not scanned stay untouched (no "not found", nothing booked away), and
+  products not yet in the cabinet are counted as usual.
 - **v1.0.73 — Inventory: new min defaults to the new max.** In the review
   step of a cabinet inventory, the min field is pre-filled with the new max
   (the counted quantity) and follows it while you adjust the max, until you

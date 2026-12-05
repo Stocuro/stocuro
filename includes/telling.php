@@ -147,8 +147,17 @@ function tellingLotSleutel(string $ean, ?string $lot, ?string $vervaldatumSql): 
  *
  * $opmerkingBron: alleen de tekst in de opmerking van de correctieboeking
  * ('Kastcontrole' of 'Inventarisatie', zie includes/inventarisatie.php).
+ *
+ * $aanvulEans (v1.0.74, Inventarisatie "aanvullen"): null = gewone telling.
+ * Anders een set ean => true van producten die vóór deze ronde al in deze
+ * kast stonden. Hun bestaande systeemvoorraad telt dan mee als "al geteld"
+ * (geteld = systeem + gescand), zodat een kast in delen geïnventariseerd
+ * kan worden: gescande aantallen komen erbij, niet-gescande producten van
+ * de kast blijven ongemoeid (verschil 0). Producten die nog niet in deze
+ * kast stonden worden gewoon geteld (voorraad = gescand). Elke regel krijgt
+ * dan ook 'bijgescand' (alleen het nu gescande aantal).
  */
-function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = [], string $opmerkingBron = 'Kastcontrole'): array {
+function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = [], string $opmerkingBron = 'Kastcontrole', ?array $aanvulEans = null): array {
     if (!in_array($locatie, actieveLocatieNamen(), true)) {
         throw new RuntimeException('Onbekende of inactieve locatie');
     }
@@ -270,6 +279,22 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         $systeemPerLot[$sleutel] = ['ean' => $r['ean'], 'lot' => $r['lot'], 'vervaldatumSql' => $r['vervaldatum_sql'], 'aantal' => $r['huidig']];
     }
 
+    // Aanvullen (zie $aanvulEans in de docblock): bestaande voorraad van
+    // producten die al in deze kast stonden telt als al geteld.
+    $bijgescand = $geteld;
+    if ($aanvulEans !== null) {
+        foreach ($systeemPerLot as $sleutel => $s) {
+            if (!isset($aanvulEans[(string) $s['ean']])) continue;
+            if (!isset($geteldPerLot[$sleutel])) {
+                $geteldPerLot[$sleutel] = ['ean' => $s['ean'], 'lot' => $s['lot'], 'vervaldatumSql' => $s['vervaldatumSql'], 'aantal' => 0, 'gs1Raw' => null];
+            }
+            $geteldPerLot[$sleutel]['aantal'] += (int) $s['aantal'];
+        }
+        foreach ($systeem as $ean => $aantal) {
+            if (isset($aanvulEans[(string) $ean])) $geteld[$ean] = ($geteld[$ean] ?? 0) + max(0, (int) $aantal);
+        }
+    }
+
     // Elke EAN die óf systeemvoorraad had óf nu geteld is, moet
     // vergeleken worden -- niet alleen wat er gescand is (anders zou een
     // volledig ontbrekend artikel nooit als tekort geboekt worden).
@@ -299,10 +324,12 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         $geteldAantal = $geteld[$ean] ?? 0;
         $diff = $geteldAantal - $systeemAantal;
 
-        $regels[] = [
+        $regel = [
             'ean' => $ean, 'naam' => $artikel['productnaam'],
             'systeem' => $systeemAantal, 'geteld' => $geteldAantal, 'verschil' => $diff,
         ];
+        if ($aanvulEans !== null) $regel['bijgescand'] = $bijgescand[$ean] ?? 0;
+        $regels[] = $regel;
     }
 
     // De correctieboeking gebeurt nu

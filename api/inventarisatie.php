@@ -10,6 +10,8 @@
  * POST { actie: 'verwerk', locatie, kastlocatie, gs1_raw, omschrijvingen?,
  *        lot_invoer?, max: {ean: n}, min: {ean: n}, weghalen: [ean] }
  *      -> slaat kastlocatie/max op en boekt de voorraad
+ * Beide POST's: aanvullen: true = aanvullen op een eerdere inventarisatie
+ * van deze kast (zie includes/inventarisatie.php).
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/api_helpers.php';
@@ -33,6 +35,7 @@ $locatie = (string) ($body['locatie'] ?? '');
 $kastlocatie = isset($body['kastlocatie']) ? (string) $body['kastlocatie'] : null;
 $gs1Raw = (string) ($body['gs1_raw'] ?? '');
 $omschrijvingen = is_array($body['omschrijvingen'] ?? null) ? $body['omschrijvingen'] : [];
+$aanvullen = !empty($body['aanvullen']);
 
 if ($locatie === '' || trim($gs1Raw) === '') {
     http_response_code(400);
@@ -46,8 +49,8 @@ if (($body['actie'] ?? '') === 'verwerk') {
     $weghalen = is_array($body['weghalen'] ?? null) ? array_values($body['weghalen']) : [];
     $lotInvoer = is_array($body['lot_invoer'] ?? null) ? $body['lot_invoer'] : [];
     $min = is_array($body['min'] ?? null) ? $body['min'] : [];
-    apiTry(fn() => verwerkInventarisatie($locatie, $kastlocatie, $gs1Raw, $user['naam'], $omschrijvingen, $lotInvoer, $max, $weghalen, $min));
+    apiTry(fn() => verwerkInventarisatie($locatie, $kastlocatie, $gs1Raw, $user['naam'], $omschrijvingen, $lotInvoer, $max, $weghalen, $min, $aanvullen));
 }
 
 // Voorbeeld boekt niets: pas niet afdwingen, alleen pasregels eruit halen.
-apiTry(fn() => inventarisatieVoorbeeld($locatie, $kastlocatie, verwijderPasRegels($gs1Raw), $omschrijvingen));
+apiTry(fn() => inventarisatieVoorbeeld($locatie, $kastlocatie, verwijderPasRegels($gs1Raw), $omschrijvingen, $aanvullen));
