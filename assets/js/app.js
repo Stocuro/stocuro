@@ -62,6 +62,7 @@ const API_MAP = {
   // aparte actie (zie api/leaderboard.php).
   getPiccRotatie:                            { method: 'GET',  url: 'api/leaderboard.php', params: ['actie'] },
   getMinMaxAdviesOverzicht:                  { method: 'GET',  url: 'api/minmax_advies.php' },
+  getRapportage:                             { method: 'GET',  url: 'api/rapportage.php' },
   getVerplaatsAdviesOverzicht:               { method: 'GET',  url: 'api/verplaatsadvies.php' },
   applyMinMaxAdvies:                          { method: 'POST', url: 'api/minmax_advies.php', params: ['ean', 'locatie', 'min', 'max'] },
   // Voorstel negeren -- verdwijnt tot MINMAX_NEGEER_MAANDEN later.
@@ -406,6 +407,105 @@ const TRANSLATIONS = {
     bhTotalUnits: 'Total units',
     bhUsageDays: 'Usage (last {n}d)',
     managementCockpitTitle: '📊 Reporting',
+    rpTabOverzicht: 'Overview',
+    rpTabVoorraad: 'Stock',
+    rpTabVerbruik: 'Usage',
+    rpTabHoudbaarheid: 'Shelf life',
+    rpTabBestellingen: 'Orders',
+    rpTabDatakwaliteit: 'Data quality',
+    rpTabTeam: 'Team',
+    rpTabLicentie: 'Licence',
+    rpStand: 'As of {tijd}',
+    rpVernieuw: 'Refresh',
+    rpPrint: 'Print',
+    rpKpiVoorraadwaarde: 'Stock value',
+    rpKpiVoorraadSub: '{stuks} units · {producten} products',
+    rpKpiVervalrisico: 'Expiry risk (≤ 90 days)',
+    rpKpiVervalSub: '{verlopen} units expired · {binnen} within 90 days',
+    rpKpiTeBestellen: 'To order',
+    rpKpiTeBestellenSub: 'manual, below level',
+    rpKpiOpenBestellingen: 'Open orders',
+    rpKpiOudste: 'oldest open {n} days',
+    rpGeenOpen: 'nothing on its way',
+    rpKpiDatakwaliteit: 'Data quality',
+    rpKpiDqSub: '{compleet} of {totaal} products complete',
+    rpAandVerlopen: '{loten} lots are past their expiry date: {stuks} units, {waarde}.',
+    rpAandD30: '{loten} lots expire within 30 days: {stuks} units, {waarde}.',
+    rpAandLeeg: '{n} stock positions are completely empty.',
+    rpAandTeBestellen: '{n} products with order type Manual need to be ordered.',
+    rpAandLangOpen: '{n} orders have been open for more than 14 days.',
+    rpAandVerplaats: '{n} relocation advices: move stock that is about to expire to where it is used faster.',
+    rpAandPrijs: '{n} products have no price yet, so every value in this report is too low.',
+    rpBekijk: 'View',
+    rpNaarVoorraad: 'Go to Stock',
+    rpNaarBestellingen: 'Go to Orders',
+    rpAandachtTitel: 'Needs attention',
+    rpAandachtNiets: 'Nothing needs attention right now. 🎉',
+    rpWaardePerLocatie: 'Value per location',
+    rpTopCatMaand: 'Most used — {maand}',
+    rpOnderMinimum: 'Below level',
+    rpOnderMinSub: '{auto} automatic · {hand} manual',
+    rpLeegPosities: 'Empty positions',
+    rpLeegSub: 'product at 0 where it should be stocked',
+    rpPrijsWaarschuwing: '{n} products have no price yet; their stock counts as €0 here. See Data quality.',
+    rpWaardePerBesteltype: 'Value per order type',
+    rpWaardePerCategorie: 'Value per category',
+    rpDuursteProducten: 'Most valuable stock positions',
+    rpPerProcedure: 'Cost per procedure (last 90 days)',
+    rpProcSub: '{n} procedures · {per} per procedure',
+    rpGeenProcedures: 'None of the {n} units used in the last 90 days have a procedure or specialist. Fill those in when scanning usage to see the cost per procedure and per specialist here.',
+    rpZonderProcedure: '{n} units were used without a procedure and are not included here.',
+    rpPerSpecialist: 'Cost per specialist (last 90 days)',
+    rpOverDatum: 'Past expiry',
+    rpLotenStuks: '{loten} lots · {stuks} units',
+    rpBinnen30: 'Expires within 30 days',
+    rpBinnen90: 'Expires in 31–90 days',
+    rpAfgeboekt12: 'Written off (12 months)',
+    rpWaardePerTermijn: 'Stock value per expiry window',
+    rpTermijn_verlopen: 'Past expiry',
+    rpTermijn_d30: 'Within 30 days',
+    rpTermijn_d90: '31–90 days',
+    rpTermijn_d180: '3–6 months',
+    rpTermijn_d365: '6–12 months',
+    rpTermijn_langer: 'More than a year',
+    rpTermijn_geen: 'No expiry date',
+    rpBinnenkortTitel: 'Past expiry or within 90 days',
+    rpVerplaatsKnop: 'Relocation advice ({n})',
+    rpAfboekenKnop: 'Write off expired',
+    rpGeenBinnenkort: 'No lots past expiry or expiring within 90 days.',
+    rpColDagen: 'Days',
+    rpDagenGeleden: '{n} d past expiry',
+    rpOpenSub: '{stuks} units on the way · {waarde}',
+    rpDoorlooptijd: 'Average lead time',
+    rpDagen: '{n} days',
+    rpDoorloopSub: 'over {n} completed orders · longest {max} days',
+    rpDoorloopGeen: 'no completed orders yet',
+    rpEenmaligOpen: 'One-off orders',
+    rpEenmaligSub: 'not yet completed',
+    rpTeBestellenTitel: 'To order now (manual)',
+    rpNietsTeBestellen: 'Nothing needs to be ordered manually right now.',
+    rpOpenTitel: 'Open orders',
+    rpGeenOpenUitleg: 'There are no open orders. Once you order something via Orders, you will see here how long it has been on its way.',
+    rpColNogTeOntvangen: 'Still to receive',
+    rpDqHeroTitel: '{compleet} of the {totaal} active products are fully filled in',
+    rpDqHeroUitleg: 'Complete product data makes reporting, ordering and refilling reliable. Click a check to see the products.',
+    rpDqPerControle: 'Per check',
+    rpDqKlik: 'Click to show only these products',
+    rpDqTeDoen: '{n} to do',
+    rpDqHoudbaar: 'Shelf-life data is known for {n} of the {totaal} products. It fills itself once a product with an expiry date is received, so it does not count towards the score.',
+    rpDqLijstFilter: '{punt}: {n} products',
+    rpDqLijst: 'To improve ({n} products, most issues first)',
+    rpDqFilterUit: 'Click the check again to show all products.',
+    rpDqAllesGoed: 'All good.',
+    rpToonTop25: 'Show only the first 25',
+    rpScansMaand: 'Scans this month',
+    rpProceduresMaand: 'Procedures this month',
+    rpGeenProceduresTeam: 'No procedures with a specialist this month yet.',
+    rpNaarLeaderboard: 'Full leaderboard',
+    rpGebruikers: 'Users',
+    rpLicentieGeldig: 'Valid licence',
+    rpLicentieVrij: 'of which {n} free',
+    rpLicentieGeblokkeerd: 'Blocked',
     mcHint: 'The most important figures from Stock Value, Usage & Trends and Team & Performance combined on one page.',
     mcTopCategories: 'Highest-value categories',
     mcSeeFullValue: 'See full stock value',
@@ -1080,6 +1180,32 @@ const TRANSLATIONS = {
     // Usage trends
     trUsagePerMonth: 'Usage per month per category',
     trNoData: 'No usage data yet',
+    trTovMaand: 'vs {maand}',
+    trKpiVerbruik: 'Usage {maand}',
+    trStuks: 'units',
+    trKpiTopCategorie: 'Most used category',
+    trKpiVervallen: 'Expired write-offs',
+    trLaatste12: 'last 12 months',
+    trKpiBespaard: 'Used just in time',
+    trKpiBespaardSub: '≤ 90 days shelf life, last 12 months',
+    trPerMaand: 'Usage per month',
+    trEenMaand: 'Stocuro only has one month of usage so far ({maand}). The monthly trend appears here once a second month is added.',
+    trKlikMaand: 'Click a month to see its categories.',
+    trPerCategorie: 'Usage per category — {maand}',
+    trGeenVerbruikMaand: 'No usage in this month.',
+    trKlikDetail: 'Click for the products',
+    trTopProducten: 'Most used products (last 90 days)',
+    trGeenVerbruik90: 'No usage in the last 90 days.',
+    trCorrectiesTitel: 'Corrections and write-offs per month',
+    trCorrectiesHint: 'Cabinet count: what was found more (+) or less (−) than the system expected. Frequent shortages usually point to missed scans rather than stock actually disappearing. Click a number for the products.',
+    trColKcPlus: 'Count +',
+    trColKcMin: 'Count −',
+    trColVervallen: 'Expired',
+    trColBespaard: 'Used just in time',
+    trInventarisatieNoot: 'Inventories (setting up or recalibrating cabinets) are not included: {n} units were booked there as opening stock or correction.',
+    trSlowTeVroeg: 'Stocuro has been recording usage since {datum}, so almost everything still shows as a slow mover; this list becomes meaningful in {dagen} days.',
+    trToonAlle: 'Show all {n}',
+    trToonTop10: 'Show only the top 10',
     trDrillHint: 'Products that make up this figure.',
     trDrillNone: 'No products found for this selection.',
     colMonth: 'Month',
@@ -1624,6 +1750,105 @@ const TRANSLATIONS = {
     bhTotalUnits: 'Totaal stuks',
     bhUsageDays: 'Verbruik (laatste {n}d)',
     managementCockpitTitle: '📊 Rapportage',
+    rpTabOverzicht: 'Overzicht',
+    rpTabVoorraad: 'Voorraad',
+    rpTabVerbruik: 'Verbruik',
+    rpTabHoudbaarheid: 'Houdbaarheid',
+    rpTabBestellingen: 'Bestellingen',
+    rpTabDatakwaliteit: 'Datakwaliteit',
+    rpTabTeam: 'Team',
+    rpTabLicentie: 'Licentie',
+    rpStand: 'Stand van {tijd}',
+    rpVernieuw: 'Vernieuwen',
+    rpPrint: 'Afdrukken',
+    rpKpiVoorraadwaarde: 'Voorraadwaarde',
+    rpKpiVoorraadSub: '{stuks} stuks · {producten} producten',
+    rpKpiVervalrisico: 'Vervalrisico (≤ 90 dagen)',
+    rpKpiVervalSub: '{verlopen} stuks over de datum · {binnen} binnen 90 dagen',
+    rpKpiTeBestellen: 'Te bestellen',
+    rpKpiTeBestellenSub: 'handmatig, onder het niveau',
+    rpKpiOpenBestellingen: 'Open bestellingen',
+    rpKpiOudste: 'oudste {n} dagen open',
+    rpGeenOpen: 'niets onderweg',
+    rpKpiDatakwaliteit: 'Datakwaliteit',
+    rpKpiDqSub: '{compleet} van {totaal} producten compleet',
+    rpAandVerlopen: '{loten} loten liggen over de datum: {stuks} stuks, {waarde}.',
+    rpAandD30: '{loten} loten vervallen binnen 30 dagen: {stuks} stuks, {waarde}.',
+    rpAandLeeg: '{n} voorraadposities zijn helemaal leeg.',
+    rpAandTeBestellen: '{n} producten met besteltype Handmatig moeten besteld worden.',
+    rpAandLangOpen: '{n} bestellingen staan langer dan 14 dagen open.',
+    rpAandVerplaats: '{n} verplaatsadviezen: verplaats bijna vervallen voorraad naar waar hij sneller op gaat.',
+    rpAandPrijs: '{n} producten hebben nog geen prijs, waardoor alle waardes in deze rapportage te laag zijn.',
+    rpBekijk: 'Bekijk',
+    rpNaarVoorraad: 'Naar Voorraad',
+    rpNaarBestellingen: 'Naar Bestellingen',
+    rpAandachtTitel: 'Vraagt aandacht',
+    rpAandachtNiets: 'Niets dat nu aandacht vraagt. 🎉',
+    rpWaardePerLocatie: 'Waarde per locatie',
+    rpTopCatMaand: 'Meest verbruikt — {maand}',
+    rpOnderMinimum: 'Onder het niveau',
+    rpOnderMinSub: '{auto} automatisch · {hand} handmatig',
+    rpLeegPosities: 'Lege posities',
+    rpLeegSub: 'product op 0 terwijl het er hoort te liggen',
+    rpPrijsWaarschuwing: '{n} producten hebben nog geen prijs; hun voorraad telt hier als €0. Zie Datakwaliteit.',
+    rpWaardePerBesteltype: 'Waarde per besteltype',
+    rpWaardePerCategorie: 'Waarde per categorie',
+    rpDuursteProducten: 'Duurste voorraadposities',
+    rpPerProcedure: 'Kosten per procedure (laatste 90 dagen)',
+    rpProcSub: '{n} procedures · {per} per procedure',
+    rpGeenProcedures: 'Bij de {n} verbruikte stuks van de laatste 90 dagen is geen procedure of specialist ingevuld. Vul die in bij Verbruik scannen, dan zie je hier de kosten per procedure en per specialist.',
+    rpZonderProcedure: '{n} stuks zijn verbruikt zonder procedure en tellen hier niet mee.',
+    rpPerSpecialist: 'Kosten per specialist (laatste 90 dagen)',
+    rpOverDatum: 'Over de datum',
+    rpLotenStuks: '{loten} loten · {stuks} stuks',
+    rpBinnen30: 'Vervalt binnen 30 dagen',
+    rpBinnen90: 'Vervalt over 31–90 dagen',
+    rpAfgeboekt12: 'Afgeboekt (12 maanden)',
+    rpWaardePerTermijn: 'Voorraadwaarde per vervaltermijn',
+    rpTermijn_verlopen: 'Over de datum',
+    rpTermijn_d30: 'Binnen 30 dagen',
+    rpTermijn_d90: '31–90 dagen',
+    rpTermijn_d180: '3–6 maanden',
+    rpTermijn_d365: '6–12 maanden',
+    rpTermijn_langer: 'Langer dan een jaar',
+    rpTermijn_geen: 'Zonder vervaldatum',
+    rpBinnenkortTitel: 'Over de datum of binnen 90 dagen',
+    rpVerplaatsKnop: 'Verplaatsadvies ({n})',
+    rpAfboekenKnop: 'Vervallen afboeken',
+    rpGeenBinnenkort: 'Geen loten die over de datum zijn of binnen 90 dagen vervallen.',
+    rpColDagen: 'Dagen',
+    rpDagenGeleden: '{n} d over datum',
+    rpOpenSub: '{stuks} stuks onderweg · {waarde}',
+    rpDoorlooptijd: 'Gemiddelde levertijd',
+    rpDagen: '{n} dagen',
+    rpDoorloopSub: 'over {n} afgeronde bestellingen · langste {max} dagen',
+    rpDoorloopGeen: 'nog geen afgeronde bestellingen',
+    rpEenmaligOpen: 'Eenmalige bestellingen',
+    rpEenmaligSub: 'nog niet afgerond',
+    rpTeBestellenTitel: 'Nu te bestellen (handmatig)',
+    rpNietsTeBestellen: 'Er hoeft nu niets handmatig besteld te worden.',
+    rpOpenTitel: 'Open bestellingen',
+    rpGeenOpenUitleg: 'Er staan geen bestellingen open. Zodra je iets bestelt via Bestellingen, zie je hier hoe lang het onderweg is.',
+    rpColNogTeOntvangen: 'Nog te ontvangen',
+    rpDqHeroTitel: '{compleet} van de {totaal} actieve producten zijn volledig ingevuld',
+    rpDqHeroUitleg: 'Volledige productgegevens maken de rapportage, het bestellen en het aanvullen betrouwbaar. Klik op een controle om de producten te zien.',
+    rpDqPerControle: 'Per controle',
+    rpDqKlik: 'Klik om alleen deze producten te tonen',
+    rpDqTeDoen: '{n} te doen',
+    rpDqHoudbaar: 'Houdbaarheidsdata is bekend voor {n} van de {totaal} producten. Die vult zich vanzelf zodra een product met vervaldatum wordt ontvangen, en telt daarom niet mee in de score.',
+    rpDqLijstFilter: '{punt}: {n} producten',
+    rpDqLijst: 'Te verbeteren ({n} producten, meeste punten eerst)',
+    rpDqFilterUit: 'Klik nogmaals op de controle om alle producten te tonen.',
+    rpDqAllesGoed: 'Alles in orde.',
+    rpToonTop25: 'Toon alleen de eerste 25',
+    rpScansMaand: 'Scans deze maand',
+    rpProceduresMaand: 'Procedures deze maand',
+    rpGeenProceduresTeam: 'Nog geen procedures met een specialist deze maand.',
+    rpNaarLeaderboard: 'Volledig leaderboard',
+    rpGebruikers: 'Gebruikers',
+    rpLicentieGeldig: 'Geldige licentie',
+    rpLicentieVrij: 'waarvan {n} vrij',
+    rpLicentieGeblokkeerd: 'Geblokkeerd',
     mcHint: 'De belangrijkste cijfers uit Voorraadwaarde, Verbruik & Trends en Team & Prestaties samengevoegd op één pagina.',
     mcTopCategories: 'Categorieën met hoogste waarde',
     mcSeeFullValue: 'Bekijk volledige voorraadwaarde',
@@ -2238,6 +2463,32 @@ const TRANSLATIONS = {
 
     trUsagePerMonth: 'Verbruik per maand per categorie',
     trNoData: 'Nog geen verbruiksdata',
+    trTovMaand: 't.o.v. {maand}',
+    trKpiVerbruik: 'Verbruik {maand}',
+    trStuks: 'stuks',
+    trKpiTopCategorie: 'Meest gebruikte categorie',
+    trKpiVervallen: 'Vervallen afgeboekt',
+    trLaatste12: 'laatste 12 maanden',
+    trKpiBespaard: 'Net op tijd gebruikt',
+    trKpiBespaardSub: '≤ 90 dagen houdbaar, laatste 12 maanden',
+    trPerMaand: 'Verbruik per maand',
+    trEenMaand: 'Stocuro heeft nog maar één maand verbruik ({maand}). De trend per maand verschijnt hier zodra er een tweede maand bij komt.',
+    trKlikMaand: 'Klik op een maand om de categorieën van die maand te zien.',
+    trPerCategorie: 'Verbruik per categorie — {maand}',
+    trGeenVerbruikMaand: 'Geen verbruik in deze maand.',
+    trKlikDetail: 'Klik voor de producten',
+    trTopProducten: 'Meest gebruikte producten (laatste 90 dagen)',
+    trGeenVerbruik90: 'Geen verbruik in de laatste 90 dagen.',
+    trCorrectiesTitel: 'Correcties en afboekingen per maand',
+    trCorrectiesHint: 'Kastcontrole: wat er bij een telling meer (+) of minder (−) lag dan het systeem dacht. Veel tekorten wijzen eerder op gemiste scans dan op echt verdwenen voorraad. Klik op een getal voor de producten.',
+    trColKcPlus: 'Kastcontrole +',
+    trColKcMin: 'Kastcontrole −',
+    trColVervallen: 'Vervallen',
+    trColBespaard: 'Net op tijd gebruikt',
+    trInventarisatieNoot: 'Inventarisaties (kasten inrichten of herijken) tellen hier niet mee: daarbij is {n} stuks als beginvoorraad of correctie geboekt.',
+    trSlowTeVroeg: 'Stocuro registreert verbruik sinds {datum}. Bijna alles staat daarom nog als langzame loper; deze lijst zegt pas echt iets over {dagen} dagen.',
+    trToonAlle: 'Toon alle {n}',
+    trToonTop10: 'Toon alleen de top 10',
     trDrillHint: 'Producten waaruit dit getal is opgebouwd.',
     trDrillNone: 'Geen producten gevonden voor deze selectie.',
     colMonth: 'Maand',
@@ -6319,10 +6570,12 @@ const VOORRAAD_TABEL_FILTERS = [
   ['verplaats', 'vtFilterVerplaats', function (r) { return r.verplaatsAdvies !== null; }],
 ];
 
-function showVoorraad() {
+function showVoorraad(startFilter) {
   setRoute('voorraad');
   currentPage = 'voorraad';
-  voorraadTabelFilter = 'alles';
+  // startFilter (v1.0.77): bv. 'leeg' vanuit Rapportage. Als event-handler
+  // krijgt deze functie een Event mee -- dan gewoon 'alles'.
+  voorraadTabelFilter = (typeof startFilter === 'string' && VOORRAAD_TABEL_FILTERS.some(function (f) { return f[0] === startFilter; })) ? startFilter : 'alles';
   voorraadTabelZoek = '';
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
   StocuroRun.withSuccessHandler(renderVoorraadTabel).getVoorraadTabel();
@@ -7017,200 +7270,431 @@ function renderBestellingenInhoud(heeftMijn) {
 // van tab), exact zoals de kolomtoggles op de Voorraad-megapagina dat
 // al deden.
 // =================================================================
-let rapportageDimensie = 'voorraad';
-const RAPPORTAGE_DIMENSIES = ['voorraad', 'verbruik', 'team', 'acties', 'licentie'];
+// =================================================================
+// RAPPORTAGE (v1.0.77, herzien). Eén sectie met tabbladen die elk een
+// volwaardig rapport zijn: Overzicht (kerncijfers + "vraagt aandacht"),
+// Voorraad, Verbruik, Houdbaarheid, Bestellingen, Datakwaliteit, Team en
+// (beheerder) Licentie. Alle cijfers komen in één aanroep uit
+// api/rapportage.php (includes/rapportage.php). Tegels en aandachtspunten
+// wisselen naar het tabblad binnen Rapportage; alleen een echte actie
+// (bestellen, product bewerken, verplaatsadvies) gaat naar het scherm waar
+// die actie hoort, met een duidelijk label. Tabbladwissel zonder her-fetch;
+// afdrukken via de printknop (alleen het actieve tabblad).
+// =================================================================
+let rapportageDimensie = 'overzicht';
+let rapportageData = null;
+let rapportageGebruikers = null;
+let rapportageDqFilter = '';
+let rapportageDqAlles = false;
+const RAPPORTAGE_TABS = [
+  ['overzicht', 'rpTabOverzicht', '📊'],
+  ['voorraad', 'rpTabVoorraad', '📦'],
+  ['verbruik', 'rpTabVerbruik', '📈'],
+  ['houdbaarheid', 'rpTabHoudbaarheid', '⏳'],
+  ['bestellingen', 'rpTabBestellingen', '🛒'],
+  ['datakwaliteit', 'rpTabDatakwaliteit', '✅'],
+  ['team', 'rpTabTeam', '👥'],
+  ['licentie', 'rpTabLicentie', '🔑'],
+];
+// Kleuren: één reeks = Stocuro-paars; vervaltermijnen = statuskleuren voor
+// de urgente termijnen, paars voor de rest; besteltype = de badge-tinten.
+const RP_KLEUR = { paars: '#667eea', kritiek: '#d93b3b', ernstig: '#e8730c', let: '#e0a100', grijs: '#b8bccb',
+  automatisch: '#4c74d9', handmatig: '#e8913a', eenmalig: '#8b5cc7' };
 
 function showManagementCockpit() {
   setRoute('management-cockpit');
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
-
   const magLicentie = !!(window.CURRENT_USER && window.CURRENT_USER.is_beheerder);
-  let voorraadwaarde = null, trends = null, leaderboard = null, picc = null;
-  let minmax = null, verplaatsadvies = null, afboekingen = null, gebruikersLicentie = null;
-  let nogTeLaden = 7 + (magLicentie ? 1 : 0);
-
-  function klaarAlsAlles() {
-    if (nogTeLaden > 0) return;
-    renderManagementCockpit({
-      voorraadwaarde: voorraadwaarde, trends: trends, leaderboard: leaderboard, picc: picc,
-      minmax: minmax, verplaatsadvies: verplaatsadvies, afboekingen: afboekingen,
-      magLicentie: magLicentie, gebruikersLicentie: gebruikersLicentie,
-    });
-  }
-
-  StocuroRun.withSuccessHandler(function (d) { voorraadwaarde = d; nogTeLaden--; klaarAlsAlles(); }).getVoorraadWaarde();
-  StocuroRun.withSuccessHandler(function (d) { trends = d; nogTeLaden--; klaarAlsAlles(); }).getVerbruiksTrends();
-  StocuroRun.withSuccessHandler(function (d) { leaderboard = d; nogTeLaden--; klaarAlsAlles(); }).getLeaderboardData('maand', '');
-  StocuroRun.withSuccessHandler(function (d) { picc = d; nogTeLaden--; klaarAlsAlles(); }).getPiccRotatie('picc_rotatie');
-  StocuroRun.withSuccessHandler(function (d) { minmax = d; nogTeLaden--; klaarAlsAlles(); }).getMinMaxAdviesOverzicht();
-  StocuroRun.withSuccessHandler(function (d) { verplaatsadvies = d; nogTeLaden--; klaarAlsAlles(); }).getVerplaatsAdviesOverzicht();
-  // '1j' (laatste jaar) i.p.v. 'totaal' --
-  // voor een rapportage-KPI is een jaartotaal betekenisvoller dan de hele
-  // historie sinds installatie; de drill-link opent gewoon de volledige
-  // Afboekingen-pagina, die zelf haar eigen periodefilter behoudt.
-  StocuroRun.withSuccessHandler(function (d) { afboekingen = d; nogTeLaden--; klaarAlsAlles(); }).getAfboekingenOverzicht('1j');
+  let nogTeLaden = magLicentie ? 2 : 1;
+  const klaar = function () { if (--nogTeLaden === 0) renderRapportage(); };
+  rapportageGebruikers = null;
+  StocuroRun.withSuccessHandler(function (d) { rapportageData = d; klaar(); })
+    .withFailureHandler(function (e) { rapportageData = { error: (e && e.message) || t('somethingWrong') }; klaar(); })
+    .getRapportage();
   if (magLicentie) {
-    // Geen StocuroRun-methode (zie
-    // showGebruikers()/laadHomeWidgets() hierboven), rechtstreeks fetch().
     fetch('api/gebruikers.php', { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
-      .then(function (d) { gebruikersLicentie = d; nogTeLaden--; klaarAlsAlles(); })
-      .catch(function () { nogTeLaden--; klaarAlsAlles(); });
+      .then(function (d) { rapportageGebruikers = d; klaar(); })
+      .catch(function () { klaar(); });
   }
 }
 
-function rapportageTabsHtml() {
-  const labels = {
-    voorraad: t('rpDimVoorraad'), verbruik: t('rpDimVerbruik'), team: t('rpDimTeam'),
-    acties: t('rpDimActies'), licentie: t('rpDimLicentie'),
-  };
-  let html = '<div style="margin: 0.5rem 0 1rem;">';
-  RAPPORTAGE_DIMENSIES.forEach(function (dim) {
-    if (dim === 'licentie' && !(window.CURRENT_USER && window.CURRENT_USER.is_beheerder)) return;
-    html += '<button type="button" class="hub-tab-btn rp-dim-btn' + (dim === rapportageDimensie ? ' active' : '') + '" data-dim="' + dim + '">' + labels[dim] + '</button>';
+function rpEuro(v) { return trendEuro(v); }
+function rpGetal(v) { return Math.round(v || 0).toLocaleString(CURRENT_LANG === 'en' ? 'en-GB' : 'nl-NL'); }
+
+function rpTegel(label, waarde, sub, doelTab, kleur) {
+  return '<div class="value-tile rp-tegel' + (doelTab ? ' value-tile-clickable" data-rp-tab="' + doelTab + '" tabindex="0" role="button' : '') + '">'
+    + '<div class="value-label">' + escapeHtml(label) + '</div>'
+    + '<div class="value-amount"' + (kleur ? ' style="color:' + kleur + '"' : '') + '>' + waarde + '</div>'
+    + (sub ? '<div class="value-sub">' + sub + '</div>' : '') + '</div>';
+}
+
+// Hoge gesegmenteerde balk (één geheel in delen) met legenda. delen: [{label, waarde, kleur, weergave}]
+function rpSegmentBalkHtml(delen) {
+  const totaal = delen.reduce(function (a, d) { return a + d.waarde; }, 0);
+  if (totaal <= 0) return '';
+  let balk = '<div class="rp-segment" role="img" aria-label="' + escapeAttr(delen.map(function (d) { return d.label + ': ' + d.weergave; }).join(', ')) + '">';
+  let legenda = '<div class="rp-legenda">';
+  delen.forEach(function (d) {
+    if (d.waarde <= 0) return;
+    const pct = d.waarde / totaal * 100;
+    balk += '<div class="rp-segment-deel" style="width:' + pct + '%;background:' + d.kleur + '" title="' + escapeAttr(d.label + ': ' + d.weergave + ' (' + Math.round(pct) + '%)') + '">'
+      + (pct >= 12 ? '<span>' + Math.round(pct) + '%</span>' : '') + '</div>';
+    legenda += '<span class="rp-legenda-item"><span class="rp-legenda-kleur" style="background:' + d.kleur + '"></span>' + escapeHtml(d.label) + ' <strong>' + d.weergave + '</strong></span>';
   });
+  return balk + '</div>' + legenda + '</div>';
+}
+
+function rpLeeg(tekst) { return '<p class="rp-leeg">' + escapeHtml(tekst) + '</p>'; }
+
+function renderRapportage() {
+  const d = rapportageData;
+  if (!d || d.error) {
+    document.getElementById('content').innerHTML = '<h2>' + t('managementCockpitTitle') + '</h2><p class="empty">' + escapeHtml((d && d.error) || t('somethingWrong')) + '</p>';
+    return;
+  }
+  const magLicentie = !!(window.CURRENT_USER && window.CURRENT_USER.is_beheerder);
+  let html = '<div class="rp-kop"><div><h2>' + t('managementCockpitTitle') + '</h2>'
+    + '<p class="form-hint">' + escapeHtml(tf('rpStand', { tijd: d.gegenereerdOp })) + '</p></div>'
+    + '<div class="rp-kop-acties"><button class="action-btn" id="rpVernieuw">↻ ' + t('rpVernieuw') + '</button> '
+    + '<button class="action-btn" id="rpPrint">🖨️ ' + t('rpPrint') + '</button></div></div>';
+  html += '<div class="rp-tabs">';
+  RAPPORTAGE_TABS.forEach(function (tab) {
+    if (tab[0] === 'licentie' && !magLicentie) return;
+    html += '<button type="button" class="hub-tab-btn rp-tab' + (tab[0] === rapportageDimensie ? ' active' : '') + '" data-rp-tab="' + tab[0] + '">' + tab[2] + ' ' + t(tab[1]) + '</button>';
+  });
+  html += '</div><div id="rpInhoud" class="rp-inhoud"></div>';
+  document.getElementById('content').innerHTML = html;
+  wire('rpVernieuw', showManagementCockpit);
+  wire('rpPrint', function () { window.print(); });
+  document.querySelectorAll('.rp-tabs .rp-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { rpNaarTab(this.getAttribute('data-rp-tab')); });
+  });
+  renderRapportageTab();
+}
+
+function rpNaarTab(tab) {
+  rapportageDimensie = tab;
+  document.querySelectorAll('.rp-tabs .rp-tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-rp-tab') === tab); });
+  renderRapportageTab();
+  const kop = document.querySelector('.rp-tabs');
+  if (kop && kop.getBoundingClientRect().top < 0) kop.scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderRapportageTab() {
+  const el = document.getElementById('rpInhoud');
+  if (!el) return;
+  const d = rapportageData;
+  const tab = rapportageDimensie;
+  if (tab === 'verbruik') {
+    el.innerHTML = '<div id="rpTrends"></div><div id="rpProcedures"></div>';
+    renderTrends(d.verbruik, document.getElementById('rpTrends'));
+    document.getElementById('rpProcedures').innerHTML = rpVerbruikProceduresHtml(d.verbruik);
+  } else {
+    const bouwers = { overzicht: rpOverzichtHtml, voorraad: rpVoorraadHtml, houdbaarheid: rpHoudbaarheidHtml,
+      bestellingen: rpBestellingenHtml, datakwaliteit: rpDatakwaliteitHtml, team: rpTeamHtml, licentie: rpLicentieHtml };
+    el.innerHTML = (bouwers[tab] || rpOverzichtHtml)(d);
+  }
+  stapelNaamKolom(el); // standaard lijstopmaak (foto, naam, details)
+  // Gedeelde bedrading binnen de inhoud.
+  el.querySelectorAll('[data-rp-tab]').forEach(function (t2) {
+    t2.addEventListener('click', function () { rpNaarTab(this.getAttribute('data-rp-tab')); });
+    t2.addEventListener('keydown', function (e) { if (e.key === 'Enter') rpNaarTab(this.getAttribute('data-rp-tab')); });
+  });
+  el.querySelectorAll('.product-link[data-ean]').forEach(function (a) {
+    if (a.dataset.rpGebonden || a.closest('#rpTrends')) return; // trends koppelt zijn eigen links
+    a.dataset.rpGebonden = '1';
+    a.addEventListener('click', function (e) { e.preventDefault(); showProductDetail(this.getAttribute('data-ean')); });
+  });
+  el.querySelectorAll('[data-rp-actie]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const actie = this.getAttribute('data-rp-actie');
+      if (actie === 'bestellingen') showBestellingen('teBestellen');
+      else if (actie === 'verplaatsadvies') showVerplaatsAdvies();
+      else if (actie === 'vervalafboeken') showVervalAfboeken();
+      else if (actie === 'leeg') showVoorraad('leeg');
+      else if (actie === 'leaderboard') showLeaderboard();
+      else if (actie === 'gebruikers') showGebruikers();
+      else if (actie === 'bewerk') showProductEdit(this.getAttribute('data-ean'));
+      else if (actie === 'bestel') openBestellingModal(this.getAttribute('data-ean'), this.getAttribute('data-naam'), this.getAttribute('data-aantal'));
+    });
+  });
+  el.querySelectorAll('.rp-dq-punt').forEach(function (r) {
+    r.addEventListener('click', function () {
+      const p = this.getAttribute('data-punt');
+      rapportageDqFilter = rapportageDqFilter === p ? '' : p;
+      renderRapportageTab();
+    });
+  });
+  const dqToggle = el.querySelector('#rpDqToggle');
+  if (dqToggle) dqToggle.addEventListener('click', function () { rapportageDqAlles = !rapportageDqAlles; renderRapportageTab(); });
+}
+
+// ---------- Overzicht ----------
+function rpOverzichtHtml(d) {
+  const v = d.voorraad, h = d.houdbaarheid, b = d.bestellingen, q = d.datakwaliteit;
+  const m = (d.verbruik.maanden || [])[0] || null;
+  const vorige = (d.verbruik.maanden || [])[1] || null;
+  const bucket = function (k) { return (h.buckets || []).find(function (x) { return x.sleutel === k; }) || { stuks: 0, waarde: 0, loten: 0 }; };
+  const verlopen = bucket('verlopen'), d30 = bucket('d30'), d90 = bucket('d90');
+  let delta = '';
+  if (m && vorige && vorige.waarde > 0) {
+    const pct = Math.round((m.waarde - vorige.waarde) / vorige.waarde * 100);
+    delta = ' · ' + (pct > 0 ? '+' : '') + pct + '% ' + tf('trTovMaand', { maand: trendMaandLabel(vorige.maand, true) });
+  }
+  const oudsteOpen = (b.open || []).reduce(function (a, o) { return Math.max(a, o.dagenOpen || 0); }, 0);
+  let html = '<div class="value-tiles rp-kpis">';
+  html += rpTegel(t('rpKpiVoorraadwaarde'), rpEuro(v.totaal), escapeHtml(tf('rpKpiVoorraadSub', { stuks: rpGetal(v.stuks), producten: v.producten })), 'voorraad');
+  html += rpTegel(m ? tf('trKpiVerbruik', { maand: trendMaandLabel(m.maand) }) : t('rpTabVerbruik'), m ? rpEuro(m.waarde) : '—', m ? escapeHtml(m.totaal + ' ' + t('trStuks') + delta) : '', 'verbruik');
+  html += rpTegel(t('rpKpiVervalrisico'), rpEuro(verlopen.waarde + d30.waarde + d90.waarde),
+    escapeHtml(tf('rpKpiVervalSub', { verlopen: verlopen.stuks, binnen: d30.stuks + d90.stuks })), 'houdbaarheid', verlopen.stuks > 0 ? RP_KLEUR.kritiek : null);
+  html += rpTegel(t('rpKpiTeBestellen'), String((b.teBestellen || []).length), escapeHtml(t('rpKpiTeBestellenSub')), 'bestellingen');
+  html += rpTegel(t('rpKpiOpenBestellingen'), String(b.openAantal), escapeHtml(b.openAantal ? tf('rpKpiOudste', { n: oudsteOpen }) : t('rpGeenOpen')), 'bestellingen');
+  html += rpTegel(t('rpKpiDatakwaliteit'), q.score + '%', escapeHtml(tf('rpKpiDqSub', { compleet: q.compleet, totaal: q.totaal })), 'datakwaliteit',
+    q.score >= 90 ? '#059669' : (q.score >= 70 ? RP_KLEUR.let : RP_KLEUR.ernstig));
+  html += '</div>';
+
+  // Vraagt aandacht: concrete punten, ernstigste eerst.
+  const punten = [];
+  const zonderPrijs = (q.perPunt || []).find(function (p) { return p.punt === 'prijs'; });
+  if (verlopen.loten > 0) punten.push(['kritiek', '⛔', tf('rpAandVerlopen', { loten: verlopen.loten, stuks: verlopen.stuks, waarde: rpEuro(verlopen.waarde) }), 'tab', 'houdbaarheid', t('rpBekijk')]);
+  if (d30.loten > 0) punten.push(['ernstig', '⚠️', tf('rpAandD30', { loten: d30.loten, stuks: d30.stuks, waarde: rpEuro(d30.waarde) }), 'tab', 'houdbaarheid', t('rpBekijk')]);
+  if (v.leeg > 0) punten.push(['ernstig', '📭', tf('rpAandLeeg', { n: v.leeg }), 'actie', 'leeg', t('rpNaarVoorraad')]);
+  if ((b.teBestellen || []).length > 0) punten.push(['let', '🛒', tf('rpAandTeBestellen', { n: b.teBestellen.length }), 'actie', 'bestellingen', t('rpNaarBestellingen')]);
+  if (b.langOpen > 0) punten.push(['let', '⏰', tf('rpAandLangOpen', { n: b.langOpen }), 'tab', 'bestellingen', t('rpBekijk')]);
+  if (h.verplaatsadviezen > 0) punten.push(['info', '🔁', tf('rpAandVerplaats', { n: h.verplaatsadviezen }), 'actie', 'verplaatsadvies', t('rpBekijk')]);
+  if (zonderPrijs && zonderPrijs.aantal > 0) punten.push(['info', '💶', tf('rpAandPrijs', { n: zonderPrijs.aantal }), 'tab', 'datakwaliteit', t('rpBekijk')]);
+  html += '<div class="section-title">' + t('rpAandachtTitel') + '</div>';
+  if (punten.length === 0) {
+    html += rpLeeg(t('rpAandachtNiets'));
+  } else {
+    html += '<div class="rp-aandacht">';
+    punten.forEach(function (p) {
+      const knop = p[3] === 'tab'
+        ? '<button class="action-btn" data-rp-tab="' + p[4] + '">' + p[5] + '</button>'
+        : '<button class="action-btn" data-rp-actie="' + p[4] + '">' + p[5] + ' →</button>';
+      html += '<div class="rp-aandacht-rij rp-' + p[0] + '"><span class="rp-aandacht-icoon">' + p[1] + '</span><span class="rp-aandacht-tekst">' + escapeHtml(p[2]) + '</span>' + knop + '</div>';
+    });
+    html += '</div>';
+  }
+
+  // Twee mini-overzichten naast elkaar.
+  html += '<div class="rp-twee">';
+  html += '<div><div class="section-title">' + t('rpWaardePerLocatie') + '</div>'
+    + trendBalkenHtml((v.perLocatie || []).map(function (l) { return { label: escapeHtml(l.naam), waarde: l.waarde, weergave: rpEuro(l.waarde), sub: rpGetal(l.stuks) + ' ' + t('trStuks') }; }), (v.perLocatie[0] || {}).waarde || 0) + '</div>';
+  const cats = m ? Object.keys(m.perCat || {}).sort(function (a, b2) { return m.perCat[b2] - m.perCat[a]; }).slice(0, 5) : [];
+  html += '<div><div class="section-title">' + (m ? escapeHtml(tf('rpTopCatMaand', { maand: trendMaandLabel(m.maand) })) : t('rpTabVerbruik')) + '</div>'
+    + (cats.length ? trendBalkenHtml(cats.map(function (c) { return { label: escapeHtml(c), waarde: m.perCat[c], sub: t('trStuks') }; }), m.perCat[cats[0]]) : rpLeeg(t('trNoData'))) + '</div>';
   html += '</div>';
   return html;
 }
 
-function renderManagementCockpit(d) {
-  const fout = d.voorraadwaarde.error || d.trends.error || d.leaderboard.error || d.picc.error
-    || d.minmax.error || d.verplaatsadvies.error || d.afboekingen.error || (d.gebruikersLicentie && d.gebruikersLicentie.error);
-  if (fout) {
-    document.getElementById('content').innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('errorLabel') + ': ' + fout + '</h2>';
-    wire('backBtn', goBack);
-    return;
-  }
+// ---------- Voorraad ----------
+function rpVoorraadHtml(d) {
+  const v = d.voorraad;
+  const onderMin = (v.onderMinimum.Automatisch || 0) + (v.onderMinimum.Handmatig || 0) + (v.onderMinimum.Eenmalig || 0);
+  let html = '<div class="value-tiles">';
+  html += rpTegel(t('rpKpiVoorraadwaarde'), rpEuro(v.totaal), escapeHtml(tf('rpKpiVoorraadSub', { stuks: rpGetal(v.stuks), producten: v.producten })));
+  html += rpTegel(t('rpOnderMinimum'), String(onderMin), escapeHtml(tf('rpOnderMinSub', { auto: v.onderMinimum.Automatisch || 0, hand: v.onderMinimum.Handmatig || 0 })));
+  html += rpTegel(t('rpLeegPosities'), String(v.leeg), escapeHtml(t('rpLeegSub')), null, v.leeg ? RP_KLEUR.ernstig : null);
+  html += '</div>';
+  const zonderPrijs = (d.datakwaliteit.perPunt || []).find(function (p) { return p.punt === 'prijs'; });
+  if (zonderPrijs && zonderPrijs.aantal) html += '<p class="form-hint tr-let-op">' + escapeHtml(tf('rpPrijsWaarschuwing', { n: zonderPrijs.aantal })) + '</p>';
 
-  let html = '<h2>' + t('managementCockpitTitle') + '</h2>';
-  html += '<p class="form-hint">' + t('mcHint') + '</p>';
-  html += rapportageTabsHtml();
+  html += '<div class="section-title">' + t('rpWaardePerBesteltype') + '</div>';
+  html += rpSegmentBalkHtml(['Automatisch', 'Handmatig', 'Eenmalig'].map(function (bt) {
+    return { label: orderTypeLabel(bt), waarde: v.perBesteltype[bt] || 0, weergave: rpEuro(v.perBesteltype[bt] || 0), kleur: RP_KLEUR[bt.toLowerCase()] };
+  }));
 
-  // -- Dimensie: Voorraad (Voorraadwaarde) --
-  html += '<div class="rp-dim-section" data-dim="voorraad" style="display:' + (rapportageDimensie === 'voorraad' ? 'block' : 'none') + ';">';
-  html += '<div class="value-tiles"><div class="value-tile"><div class="value-label">' + t('svTotalValue') + '</div><div class="value-amount">€' + d.voorraadwaarde.totaalAlles.toFixed(2) + '</div></div></div>';
-  const topCategorieen = Object.keys(d.voorraadwaarde.perCategorie)
-    .sort((a, b) => d.voorraadwaarde.perCategorie[b].waarde - d.voorraadwaarde.perCategorie[a].waarde)
-    .slice(0, 5);
-  html += '<div class="section-title">' + t('mcTopCategories') + '</div>';
-  html += '<table><tr><th>' + t('colCategory') + '</th><th>' + t('colValue') + '</th></tr>';
-  topCategorieen.forEach(function (cat) {
-    html += '<tr><td>' + escapeHtml(cat) + '</td><td><strong>€' + d.voorraadwaarde.perCategorie[cat].waarde.toFixed(2) + '</strong></td></tr>';
+  html += '<div class="rp-twee">';
+  html += '<div><div class="section-title">' + t('rpWaardePerLocatie') + '</div>'
+    + trendBalkenHtml(v.perLocatie.map(function (l) { return { label: escapeHtml(l.naam), waarde: l.waarde, weergave: rpEuro(l.waarde), sub: rpGetal(l.stuks) + ' ' + t('trStuks') }; }), (v.perLocatie[0] || {}).waarde || 0) + '</div>';
+  html += '<div><div class="section-title">' + t('rpWaardePerCategorie') + '</div>'
+    + trendBalkenHtml(v.perCategorie.filter(function (c) { return c.waarde > 0; }).map(function (c) { return { label: escapeHtml(c.naam), waarde: c.waarde, weergave: rpEuro(c.waarde) }; }), (v.perCategorie[0] || {}).waarde || 0) + '</div>';
+  html += '</div>';
+
+  html += '<div class="section-title">' + t('rpDuursteProducten') + '</div>';
+  html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colUnits') + '</th><th>' + t('colValue') + '</th></tr>';
+  v.topProducten.forEach(function (p) {
+    html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a></td><td>' + escapeHtml(p.categorie) + '</td><td>' + besteltypeBadgeHtml(p.besteltype) + '</td><td>' + p.stuks + '</td><td><strong>' + rpEuro(p.waarde) + '</strong></td></tr>';
   });
   html += '</table>';
-  html += '<p><a class="mc-drill-link" id="mcNaarVoorraadwaarde">' + t('mcSeeFullValue') + ' →</a></p>';
-  html += '</div>';
+  return html;
+}
 
-  // -- Dimensie: Verbruik & Trends (laatste beschikbare maand) --
-  html += '<div class="rp-dim-section" data-dim="verbruik" style="display:' + (rapportageDimensie === 'verbruik' ? 'block' : 'none') + ';">';
-  const laatsteMaand = d.trends.maanden.length ? d.trends.maanden[d.trends.maanden.length - 1] : null;
-  const laatsteAfboeking = d.trends.afboekingenTrend.length ? d.trends.afboekingenTrend[d.trends.afboekingenTrend.length - 1] : null;
-  const laatsteBesparing = d.trends.besparing.length ? d.trends.besparing[d.trends.besparing.length - 1] : null;
-  html += '<div class="section-title">' + tf('mcLatestMonth', { maand: laatsteMaand ? laatsteMaand.maand : '-' }) + '</div>';
-  html += '<div class="value-tiles">';
-  html += '<div class="value-tile"><div class="value-label">' + t('mcUsageTotal') + '</div><div class="value-amount">' + (laatsteMaand ? laatsteMaand.totaal : 0) + '</div></div>';
-  html += '<div class="value-tile"><div class="value-label">' + t('trWriteOffsTitle') + '</div><div class="value-amount">€' + (laatsteAfboeking ? laatsteAfboeking.waarde.toFixed(2) : '0.00') + '</div></div>';
-  html += '<div class="value-tile"><div class="value-label">' + t('trSavingsTitle') + '</div><div class="value-amount" style="color:#059669;">€' + (laatsteBesparing ? laatsteBesparing.totaalWaarde.toFixed(2) : '0.00') + '</div></div>';
-  html += '</div>';
-  // Mini-trend van de laatste 3 maanden
-  // (i.p.v. enkel de laatste maand) -- hergebruikt exact dezelfde
-  // trends.maanden-array, alleen de laatste 3 elementen i.p.v. 1.
-  const laatste3 = d.trends.maanden.slice(-3);
-  if (laatste3.length > 0) {
-    html += '<table><tr><th>' + t('colMonth') + '</th><th>' + t('colTotal') + '</th></tr>';
-    laatste3.forEach(function (m) {
-      html += '<tr><td>' + escapeHtml(m.maand) + '</td><td><strong>' + m.totaal + '</strong></td></tr>';
-    });
-    html += '</table>';
-  }
-  html += '<p><a class="mc-drill-link" id="mcNaarTrends">' + t('mcSeeFullTrends') + ' →</a></p>';
-  html += '</div>';
-
-  // -- Dimensie: Team & Prestaties (top scans deze maand + PICC-rotatie) --
-  html += '<div class="rp-dim-section" data-dim="team" style="display:' + (rapportageDimensie === 'team' ? 'block' : 'none') + ';">';
-  html += '<div class="section-title">' + t('mcTeamTitle') + '</div>';
-  if (d.leaderboard.scans.length === 0) {
-    html += '<p class="empty">' + t('lbNoScans') + '</p>';
+// ---------- Verbruik: per procedure / specialist (onder de trends) ----------
+function rpVerbruikProceduresHtml(u) {
+  let html = '<div class="section-title">' + t('rpPerProcedure') + '</div>';
+  const lijst = function (rijen) {
+    return trendBalkenHtml(rijen.map(function (r) {
+      return { label: escapeHtml(r.naam), waarde: r.waarde, weergave: rpEuro(r.waarde),
+        sub: escapeHtml(tf('rpProcSub', { n: r.procedures, per: rpEuro(r.perProcedure) })) };
+    }), (rijen[0] || {}).waarde || 0);
+  };
+  if ((u.perProcedure || []).length === 0) {
+    html += '<p class="form-hint tr-let-op">' + escapeHtml(tf('rpGeenProcedures', { n: u.zonderProcedure || 0 })) + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colName') + '</th><th>' + t('colCount') + '</th></tr>';
-    d.leaderboard.scans.slice(0, 5).forEach(function (r) {
-      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td><strong>' + r.aantal + '</strong></td></tr>';
+    html += lijst(u.perProcedure);
+    if (u.zonderProcedure) html += '<p class="form-hint">' + escapeHtml(tf('rpZonderProcedure', { n: u.zonderProcedure })) + '</p>';
+  }
+  if ((u.perSpecialist || []).length) {
+    html += '<div class="section-title">' + t('rpPerSpecialist') + '</div>' + lijst(u.perSpecialist);
+  }
+  return html;
+}
+
+// ---------- Houdbaarheid ----------
+function rpHoudbaarheidHtml(d) {
+  const h = d.houdbaarheid;
+  const bucket = function (k) { return (h.buckets || []).find(function (x) { return x.sleutel === k; }) || { stuks: 0, waarde: 0, loten: 0 }; };
+  const verlopen = bucket('verlopen'), d30 = bucket('d30'), d90 = bucket('d90');
+  const bespaard = (d.verbruik.besparing || []).reduce(function (a, m) { return a + m.totaalWaarde; }, 0);
+  let html = '<div class="value-tiles">';
+  html += rpTegel(t('rpOverDatum'), rpEuro(verlopen.waarde), escapeHtml(tf('rpLotenStuks', { loten: verlopen.loten, stuks: verlopen.stuks })), null, verlopen.stuks ? RP_KLEUR.kritiek : null);
+  html += rpTegel(t('rpBinnen30'), rpEuro(d30.waarde), escapeHtml(tf('rpLotenStuks', { loten: d30.loten, stuks: d30.stuks })), null, d30.stuks ? RP_KLEUR.ernstig : null);
+  html += rpTegel(t('rpBinnen90'), rpEuro(d90.waarde), escapeHtml(tf('rpLotenStuks', { loten: d90.loten, stuks: d90.stuks })));
+  html += rpTegel(t('rpAfgeboekt12'), rpEuro(h.afgeboekt12m.waarde), escapeHtml(h.afgeboekt12m.stuks + ' ' + t('trStuks')));
+  html += rpTegel(t('trKpiBespaard'), rpEuro(bespaard), escapeHtml(t('trKpiBespaardSub')), null, '#059669');
+  html += '</div>';
+
+  html += '<div class="section-title">' + t('rpWaardePerTermijn') + '</div>';
+  const kleuren = { verlopen: RP_KLEUR.kritiek, d30: RP_KLEUR.ernstig, d90: RP_KLEUR.let, d180: RP_KLEUR.paars, d365: RP_KLEUR.paars, langer: RP_KLEUR.paars };
+  const rijen = (h.buckets || []).map(function (b) {
+    return { label: escapeHtml(t('rpTermijn_' + b.sleutel)), waarde: b.waarde, weergave: rpEuro(b.waarde), kleur: kleuren[b.sleutel],
+      sub: escapeHtml(tf('rpLotenStuks', { loten: b.loten, stuks: b.stuks })) };
+  });
+  if (h.zonderDatum.stuks) rijen.push({ label: escapeHtml(t('rpTermijn_geen')), waarde: h.zonderDatum.waarde, weergave: rpEuro(h.zonderDatum.waarde), kleur: RP_KLEUR.grijs, sub: escapeHtml(h.zonderDatum.stuks + ' ' + t('trStuks')) });
+  html += trendBalkenHtml(rijen, Math.max.apply(null, rijen.map(function (r) { return r.waarde; }).concat([1])));
+
+  html += '<div class="section-title">' + t('rpBinnenkortTitel') + '</div>';
+  html += '<div class="rp-acties">'
+    + (h.verplaatsadviezen ? '<button class="action-btn" data-rp-actie="verplaatsadvies">🔁 ' + escapeHtml(tf('rpVerplaatsKnop', { n: h.verplaatsadviezen })) + ' →</button> ' : '')
+    + (heeftScherm('verval-afboeken') && verlopen.stuks ? '<button class="action-btn" data-rp-actie="vervalafboeken">🗑️ ' + t('rpAfboekenKnop') + ' →</button>' : '')
+    + '</div>';
+  if (!h.binnenkort.length) {
+    html += rpLeeg(t('rpGeenBinnenkort'));
+  } else {
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('rpColDagen') + '</th><th>' + t('colUnits') + '</th><th>' + t('colValue') + '</th></tr>';
+    h.binnenkort.forEach(function (l) {
+      const dagen = l.dagen < 0 ? '<span class="badge badge-leeg">' + escapeHtml(tf('rpDagenGeleden', { n: -l.dagen })) + '</span>' : '<strong>' + l.dagen + '</strong>';
+      html += '<tr class="' + (l.dagen < 0 ? 'critical' : '') + '"><td><a class="product-link" data-ean="' + escapeAttr(l.ean) + '">' + escapeHtml(l.naam) + '</a></td><td>' + escapeHtml(l.lot || '-') + '</td><td>' + escapeHtml(l.locatie) + '</td><td>' + escapeHtml(l.vervaldatum) + '</td><td>' + dagen + '</td><td>' + l.stuks + '</td><td>' + rpEuro(l.waarde) + '</td></tr>';
     });
     html += '</table>';
   }
-  // PICC "wie is aan de beurt" erbij --
-  // exact dezelfde weergave als de Home-widget (hwPiccTitle/hwAanDeBeurt/
-  // hwGeenPiccProcedures), nieuw voor deze pagina.
-  html += '<div class="section-title" style="margin-top:1rem;">' + t('hwPiccTitle') + '</div>';
-  html += piccRotatieHtml(d.picc);
-  html += '<p><a class="mc-drill-link" id="mcNaarTeam">' + t('mcSeeFullTeam') + ' →</a></p>';
+  return html;
+}
+
+// ---------- Bestellingen ----------
+function rpBestellingenHtml(d) {
+  const b = d.bestellingen;
+  const mag = ['bestellingen', 'bestellers', 'open-orders'].some(heeftScherm);
+  let html = '<div class="value-tiles">';
+  html += rpTegel(t('rpKpiTeBestellen'), String(b.teBestellen.length), escapeHtml(t('rpKpiTeBestellenSub')));
+  html += rpTegel(t('rpKpiOpenBestellingen'), String(b.openAantal), escapeHtml(b.openAantal ? tf('rpOpenSub', { stuks: b.teOntvangen, waarde: rpEuro(b.openWaarde) }) : t('rpGeenOpen')));
+  html += rpTegel(t('rpDoorlooptijd'), b.doorlooptijd.gemiddeld !== null ? escapeHtml(tf('rpDagen', { n: String(b.doorlooptijd.gemiddeld).replace('.', CURRENT_LANG === 'en' ? '.' : ',') })) : '—',
+    escapeHtml(b.doorlooptijd.orders ? tf('rpDoorloopSub', { n: b.doorlooptijd.orders, max: b.doorlooptijd.max }) : t('rpDoorloopGeen')));
+  html += rpTegel(t('rpEenmaligOpen'), String(b.eenmaligOpen), escapeHtml(t('rpEenmaligSub')));
   html += '</div>';
 
-  // -- Dimensie: Acties (nieuw) -- Min/Max-adviezen, Verplaatsadvies,
-  // Afboekingen laatste jaar, elk met een eigen drill-link. Zelfde
-  // "wat vraagt aandacht"-insteek als het vroegere Actiecentrum
-  //, maar dan als apart Rapportage-dimensie i.p.v. een
-  // los scherm.
-  html += '<div class="rp-dim-section" data-dim="acties" style="display:' + (rapportageDimensie === 'acties' ? 'block' : 'none') + ';">';
-  html += '<p class="form-hint">' + t('rpActiesHint') + '</p>';
-  const minmaxActioneel = d.minmax.filter(function (r) { return r.status !== 'onvoldoende_data'; }).length;
-  html += '<div class="value-tiles">';
-  html += '<div class="value-tile"><div class="value-label">' + t('minmaxAdvies') + '</div><div class="value-amount">' + minmaxActioneel + '</div></div>';
-  html += '<div class="value-tile"><div class="value-label">' + t('transferAdvice') + '</div><div class="value-amount">' + d.verplaatsadvies.length + '</div></div>';
-  html += '<div class="value-tile"><div class="value-label">' + t('rpAfboekingenVervallen') + '</div><div class="value-amount">' + d.afboekingen.vervallen.totaalAantal + '</div><div class="form-hint">€' + d.afboekingen.vervallen.totaalWaarde.toFixed(2) + '</div></div>';
-  html += '<div class="value-tile"><div class="value-label">' + t('rpAfboekingenTekort') + '</div><div class="value-amount">' + d.afboekingen.tekorten.totaalAantal + '</div><div class="form-hint">€' + d.afboekingen.tekorten.totaalWaarde.toFixed(2) + '</div></div>';
-  html += '</div>';
-  html += '<p>'
-    + '<a class="mc-drill-link" id="mcNaarMinMax">' + t('minmaxAdvies') + ' →</a> · '
-    + '<a class="mc-drill-link" id="mcNaarVerplaatsadvies">' + t('transferAdvice') + ' →</a> · '
-    + '<a class="mc-drill-link" id="mcNaarAfboekingen">' + t('writeOffs') + ' →</a>'
-    + '</p>';
-  html += '</div>';
-
-  // -- Dimensie: Licentie (beheerder-only, nieuw) -- zelfde aggregatie als
-  // de Home-widget (renderHomeWidgets(), zie de toelichting daar).
-  if (d.magLicentie) {
-    html += '<div class="rp-dim-section" data-dim="licentie" style="display:' + (rapportageDimensie === 'licentie' ? 'block' : 'none') + ';">';
-    const gl = (Array.isArray(d.gebruikersLicentie) ? d.gebruikersLicentie : []).filter(function (u) { return u.is_scanaccount != 1; });
-    const totaal = gl.length;
-    const vrij = gl.filter(function (u) { return u.licentieStatus && u.licentieStatus.vrij; }).length;
-    const geldig = gl.filter(function (u) { return u.licentieStatus && u.licentieStatus.ok && !u.licentieStatus.vrij; }).length;
-    const geblokkeerd = gl.filter(function (u) { return !u.licentieStatus || !u.licentieStatus.ok; }).length;
-    const anomalieAantal = (gl[0] && gl[0].licentieAnomalieAantal) || 0;
-    html += '<div class="value-tiles">';
-    html += '<div class="value-tile"><div class="value-label">' + tf('hwGebruikersTotaal', { n: totaal }) + '</div></div>';
-    html += '<div class="value-tile"><div class="value-label">' + tf('hwGebruikersLicentieGeldig', { n: vrij + geldig }) + '</div></div>';
-    html += '<div class="value-tile"><div class="value-label">' + tf('hwGebruikersLicentieGeblokkeerd', { n: geblokkeerd }) + '</div></div>';
-    html += '</div>';
-    if (anomalieAantal > 1) {
-      html += '<p class="empty" style="color:#b00020;">' + tf('guLicentieAnomalie', { aantal: anomalieAantal }) + '</p>';
-    }
-    html += '<p><a class="mc-drill-link" id="mcNaarGebruikers">' + t('hwNaarGebruikers') + ' →</a></p>';
-    html += '</div>';
+  html += '<div class="section-title">' + t('rpTeBestellenTitel') + '</div>';
+  if (!b.teBestellen.length) {
+    html += rpLeeg(t('rpNietsTeBestellen'));
+  } else {
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colTotalNeeded') + '</th><th>' + t('colOrderStatus') + '</th><th></th></tr>';
+    b.teBestellen.forEach(function (r) {
+      html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a></td><td><strong>' + r.aantal + '</strong>' + dozenSuffixHtml(r.dozen) + '</td><td>' + statusBadgeHtml(r.bestelStatus || '-') + '</td>'
+        + '<td>' + (mag ? '<button class="action-btn" data-rp-actie="bestel" data-ean="' + escapeAttr(r.ean) + '" data-naam="' + escapeAttr(r.naam) + '" data-aantal="' + r.aantal + '">' + t('toOrder2') + '</button>' : '') + '</td></tr>';
+    });
+    html += '</table>';
   }
 
-  document.getElementById('content').innerHTML = html;
-  wire('backBtn', goBack);
-  document.getElementById('mcNaarVoorraadwaarde').addEventListener('click', showVoorraadwaarde);
-  document.getElementById('mcNaarTrends').addEventListener('click', showTrends);
-  document.getElementById('mcNaarTeam').addEventListener('click', showLeaderboard);
-  document.getElementById('mcNaarMinMax').addEventListener('click', showMinMaxAdvies);
-  document.getElementById('mcNaarVerplaatsadvies').addEventListener('click', showVerplaatsAdvies);
-  document.getElementById('mcNaarAfboekingen').addEventListener('click', function () { showAfboekingen(); });
-  const naarGebruikers = document.getElementById('mcNaarGebruikers');
-  if (naarGebruikers) naarGebruikers.addEventListener('click', showGebruikers);
-
-  // Tabbladen wisselen client-side (geen her-fetch) -- alle vijf secties
-  // staan al in de DOM, zie de style="display:..."-toggles hierboven.
-  document.querySelectorAll('.rp-dim-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      rapportageDimensie = this.getAttribute('data-dim');
-      document.querySelectorAll('.rp-dim-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
-      document.querySelectorAll('.rp-dim-section').forEach(function (sec) {
-        sec.style.display = sec.getAttribute('data-dim') === rapportageDimensie ? 'block' : 'none';
-      });
+  html += '<div class="section-title">' + t('rpOpenTitel') + '</div>';
+  if (!b.open.length) {
+    html += rpLeeg(t('rpGeenOpenUitleg'));
+  } else {
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colOrderedOn') + '</th><th>' + t('colDaysOpen') + '</th><th>' + t('rpColNogTeOntvangen') + '</th><th>' + t('colValue') + '</th><th>' + t('orderedBy') + '</th></tr>';
+    b.open.forEach(function (o) {
+      const dagen = o.dagenOpen > 14 ? '<strong style="color:' + RP_KLEUR.kritiek + '">' + o.dagenOpen + '</strong>' : String(o.dagenOpen);
+      html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(o.ean) + '">' + escapeHtml(o.naam) + '</a></td><td>' + escapeHtml(o.datum) + '</td><td>' + dagen + '</td><td>' + o.nog + '</td><td>' + rpEuro(o.waarde) + '</td><td>' + escapeHtml(o.besteller || '-') + '</td></tr>';
     });
+    html += '</table>';
+  }
+  if (mag) html += '<div class="rp-acties"><button class="action-btn" data-rp-actie="bestellingen">' + t('rpNaarBestellingen') + ' →</button></div>';
+  return html;
+}
+
+// ---------- Datakwaliteit ----------
+function rpDatakwaliteitHtml(d) {
+  const q = d.datakwaliteit;
+  const kleur = q.score >= 90 ? '#059669' : (q.score >= 70 ? RP_KLEUR.let : RP_KLEUR.ernstig);
+  let html = '<div class="rp-dq-hero"><div class="rp-dq-score" style="color:' + kleur + '">' + q.score + '%</div>'
+    + '<div><div class="rp-dq-titel">' + escapeHtml(tf('rpDqHeroTitel', { compleet: q.compleet, totaal: q.totaal })) + '</div>'
+    + '<div class="form-hint">' + t('rpDqHeroUitleg') + '</div></div></div>';
+
+  html += '<div class="section-title">' + t('rpDqPerControle') + '</div>';
+  html += '<div class="tr-balken">';
+  const houdbaar = (q.perPunt || []).find(function (p) { return p.punt === 'houdbaarheid'; });
+  (q.perPunt || []).filter(function (p) { return p.punt !== 'houdbaarheid'; }).forEach(function (p) {
+    const pct = q.totaal ? Math.round(p.inOrde / q.totaal * 100) : 100;
+    const k = pct >= 95 ? '#059669' : (pct >= 80 ? RP_KLEUR.let : RP_KLEUR.ernstig);
+    html += '<div class="tr-balk-rij rp-dq-punt' + (rapportageDqFilter === p.punt ? ' actief' : '') + '" data-drill="1" data-punt="' + escapeAttr(p.punt) + '" tabindex="0" role="button" title="' + escapeAttr(t('rpDqKlik')) + '">'
+      + '<div class="tr-balk-naam">' + escapeHtml(t('tkVeld_' + p.punt)) + '</div>'
+      + '<div class="tr-balk-spoor"><div class="tr-balk" style="width:' + Math.max(2, pct) + '%;background:' + k + '"></div></div>'
+      + '<div class="tr-balk-waarde"><strong>' + pct + '%</strong> <span class="muted">' + escapeHtml(tf('rpDqTeDoen', { n: p.aantal })) + '</span></div></div>';
   });
+  html += '</div>';
+  if (houdbaar) html += '<p class="form-hint">' + escapeHtml(tf('rpDqHoudbaar', { n: houdbaar.inOrde, totaal: q.totaal })) + '</p>';
+
+  let lijst = q.teVerbeteren || [];
+  if (rapportageDqFilter) lijst = lijst.filter(function (p) { return p.punten.indexOf(rapportageDqFilter) !== -1; });
+  html += '<div class="section-title">' + (rapportageDqFilter ? escapeHtml(tf('rpDqLijstFilter', { punt: t('tkVeld_' + rapportageDqFilter), n: lijst.length })) : escapeHtml(tf('rpDqLijst', { n: q.teVerbeterenAantal }))) + '</div>';
+  if (rapportageDqFilter) html += '<p class="form-hint">' + t('rpDqFilterUit') + '</p>';
+  const zichtbaar = rapportageDqAlles ? lijst : lijst.slice(0, 25);
+  const magBewerken = heeftScherm('product-search') && !(window.CURRENT_USER && window.CURRENT_USER.is_scanaccount == 1);
+  if (!zichtbaar.length) {
+    html += rpLeeg(t('rpDqAllesGoed'));
+  } else {
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('tkOntbrekendeVelden') + '</th><th></th></tr>';
+    zichtbaar.forEach(function (p) {
+      const badges = p.punten.map(function (pt) { return '<span class="kastlocatie-badge" style="margin:0 4px 4px 0;font-family:inherit">' + escapeHtml(t('tkVeld_' + pt)) + '</span>'; }).join('');
+      html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a></td><td>' + badges + '</td><td>'
+        + (magBewerken ? '<button class="action-btn" data-rp-actie="bewerk" data-ean="' + escapeAttr(p.ean) + '">' + t('pdEdit') + '</button>' : '') + '</td></tr>';
+    });
+    html += '</table>';
+    if (lijst.length > 25) html += '<button class="action-btn" id="rpDqToggle">' + (rapportageDqAlles ? t('rpToonTop25') : tf('trToonAlle', { n: lijst.length })) + '</button>';
+  }
+  return html;
+}
+
+// ---------- Team ----------
+function rpTeamHtml(d) {
+  const lb = d.team.leaderboard || {};
+  let html = '<div class="rp-twee">';
+  html += '<div><div class="section-title">' + t('rpScansMaand') + '</div>'
+    + ((lb.scans || []).length ? trendBalkenHtml(lb.scans.slice(0, 10).map(function (r) { return { label: escapeHtml(r.naam), waarde: r.aantal, weergave: rpGetal(r.aantal) }; }), lb.scans[0].aantal) : rpLeeg(t('lbNoScans'))) + '</div>';
+  html += '<div><div class="section-title">' + t('rpProceduresMaand') + '</div>'
+    + ((lb.procedures || []).length ? trendBalkenHtml(lb.procedures.slice(0, 10).map(function (r) { return { label: escapeHtml(r.specialist || r.naam || '-'), waarde: r.aantal }; }), lb.procedures[0].aantal) : rpLeeg(t('rpGeenProceduresTeam'))) + '</div>';
+  html += '</div>';
+  html += '<div class="section-title">' + t('hwPiccTitle') + '</div>' + piccRotatieHtml(d.team.picc);
+  html += '<div class="rp-acties"><button class="action-btn" data-rp-actie="leaderboard">' + t('rpNaarLeaderboard') + ' →</button></div>';
+  return html;
+}
+
+// ---------- Licentie (beheerder) ----------
+function rpLicentieHtml() {
+  const gl = (Array.isArray(rapportageGebruikers) ? rapportageGebruikers : []).filter(function (u) { return u.is_scanaccount != 1; });
+  const vrij = gl.filter(function (u) { return u.licentieStatus && u.licentieStatus.vrij; }).length;
+  const geldig = gl.filter(function (u) { return u.licentieStatus && u.licentieStatus.ok && !u.licentieStatus.vrij; }).length;
+  const geblokkeerd = gl.filter(function (u) { return !u.licentieStatus || !u.licentieStatus.ok; }).length;
+  const anomalie = (gl[0] && gl[0].licentieAnomalieAantal) || 0;
+  let html = '<div class="value-tiles">';
+  html += rpTegel(t('rpGebruikers'), String(gl.length), '');
+  html += rpTegel(t('rpLicentieGeldig'), String(vrij + geldig), escapeHtml(tf('rpLicentieVrij', { n: vrij })), null, '#059669');
+  html += rpTegel(t('rpLicentieGeblokkeerd'), String(geblokkeerd), '', null, geblokkeerd ? RP_KLEUR.kritiek : null);
+  html += '</div>';
+  if (anomalie > 1) html += '<p class="empty" style="color:#b00020;">' + tf('guLicentieAnomalie', { aantal: anomalie }) + '</p>';
+  html += '<div class="rp-acties"><button class="action-btn" data-rp-actie="gebruikers">' + t('hwNaarGebruikers') + ' →</button></div>';
+  return html;
 }
 
 function showProductSearch() {
@@ -8813,122 +9297,200 @@ function trendDrillLink(count, labelHtml, maand, reeks, sub, titel) {
     + '" data-sub="' + escapeAttr(sub || '') + '" data-titel="' + escapeAttr(titel) + '">' + labelHtml + '</a>';
 }
 
-function renderTrends(data) {
+// Verbruikstrends (v1.0.77, herzien): kerncijfers bovenaan, verbruik per
+// maand als kolommen, verbruik per categorie en de meest gebruikte
+// producten als gerangschikte balken, correcties/afboekingen compact in één
+// tabel, langzame lopers ingekort tot de top 10. Eén reeks per grafiek, dus
+// één kleur (het Stocuro-paars); elke waarde staat ook als getal in beeld.
+let trendsGekozenMaand = null;
+let trendsSlowAlles = false;
+
+function trendMaandLabel(ym, kort) {
+  if (!ym) return '';
+  const delen = String(ym).split('-');
+  const d = new Date(parseInt(delen[0], 10), parseInt(delen[1], 10) - 1, 1);
+  return d.toLocaleDateString(CURRENT_LANG === 'en' ? 'en-GB' : 'nl-NL', { month: kort ? 'short' : 'long', year: 'numeric' });
+}
+
+function trendEuro(v) {
+  return '€' + Math.round(v || 0).toLocaleString(CURRENT_LANG === 'en' ? 'en-GB' : 'nl-NL');
+}
+
+// Gerangschikte horizontale balken: naam | balk | waarde. rijen: [{label, waarde, sub, attrs}].
+function trendBalkenHtml(rijen, max) {
+  let html = '<div class="tr-balken">';
+  rijen.forEach(function (r) {
+    const pct = max > 0 ? Math.max(2, Math.round(r.waarde / max * 100)) : 0;
+    html += '<div class="tr-balk-rij"' + (r.attrs || '') + ' title="' + escapeAttr(r.titel || '') + '">'
+      + '<div class="tr-balk-naam">' + r.label + '</div>'
+      + '<div class="tr-balk-spoor"><div class="tr-balk" style="width:' + pct + '%' + (r.kleur ? ';background:' + r.kleur : '') + '"></div></div>'
+      + '<div class="tr-balk-waarde"><strong>' + (r.weergave !== undefined ? r.weergave : r.waarde) + '</strong>' + (r.sub ? ' <span class="muted">' + r.sub + '</span>' : '') + '</div>'
+      + '</div>';
+  });
+  return html + '</div>';
+}
+
+// doel (optioneel): een element binnen Rapportage -- dan zonder terugknop,
+// titel en tabbladen (ingebed), zie renderRapportage().
+function renderTrends(data, doel) {
+  const ingebed = !!doel;
+  const root = doel || document.getElementById('content');
   if (data.error) {
-    document.getElementById('content').innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('errorLabel') + ': ' + data.error + '</h2>';
+    root.innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('errorLabel') + ': ' + data.error + '</h2>';
     wire('backBtn', goBack);
     return;
   }
 
-  let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('usageTrends') + '</h2>';
-  html += usageTabsHtml('trends');
+  const maanden = data.maanden || []; // nieuwste eerst
+  if (!trendsGekozenMaand || !maanden.some(function (m) { return m.maand === trendsGekozenMaand; })) {
+    trendsGekozenMaand = maanden.length ? maanden[0].maand : null;
+  }
+  const gekozen = maanden.find(function (m) { return m.maand === trendsGekozenMaand; }) || null;
+  const idx = gekozen ? maanden.indexOf(gekozen) : -1;
+  const vorige = idx >= 0 ? (maanden[idx + 1] || null) : null;
 
-  html += '<div class="section-title">' + t('trUsagePerMonth') + '</div>';
-  if (data.maanden.length === 0) {
+  let html = ingebed ? '' : '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('usageTrends') + '</h2>' + usageTabsHtml('trends');
+
+  if (maanden.length === 0) {
     html += '<p class="empty">' + t('trNoData') + '</p>';
   } else {
-    html += '<table><tr><th>' + t('colMonth') + '</th>';
-    data.categorieen.forEach(cat => { html += '<th>' + escapeHtml(cat) + '</th>'; });
-    html += '<th>' + t('colTotal') + '</th></tr>';
-    data.maanden.forEach(m => {
-      html += '<tr><td><strong>' + m.maand + '</strong></td>';
-      data.categorieen.forEach(cat => {
-        const cnt = m.perCat[cat] || 0;
-        html += '<td>' + trendDrillLink(cnt, String(cnt), m.maand, 'verbruik', cat, escapeHtml(cat) + ' — ' + m.maand) + '</td>';
+    // --- Kerncijfers ---
+    const afboekTotaal = (data.afboekingenTrend || []).reduce(function (a, m) { return a + m.waarde; }, 0);
+    const bespaardTotaal = (data.besparing || []).reduce(function (a, m) { return a + m.totaalWaarde; }, 0);
+    let delta = '';
+    if (vorige && vorige.totaal > 0) {
+      const pct = Math.round((gekozen.totaal - vorige.totaal) / vorige.totaal * 100);
+      delta = (pct > 0 ? '+' : '') + pct + '% ' + tf('trTovMaand', { maand: trendMaandLabel(vorige.maand, true) });
+    }
+    const cats = Object.keys(gekozen.perCat || {}).sort(function (a, b) { return gekozen.perCat[b] - gekozen.perCat[a]; });
+    html += '<div class="value-tiles tr-kpis">'
+      + '<div class="value-tile"><div class="value-label">' + escapeHtml(tf('trKpiVerbruik', { maand: trendMaandLabel(gekozen.maand) })) + '</div>'
+      + '<div class="value-amount">' + gekozen.totaal + ' <span class="tr-eenheid">' + t('trStuks') + '</span></div>'
+      + '<div class="value-sub">' + trendEuro(gekozen.waarde) + (delta ? ' · ' + escapeHtml(delta) : '') + '</div></div>'
+      + '<div class="value-tile"><div class="value-label">' + t('trKpiTopCategorie') + '</div>'
+      + '<div class="value-amount tr-kpi-tekst">' + escapeHtml(cats[0] || '-') + '</div>'
+      + '<div class="value-sub">' + (cats[0] ? gekozen.perCat[cats[0]] + ' ' + t('trStuks') : '') + '</div></div>'
+      + '<div class="value-tile"><div class="value-label">' + t('trKpiVervallen') + '</div>'
+      + '<div class="value-amount">' + trendEuro(afboekTotaal) + '</div><div class="value-sub">' + t('trLaatste12') + '</div></div>'
+      + '<div class="value-tile"><div class="value-label">' + t('trKpiBespaard') + '</div>'
+      + '<div class="value-amount" style="color:#059669;">' + trendEuro(bespaardTotaal) + '</div><div class="value-sub">' + t('trKpiBespaardSub') + '</div></div>'
+      + '</div>';
+
+    // --- Verbruik per maand (kolommen, oudste links) ---
+    html += '<div class="section-title">' + t('trPerMaand') + '</div>';
+    if (maanden.length < 2) {
+      html += '<p class="form-hint">' + escapeHtml(tf('trEenMaand', { maand: trendMaandLabel(maanden[0].maand) })) + '</p>';
+    } else {
+      const chrono = maanden.slice().reverse();
+      const maxM = Math.max.apply(null, chrono.map(function (m) { return m.totaal; })) || 1;
+      html += '<div class="tr-kolommen">';
+      chrono.forEach(function (m) {
+        const h = Math.max(2, Math.round(m.totaal / maxM * 100));
+        const actief = m.maand === trendsGekozenMaand;
+        html += '<button class="tr-kolom' + (actief ? ' actief' : '') + '" data-maand="' + escapeAttr(m.maand) + '" title="' + escapeAttr(trendMaandLabel(m.maand) + ': ' + m.totaal + ' ' + t('trStuks') + ', ' + trendEuro(m.waarde)) + '">'
+          + '<span class="tr-kolom-plot"><span class="tr-kolom-staaf" style="height:' + h + '%"></span>'
+          + '<span class="tr-kolom-waarde" style="bottom:calc(' + h + '% + 4px)">' + m.totaal + '</span></span>'
+          + '<span class="tr-kolom-label">' + escapeHtml(trendMaandLabel(m.maand, true)) + '</span></button>';
       });
-      html += '<td><strong>' + trendDrillLink(m.totaal, String(m.totaal), m.maand, 'verbruik', '', t('colTotal') + ' — ' + m.maand) + '</strong></td></tr>';
+      html += '</div><p class="form-hint">' + t('trKlikMaand') + '</p>';
+    }
+
+    // --- Verbruik per categorie (gekozen maand) ---
+    html += '<div class="section-title">' + escapeHtml(tf('trPerCategorie', { maand: trendMaandLabel(gekozen.maand) })) + '</div>';
+    if (cats.length === 0) {
+      html += '<p class="empty">' + t('trGeenVerbruikMaand') + '</p>';
+    } else {
+      html += trendBalkenHtml(cats.map(function (c) {
+        return {
+          label: escapeHtml(c), waarde: gekozen.perCat[c], titel: t('trKlikDetail'),
+          attrs: ' data-drill="1" data-maand="' + escapeAttr(gekozen.maand) + '" data-reeks="verbruik" data-sub="' + escapeAttr(c) + '" data-titel="' + escapeAttr(c + ' — ' + trendMaandLabel(gekozen.maand)) + '" tabindex="0" role="button"',
+        };
+      }), gekozen.perCat[cats[0]]);
+    }
+
+    // --- Meest gebruikte producten (90 dagen) ---
+    html += '<div class="section-title">' + t('trTopProducten') + '</div>';
+    const top = data.topProducten || [];
+    if (top.length === 0) {
+      html += '<p class="empty">' + t('trGeenVerbruik90') + '</p>';
+    } else {
+      html += trendBalkenHtml(top.map(function (p) {
+        return {
+          label: '<a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a>',
+          waarde: p.aantal, sub: trendEuro(p.waarde), titel: p.categorie,
+        };
+      }), top[0].aantal);
+    }
+
+    // --- Correcties en afboekingen per maand ---
+    html += '<div class="section-title">' + t('trCorrectiesTitel') + '</div>';
+    html += '<p class="form-hint">' + t('trCorrectiesHint') + '</p>';
+    html += '<table class="tr-compact"><tr><th>' + t('colMonth') + '</th><th>' + t('trColKcPlus') + '</th><th>' + t('trColKcMin') + '</th><th>' + t('trColVervallen') + '</th><th>' + t('trColBespaard') + '</th></tr>';
+    let invOverschot = 0;
+    maanden.forEach(function (m, i) {
+      const a = (data.aanpassingen || [])[i] || {};
+      const af = (data.afboekingenTrend || [])[i] || {};
+      const b = (data.besparing || [])[i] || {};
+      invOverschot += (a.invOverschotAantal || 0) + (a.invTekortAantal || 0);
+      const cel = function (aantal, waarde, reeks, sub, titel) {
+        if (!aantal) return '<span class="muted">—</span>';
+        return trendDrillLink(aantal, aantal + ' <span class="muted">· ' + trendEuro(waarde) + '</span>', m.maand, reeks, sub, titel + ' — ' + trendMaandLabel(m.maand));
+      };
+      html += '<tr><td><strong>' + escapeHtml(trendMaandLabel(m.maand)) + '</strong></td>'
+        + '<td>' + cel(a.overschotAantal, a.overschotWaarde, 'overschot', 'kastcontrole', t('trColKcPlus')) + '</td>'
+        + '<td>' + cel(a.tekortAantal, a.tekortWaarde, 'tekort', 'kastcontrole', t('trColKcMin')) + '</td>'
+        + '<td>' + cel(af.aantal, af.waarde, 'afboekingen', '', t('trColVervallen')) + '</td>'
+        + '<td>' + cel(b.totaalAantal, b.totaalWaarde, 'besparing', '', t('trColBespaard')) + '</td></tr>';
     });
     html += '</table>';
+    if (invOverschot > 0) html += '<p class="form-hint">' + escapeHtml(tf('trInventarisatieNoot', { n: invOverschot })) + '</p>';
   }
 
-  // Aanpassingen (Telling: overschot/tekort), afboekingen (Vervallen) en
-  // besparing (bijna-vervallen-toch-gebruikt) per maand -- zie
-  // includes/dashboards.php::getVerbruiksTrends() voor hoe deze drie
-  // reeksen zijn opgebouwd. Zelfde maandenlijst (data.maanden) als
-  // hierboven, dus geen aparte "geen data"-check per sectie nodig buiten
-  // de algemene lengte-check.
-  html += '<div class="section-title">' + t('trAdjustmentsTitle') + '</div>';
-  html += '<p class="form-hint">' + t('trAdjustmentsHint') + '</p>';
-  if (data.aanpassingen.length === 0) {
-    html += '<p class="empty">' + t('trNoData') + '</p>';
-  } else {
-    html += '<table><tr><th>' + t('colMonth') + '</th><th>' + t('colSurplus') + '</th><th>' + t('colShortage') + '</th></tr>';
-    data.aanpassingen.forEach(function (m) {
-      const overschotLabel = m.overschotAantal + ' (€' + m.overschotWaarde.toFixed(2) + ')';
-      const tekortLabel = m.tekortAantal + ' (€' + m.tekortWaarde.toFixed(2) + ')';
-      html += '<tr><td><strong>' + m.maand + '</strong></td>'
-        + '<td>' + trendDrillLink(m.overschotAantal, overschotLabel, m.maand, 'overschot', '', t('colSurplus') + ' — ' + m.maand) + '</td>'
-        + '<td>' + trendDrillLink(m.tekortAantal, tekortLabel, m.maand, 'tekort', '', t('colShortage') + ' — ' + m.maand) + '</td></tr>';
-    });
-    html += '</table>';
-  }
-
-  html += '<div class="section-title">' + t('trWriteOffsTitle') + '</div>';
-  html += '<p class="form-hint">' + t('trWriteOffsHint') + '</p>';
-  if (data.afboekingenTrend.length === 0) {
-    html += '<p class="empty">' + t('trNoData') + '</p>';
-  } else {
-    html += '<table><tr><th>' + t('colMonth') + '</th><th>' + t('colQty') + '</th><th>' + t('colValue') + '</th></tr>';
-    data.afboekingenTrend.forEach(function (m) {
-      html += '<tr><td><strong>' + m.maand + '</strong></td><td>' + trendDrillLink(m.aantal, String(m.aantal), m.maand, 'afboekingen', '', t('trWriteOffsTitle') + ' — ' + m.maand) + '</td><td>€' + m.waarde.toFixed(2) + '</td></tr>';
-    });
-    html += '</table>';
-  }
-
-  html += '<div class="section-title">' + t('trSavingsTitle') + '</div>';
-  html += '<p class="form-hint">' + t('trSavingsHint') + '</p>';
-  if (data.besparing.length === 0) {
-    html += '<p class="empty">' + t('trNoData') + '</p>';
-  } else {
-    let besparingTotaal = 0;
-    data.besparing.forEach(function (m) { besparingTotaal += m.totaalWaarde; });
-    html += '<div class="value-tiles"><div class="value-tile"><div class="value-label">' + t('trSavingsTotal') + '</div><div class="value-amount" style="color:#059669;">€' + besparingTotaal.toFixed(2) + '</div></div></div>';
-    html += '<table><tr><th>' + t('colMonth') + '</th><th>' + t('colWithin30') + '</th><th>' + t('colWithin60') + '</th><th>' + t('colWithin90') + '</th><th>' + t('colTotal') + '</th></tr>';
-    data.besparing.forEach(function (m) {
-      const l30 = m.tot30Aantal + ' (€' + m.tot30Waarde.toFixed(2) + ')';
-      const l60 = m.tot60Aantal + ' (€' + m.tot60Waarde.toFixed(2) + ')';
-      const l90 = m.tot90Aantal + ' (€' + m.tot90Waarde.toFixed(2) + ')';
-      const lTot = m.totaalAantal + ' (€' + m.totaalWaarde.toFixed(2) + ')';
-      html += '<tr><td><strong>' + m.maand + '</strong></td>'
-        + '<td>' + trendDrillLink(m.tot30Aantal, l30, m.maand, 'besparing', 'tot30', t('colWithin30') + ' — ' + m.maand) + '</td>'
-        + '<td>' + trendDrillLink(m.tot60Aantal, l60, m.maand, 'besparing', 'tot60', t('colWithin60') + ' — ' + m.maand) + '</td>'
-        + '<td>' + trendDrillLink(m.tot90Aantal, l90, m.maand, 'besparing', 'tot90', t('colWithin90') + ' — ' + m.maand) + '</td>'
-        + '<td><strong>' + trendDrillLink(m.totaalAantal, lTot, m.maand, 'besparing', '', t('colTotal') + ' — ' + m.maand) + '</strong></td></tr>';
-    });
-    html += '</table>';
-  }
-
+  // --- Langzame lopers (top 10, uitklapbaar) ---
   html += '<div class="section-title">' + t('trSlowMovers') + '</div>';
-  if (data.slowMovers.length === 0) {
+  const slow = data.slowMovers || [];
+  if (slow.length === 0) {
     html += '<p class="empty">' + t('trNoSlowMovers') + '</p>';
   } else {
-    let totaalWaarde = 0;
-    data.slowMovers.forEach(item => { totaalWaarde += item.waarde; });
-    html += '<div class="value-tiles"><div class="value-tile"><div class="value-label">' + t('trCapitalTied') + '</div><div class="value-amount" style="color:#a16207;">€' + totaalWaarde.toFixed(2) + '</div><div class="value-sub">' + data.slowMovers.length + ' ' + t('trItems') + '</div></div></div>';
+    const totaalWaarde = slow.reduce(function (a, item) { return a + item.waarde; }, 0);
+    const startDatum = data.startDatum ? new Date(data.startDatum) : null;
+    const dagenData = startDatum ? Math.floor((Date.now() - startDatum.getTime()) / 86400000) : 999;
+    if (dagenData < 90) {
+      html += '<p class="form-hint tr-let-op">' + escapeHtml(tf('trSlowTeVroeg', { datum: startDatum.toLocaleDateString(CURRENT_LANG === 'en' ? 'en-GB' : 'nl-NL'), dagen: 90 - dagenData })) + '</p>';
+    }
+    html += '<div class="value-tiles"><div class="value-tile"><div class="value-label">' + t('trCapitalTied') + '</div><div class="value-amount" style="color:#a16207;">' + trendEuro(totaalWaarde) + '</div><div class="value-sub">' + slow.length + ' ' + t('trItems') + '</div></div></div>';
+    const zichtbaar = trendsSlowAlles ? slow : slow.slice(0, 10);
     html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colUnits') + '</th><th>' + t('colValue') + '</th><th>' + t('colLastUsage') + '</th></tr>';
-    data.slowMovers.forEach(item => {
+    zichtbaar.forEach(function (item) {
       const laatsteHtml = item.laatste === 'Nooit' ? '<em>' + t('trNever') + '</em>' : escapeHtml(item.laatste) + ' (' + item.dagenGeleden + ' ' + t('trDaysAbbrev') + ')';
-      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + escapeHtml(item.categorie) + '</td><td>' + item.stuks + '</td><td>€' + item.waarde.toFixed(2) + '</td><td>' + laatsteHtml + '</td></tr>';
+      html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.naam) + '</a></td><td>' + escapeHtml(item.categorie) + '</td><td>' + item.stuks + '</td><td>' + trendEuro(item.waarde) + '</td><td>' + laatsteHtml + '</td></tr>';
     });
     html += '</table>';
-    html += '<p style="color:#999; font-size:13px;">' + t('trSlowMoverHint') + '</p>';
+    if (slow.length > 10) {
+      html += '<button class="action-btn" id="trSlowToggle">' + (trendsSlowAlles ? t('trToonTop10') : tf('trToonAlle', { n: slow.length })) + '</button>';
+    }
+    html += '<p class="form-hint">' + t('trSlowMoverHint') + '</p>';
   }
 
-  document.getElementById('content').innerHTML = html;
-  wire('backBtn', goBack);
-  document.querySelectorAll('.product-link').forEach(el => {
-    el.addEventListener('click', function() {
-      showProductDetail(this.getAttribute('data-ean'));
-    });
+  root.innerHTML = html;
+  stapelNaamKolom(root);
+  if (!ingebed) wire('backBtn', goBack);
+  root.querySelectorAll('.product-link').forEach(function (el) {
+    el.addEventListener('click', function (e) { e.preventDefault(); showProductDetail(this.getAttribute('data-ean')); });
   });
-  // Elke aangeklikte cel (zie trendDrillLink() hierboven)
-  // opent de productenlijst erachter.
-  document.querySelectorAll('.trend-drill-link').forEach(el => {
-    el.addEventListener('click', function() {
-      showVerbruiksTrendDetail(this.getAttribute('data-maand'), this.getAttribute('data-reeks'), this.getAttribute('data-sub'), this.getAttribute('data-titel'));
-    });
+  root.querySelectorAll('.tr-kolom').forEach(function (el) {
+    el.addEventListener('click', function () { trendsGekozenMaand = this.getAttribute('data-maand'); renderTrends(data, doel); });
   });
-  wireUsageTabs();
+  const drill = function (el) {
+    showVerbruiksTrendDetail(el.getAttribute('data-maand'), el.getAttribute('data-reeks'), el.getAttribute('data-sub'), el.getAttribute('data-titel'));
+  };
+  root.querySelectorAll('.trend-drill-link, .tr-balk-rij[data-drill]').forEach(function (el) {
+    el.addEventListener('click', function () { drill(this); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') drill(this); });
+  });
+  const slowToggle = root.querySelector('#trSlowToggle');
+  if (slowToggle) slowToggle.addEventListener('click', function () { trendsSlowAlles = !trendsSlowAlles; renderTrends(data, doel); });
+  if (!ingebed) wireUsageTabs();
 }
 
 // Product-drilldown achter één cel van het Trends-tabblad.

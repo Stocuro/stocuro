@@ -60,6 +60,27 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.77 — Usage trends redesigned.** Key figures at the top (usage this
+  month with value and change vs last month, most used category, expired
+  write-offs, used just in time), usage per month as columns (click a month),
+  usage per category and the 10 most used products (90 days) as ranked bars,
+  corrections and write-offs in one compact table, slow movers trimmed to a
+  top 10 with "show all". Inventory bookings (setting up cabinets) are kept
+  out of the count corrections and mentioned separately; slow movers explain
+  that they only mean something after 90 days of data.
+- **v1.0.77 — Reporting rebuilt.** One Reporting section with real reports,
+  all figures from one call (`api/rapportage.php`, `includes/rapportage.php`):
+  Overview (six key figures that open their report, plus a "needs attention"
+  list: expired lots, lots expiring within 30 days, empty positions, manual
+  orders, long-open orders, relocation advice, products without a price),
+  Stock (value per order type, location and category; most valuable
+  positions), Usage (the usage trends, plus cost per procedure and per
+  specialist), Shelf life (stock value per expiry window, every lot past or
+  within 90 days of expiry), Orders (to order now with an order button, open
+  orders, average lead time), Data quality (score, per check, products to fix
+  with an edit button), Team and Licence. Tiles and attention points switch
+  tabs inside Reporting; only real actions open another screen. Print button
+  prints the active tab. Stock can now open with a preset filter.
 - **v1.0.76 — Order type visible in the overviews; readable product names.** Stock, Products,
   Refill, Overview and Availability show the order type (Automatic / Manual /
   One-off) as a coloured badge. The product list can also be filtered on order

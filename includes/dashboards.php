@@ -389,14 +389,30 @@ function getAfboekingenOverzicht(string $periode = 'totaal'): array {
 //     -- dat zou een aanname needen die niet hard te maken is; dit is een
 //     concrete, natelbare deelverzameling van het bestaande verbruik.
 // =====================================================================
+/**
+ * Telling-boeking uit een inventarisatie (het inrichten/herijken van een
+ * kast, zie includes/inventarisatie.php) i.p.v. een kastcontrole? Die
+ * worden in de trends apart gehouden (v1.0.77): bij het inrichten wordt de
+ * hele beginvoorraad als "overschot" geboekt, wat niets zegt over hoe
+ * nauwkeurig er gescand wordt.
+ */
+function isInventarisatieBoeking(?string $opmerking): bool {
+    $o = (string) $opmerking;
+    return str_starts_with($o, 'Inventarisatie') || str_starts_with($o, 'Correctie inventarisatie');
+}
+
 function getVerbruiksTrends(): array {
     $artikelen = artikelenMap();
 
     $rows = db()->query(
-        "SELECT tijdstempel, transactietype, ean, hoeveelheid, vervaldatum, COALESCE(prijs_op_moment, 0) AS prijs
+        "SELECT tijdstempel, transactietype, ean, productnaam, hoeveelheid, vervaldatum, opmerking, COALESCE(prijs_op_moment, 0) AS prijs
          FROM transactielog
          WHERE transactietype IN ('Verbruik', 'Telling: overschot', 'Telling: tekort', 'Vervallen')"
     )->fetchAll();
+    $grens90 = new DateTime('-90 days');
+    $topProducten = [];
+    $waardePerMaand = [];
+    $startDatum = db()->query('SELECT MIN(tijdstempel) FROM transactielog')->fetchColumn();
 
     $verbruikTrends = [];
     $catSet = [];
@@ -417,7 +433,13 @@ function getVerbruiksTrends(): array {
             $cat = $artikelen[$ean]['categorie'] ?? 'Onbekend';
             $cat = $cat ?: 'Onbekend';
             $verbruikTrends[$maand][$cat] = ($verbruikTrends[$maand][$cat] ?? 0) + $hoeveelheid;
+            $waardePerMaand[$maand] = ($waardePerMaand[$maand] ?? 0) + $waarde;
             $catSet[$cat] = true;
+            if ($d >= $grens90) {
+                $topProducten[$ean] ??= ['ean' => $ean, 'naam' => $artikelen[$ean]['productnaam'] ?? $r['productnaam'], 'categorie' => $cat, 'aantal' => 0, 'waarde' => 0.0];
+                $topProducten[$ean]['aantal'] += $hoeveelheid;
+                $topProducten[$ean]['waarde'] += $waarde;
+            }
             if (!isset($laatsteVerbruik[$ean]) || $d > $laatsteVerbruik[$ean]) $laatsteVerbruik[$ean] = $d;
 
             if ($r['vervaldatum']) {
@@ -430,7 +452,8 @@ function getVerbruiksTrends(): array {
                 }
             }
         } elseif ($type === 'Telling: overschot' || $type === 'Telling: tekort') {
-            $veld = $type === 'Telling: overschot' ? 'overschot' : 'tekort';
+            $veld = ($type === 'Telling: overschot' ? 'overschot' : 'tekort');
+            if (isInventarisatieBoeking($r['opmerking'])) $veld = 'inv_' . $veld;
             $aanpassingenTrends[$maand][$veld . '_aantal'] = ($aanpassingenTrends[$maand][$veld . '_aantal'] ?? 0) + $hoeveelheid;
             $aanpassingenTrends[$maand][$veld . '_waarde'] = ($aanpassingenTrends[$maand][$veld . '_waarde'] ?? 0) + $waarde;
         } elseif ($type === 'Vervallen') {
@@ -449,9 +472,9 @@ function getVerbruiksTrends(): array {
     $categorieen = array_keys($catSet);
     sort($categorieen);
 
-    $maanden = array_map(function ($key) use ($verbruikTrends) {
+    $maanden = array_map(function ($key) use ($verbruikTrends, $waardePerMaand) {
         $perCat = $verbruikTrends[$key] ?? [];
-        return ['maand' => $key, 'perCat' => $perCat, 'totaal' => array_sum($perCat)];
+        return ['maand' => $key, 'perCat' => $perCat, 'totaal' => array_sum($perCat), 'waarde' => round($waardePerMaand[$key] ?? 0, 2)];
     }, $maandKeys);
 
     $aanpassingen = array_map(function ($key) use ($aanpassingenTrends) {
@@ -460,6 +483,8 @@ function getVerbruiksTrends(): array {
             'maand' => $key,
             'overschotAantal' => $a['overschot_aantal'] ?? 0, 'overschotWaarde' => $a['overschot_waarde'] ?? 0.0,
             'tekortAantal' => $a['tekort_aantal'] ?? 0, 'tekortWaarde' => $a['tekort_waarde'] ?? 0.0,
+            // Inventarisatie (inrichten/herijken), apart gehouden -- zie isInventarisatieBoeking().
+            'invOverschotAantal' => $a['inv_overschot_aantal'] ?? 0, 'invTekortAantal' => $a['inv_tekort_aantal'] ?? 0,
         ];
     }, $maandKeys);
 
@@ -508,9 +533,16 @@ function getVerbruiksTrends(): array {
     }
     usort($slowMovers, fn($a, $b) => $b['waarde'] <=> $a['waarde']);
 
+    $topProducten = array_values($topProducten);
+    usort($topProducten, fn($a, $b) => [$b['aantal'], $b['waarde']] <=> [$a['aantal'], $a['waarde']]);
+
     return [
         'maanden' => $maanden, 'categorieen' => $categorieen, 'slowMovers' => $slowMovers,
         'aanpassingen' => $aanpassingen, 'afboekingenTrend' => $afboekingenTrend, 'besparing' => $besparing,
+        // v1.0.77: meest gebruikte producten (laatste 90 dagen) en sinds
+        // wanneer Stocuro gegevens heeft (voor de uitleg bij langzame lopers).
+        'topProducten' => array_slice($topProducten, 0, 10),
+        'startDatum' => $startDatum ? substr((string) $startDatum, 0, 10) : null,
     ];
 }
 
@@ -544,7 +576,7 @@ function getVerbruiksTrendDetail(string $maand, string $reeks, string $sub = '')
     $tot = $totDt->format('Y-m-d H:i:s');
 
     $stmt = db()->prepare(
-        "SELECT tijdstempel, transactietype, ean, productnaam, hoeveelheid, vervaldatum, COALESCE(prijs_op_moment, 0) AS prijs
+        "SELECT tijdstempel, transactietype, ean, productnaam, hoeveelheid, vervaldatum, opmerking, COALESCE(prijs_op_moment, 0) AS prijs
          FROM transactielog
          WHERE transactietype IN ('Verbruik', 'Telling: overschot', 'Telling: tekort', 'Vervallen')
            AND tijdstempel >= :vanaf AND tijdstempel < :tot"
@@ -563,10 +595,9 @@ function getVerbruiksTrendDetail(string $maand, string $reeks, string $sub = '')
             $cat = $artikelen[$ean]['categorie'] ?? 'Onbekend';
             $cat = $cat ?: 'Onbekend';
             if ($sub === '' || $cat === $sub) $match = true;
-        } elseif ($reeks === 'overschot' && $type === 'Telling: overschot') {
-            $match = true;
-        } elseif ($reeks === 'tekort' && $type === 'Telling: tekort') {
-            $match = true;
+        } elseif (($reeks === 'overschot' && $type === 'Telling: overschot') || ($reeks === 'tekort' && $type === 'Telling: tekort')) {
+            // sub 'kastcontrole' (v1.0.77): zonder de inventarisatie-boekingen.
+            $match = $sub !== 'kastcontrole' || !isInventarisatieBoeking($r['opmerking']);
         } elseif ($reeks === 'afboekingen' && $type === 'Vervallen') {
             $match = true;
         } elseif ($reeks === 'besparing' && $type === 'Verbruik' && $r['vervaldatum']) {
