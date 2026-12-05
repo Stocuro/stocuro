@@ -716,7 +716,9 @@ const TRANSLATIONS = {
     ivAanvullenUitleg: 'For a cabinet you do in parts. Products already in this cabinet: the scanned quantity is added to the current stock and max. Products of this cabinet you do not scan stay untouched. Products not yet in this cabinet are counted as usual.',
     ivAanvullenHint: 'Adding to an earlier inventory: for products already in this cabinet, "counted" = current stock + scanned now. Products of this cabinet that were not scanned stay untouched.',
     ivColHuidigeKast: 'Current cabinet',
-    ivAndereKast: 'moves from {kast}',
+    ivAndereKast: 'also in {kast} (fixed cabinet): added',
+    ivVerhuizen: 'move to this cabinet',
+    ivAndereKastHint: 'Some products are also in another cabinet. By default that cabinet stays the fixed cabinet and the scanned quantity is added to the existing stock, max and min. Tick "move to this cabinet" if the product will only be kept here from now on; its stock then becomes the counted quantity (the old cabinet counts as empty).',
     ivNieuweArtikelen: 'New products (created on save, max = counted)',
     ivNietAangetroffen: 'In this cabinet but not scanned',
     ivNietAangetroffenHint: 'Tick "remove cabinet" for products that belong elsewhere: their stock is left alone. Products that stay in this cabinet are treated as used up: their stock at this location is booked to 0.',
@@ -1909,7 +1911,9 @@ const TRANSLATIONS = {
     ivAanvullenUitleg: 'Voor een kast die je in delen doet. Producten die al in deze kast staan: het gescande aantal komt bij de huidige voorraad en max. Producten van deze kast die je niet scant, blijven ongemoeid. Producten die nog niet in deze kast staan, worden gewoon geteld.',
     ivAanvullenHint: 'Aanvullen op een eerdere inventarisatie: bij producten die al in deze kast stonden is "geteld" = huidige voorraad + nu gescand. Niet-gescande producten van deze kast blijven ongemoeid.',
     ivColHuidigeKast: 'Huidige kast',
-    ivAndereKast: 'verhuist van {kast}',
+    ivAndereKast: 'ligt ook in {kast} (vaste kast): wordt bijgeteld',
+    ivVerhuizen: 'verhuizen naar deze kast',
+    ivAndereKastHint: 'Sommige producten liggen ook in een andere kast. Standaard blijft die kast de vaste kast en komt het gescande aantal bij de bestaande voorraad, max en min. Vink "verhuizen naar deze kast" aan als het product voortaan alleen hier ligt; de voorraad wordt dan het getelde aantal (de oude kast telt als leeg).',
     ivNieuweArtikelen: 'Nieuwe producten (worden bij opslaan aangemaakt, max = geteld)',
     ivNietAangetroffen: 'Staat in deze kast maar niet gescand',
     ivNietAangetroffenHint: 'Vink "kast weghalen" aan voor producten die ergens anders horen: hun voorraad blijft dan ongemoeid. Producten die in deze kast blijven, gelden als op: hun voorraad op deze locatie wordt naar 0 geboekt.',
@@ -4749,6 +4753,7 @@ function renderInventarisatieControle(voorbeeld) {
   html += '<p class="form-hint">' + t('ivControleHint') + '</p>';
   html += '<p class="form-hint">' + t('ivMinHint') + '</p>';
   if (voorbeeld.aanvullen) html += '<p class="form-hint" style="color:#856404;"><b>' + t('ivAanvullenHint') + '</b></p>';
+  if (voorbeeld.regels.some(function (r) { return r.andereKast; })) html += '<p class="form-hint" style="color:#856404;"><b>' + t('ivAndereKastHint') + '</b></p>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
 
   if (voorbeeld.regels.length === 0 && voorbeeld.nieuweArtikelen.length === 0) {
@@ -4758,14 +4763,20 @@ function renderInventarisatieControle(voorbeeld) {
       + '<th>' + t('ivColHuidigeKast') + '</th></tr>';
     voorbeeld.regels.forEach(function (r) {
       let kastCel = escapeHtml(r.huidigeKast || '-');
-      if (r.andereKast) kastCel = '<span class="kastlocatie-badge" style="background:#fff3cd;color:#856404;">⚠️ ' + escapeHtml(tf('ivAndereKast', { kast: r.huidigeKast })) + '</span>';
-      // Aanvullen: "huidig + gescand = totaal" laten zien.
+      // Ook in een andere kast (v1.0.75): standaard bijtellen bij de vaste
+      // kast (max = huidige max + gescand); "verhuizen" = oude gedrag.
+      const standaardMax = r.andereKast ? r.huidigeMax + r.bijgescand : r.geteld;
+      if (r.andereKast) {
+        kastCel = '<span class="kastlocatie-badge" style="background:#fff3cd;color:#856404;">⚠️ ' + escapeHtml(tf('ivAndereKast', { kast: r.huidigeKast })) + '</span>'
+          + '<br><label style="font-weight:normal;"><input type="checkbox" class="iv-verhuis" data-ean="' + escapeAttr(r.ean) + '"> ' + t('ivVerhuizen') + '</label>';
+      }
+      // Aanvullen / andere kast: "huidig + gescand = totaal" laten zien.
       const geteldCel = r.opgeteld ? Math.max(0, r.systeemVoorraad) + ' + ' + r.bijgescand + ' = <b>' + r.geteld + '</b>' : String(r.geteld);
-      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td>' + geteldCel + '</td><td>' + r.huidigeMax + '</td>'
-        + '<td><input type="number" min="0" step="1" class="iv-max" data-ean="' + escapeAttr(r.ean) + '" value="' + r.geteld + '" style="width:5rem;"></td>'
-        // Nieuwe min standaard = nieuwe max (= getelde aantal); volgt de
-        // max tot de min zelf wordt aangepast, zie de listeners hieronder.
-        + '<td><input type="number" min="0" step="1" class="iv-min" data-ean="' + escapeAttr(r.ean) + '" value="' + r.geteld + '" placeholder="' + r.huidigeMin + '" style="width:5rem;"></td>'
+      html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td class="iv-geteld" data-ean="' + escapeAttr(r.ean) + '">' + geteldCel + '</td><td>' + r.huidigeMax + '</td>'
+        + '<td><input type="number" min="0" step="1" class="iv-max" data-ean="' + escapeAttr(r.ean) + '" value="' + standaardMax + '" style="width:5rem;"></td>'
+        // Nieuwe min standaard = nieuwe max; volgt de max tot de min zelf
+        // wordt aangepast, zie de listeners hieronder.
+        + '<td><input type="number" min="0" step="1" class="iv-min" data-ean="' + escapeAttr(r.ean) + '" value="' + standaardMax + '" placeholder="' + r.huidigeMin + '" style="width:5rem;"></td>'
         + '<td>' + kastCel + '</td></tr>';
     });
     html += '</table>';
@@ -4811,6 +4822,21 @@ function renderInventarisatieControle(voorbeeld) {
       if (minInp && minInp.dataset.handmatig !== '1') minInp.value = inp.value;
     });
   });
+  // Verhuizen aan/uit: geteld en de voorgestelde max/min omrekenen.
+  document.querySelectorAll('.iv-verhuis').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      const ean = cb.getAttribute('data-ean');
+      const r = voorbeeld.regels.find(function (x) { return x.ean === ean; });
+      if (!r) return;
+      const cel = document.querySelector('.iv-geteld[data-ean="' + ean + '"]');
+      if (cel) cel.innerHTML = cb.checked ? String(r.bijgescand) : Math.max(0, r.systeemVoorraad) + ' + ' + r.bijgescand + ' = <b>' + r.geteld + '</b>';
+      const maxInp = document.querySelector('.iv-max[data-ean="' + ean + '"]');
+      if (maxInp) {
+        maxInp.value = cb.checked ? r.bijgescand : r.huidigeMax + r.bijgescand;
+        maxInp.dispatchEvent(new Event('input'));
+      }
+    });
+  });
 
   document.getElementById('ivTerug').addEventListener('click', function () {
     const bewaard = inventarisatieStaat;
@@ -4847,10 +4873,12 @@ function renderInventarisatieControle(voorbeeld) {
     }
     const weghalen = [];
     document.querySelectorAll('.iv-weghalen:checked').forEach(function (cb) { weghalen.push(cb.getAttribute('data-ean')); });
+    const verhuizen = [];
+    document.querySelectorAll('.iv-verhuis:checked').forEach(function (cb) { verhuizen.push(cb.getAttribute('data-ean')); });
     btn.disabled = true;
     apiPost('api/inventarisatie.php', {
       actie: 'verwerk', locatie: staat.locatie, kastlocatie: staat.kast, gs1_raw: staat.gs1,
-      omschrijvingen: staat.omschrijvingen, lot_invoer: lotInvoer || {}, max: max, min: min, weghalen: weghalen, aanvullen: staat.aanvullen,
+      omschrijvingen: staat.omschrijvingen, lot_invoer: lotInvoer || {}, max: max, min: min, weghalen: weghalen, verhuizen: verhuizen, aanvullen: staat.aanvullen,
     }, function (result) {
       if (result.lotOntbrekend) {
         btn.disabled = false;

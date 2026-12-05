@@ -8,7 +8,9 @@
  * POST { actie: 'voorbeeld', locatie, kastlocatie, gs1_raw, omschrijvingen? }
  *      -> wat er zou veranderen, slaat niets op
  * POST { actie: 'verwerk', locatie, kastlocatie, gs1_raw, omschrijvingen?,
- *        lot_invoer?, max: {ean: n}, min: {ean: n}, weghalen: [ean] }
+ *        lot_invoer?, max: {ean: n}, min: {ean: n}, weghalen: [ean],
+ *        verhuizen: [ean] }   (verhuizen: producten uit een andere kast
+ *        die naar deze kast verhuizen i.p.v. bijgeteld te worden)
  *      -> slaat kastlocatie/max op en boekt de voorraad
  * Beide POST's: aanvullen: true = aanvullen op een eerdere inventarisatie
  * van deze kast (zie includes/inventarisatie.php).
@@ -49,7 +51,8 @@ if (($body['actie'] ?? '') === 'verwerk') {
     $weghalen = is_array($body['weghalen'] ?? null) ? array_values($body['weghalen']) : [];
     $lotInvoer = is_array($body['lot_invoer'] ?? null) ? $body['lot_invoer'] : [];
     $min = is_array($body['min'] ?? null) ? $body['min'] : [];
-    apiTry(fn() => verwerkInventarisatie($locatie, $kastlocatie, $gs1Raw, $user['naam'], $omschrijvingen, $lotInvoer, $max, $weghalen, $min, $aanvullen));
+    $verhuizen = is_array($body['verhuizen'] ?? null) ? array_values($body['verhuizen']) : [];
+    apiTry(fn() => verwerkInventarisatie($locatie, $kastlocatie, $gs1Raw, $user['naam'], $omschrijvingen, $lotInvoer, $max, $weghalen, $min, $aanvullen, $verhuizen));
 }
 
 // Voorbeeld boekt niets: pas niet afdwingen, alleen pasregels eruit halen.

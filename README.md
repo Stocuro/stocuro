@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.75 — Inventory: products kept in more than one cabinet.** When an
+  inventory scans a product whose fixed cabinet is another cabinet in the same
+  location, that cabinet stays the fixed cabinet and the scanned quantity is
+  added to the existing stock, max and min (shown as "current + scanned =
+  total"). Previously the product was always moved, which booked away the stock
+  in the first cabinet. A per-product "move to this cabinet" checkbox in the
+  review step keeps the old behaviour for products that really moved.
 - **v1.0.74 — Inventory in parts ("add to an earlier inventory").** A large
   cabinet no longer has to be done in one go. With the new checkbox, products
   already in the cabinet get the scanned quantity added to their current stock

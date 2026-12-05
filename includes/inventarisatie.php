@@ -8,10 +8,19 @@
  * liggen en corrigeert de voorraad. De inventarisatie doet dat óók
  * (verwerkTelling() wordt gewoon hergebruikt), maar legt daarnaast voor
  * elk gescand product vast:
- *   - de kastlocatie = de gekozen kast (een product heeft per locatie
- *     maar één kastlocatie, dus een product dat eerder in een andere kast
- *     stond wordt "verhuisd" -- de controlestap waarschuwt daarvoor);
+ *   - de kastlocatie = de gekozen kast;
  *   - de max = het getelde aantal, tenzij in de controlestap aangepast.
+ *
+ * Product dat ook in een andere kast ligt (v1.0.75): een product heeft per
+ * locatie maar één kastlocatie (de vaste kast) en de voorraad telt per
+ * locatie, niet per kast. Staat een gescand product al in een ANDERE kast
+ * van deze locatie, dan blijft die vaste kast staan en komt het gescande
+ * aantal BIJ de bestaande voorraad (net als bij aanvullen); de max/min
+ * worden standaard huidige max/min + gescand. Alleen als de beheerder in
+ * de controlestap "verhuizen" aanvinkt, gaat het zoals vroeger: het
+ * product verhuist naar deze kast en de voorraad wordt het getelde aantal
+ * (de oude kast was dan kennelijk niet meer juist). Vóór v1.0.75 werd
+ * altijd verhuisd, waardoor de voorraad in de eerste kast wegviel.
  * De min wordt alleen gezet als die in de controlestap is ingevuld (leeg =
  * huidige min blijft staan), zie locatieHeeftGat() in voorraad.php. Het
  * min-veld staat in de controlestap standaard op de nieuwe max en volgt
@@ -163,9 +172,12 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
             continue;
         }
         $huidigeKast = inventarisatieHuidigeKast($artikel, $locatie);
+        $andereKast = $huidigeKast !== '' && $huidigeKast !== $kast;
         // Aanvullen: stond het product al in deze kast, dan komt de scan
-        // bovenop de bestaande voorraad (zie verwerkTelling()).
-        $bijTellen = $aanvullen && $huidigeKast === $kast;
+        // bovenop de bestaande voorraad (zie verwerkTelling()). Een product
+        // uit een andere kast wordt standaard ook bijgeteld (v1.0.75); de
+        // frontend rekent terug naar alleen 'bijgescand' bij "verhuizen".
+        $bijTellen = ($aanvullen && $huidigeKast === $kast) || $andereKast;
         $regels[] = [
             'ean' => $ean,
             'naam' => $artikel['productnaam'],
@@ -175,7 +187,7 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
             'huidigeMin' => inventarisatieHuidigeMin($artikel, $locatie),
             'huidigeMax' => inventarisatieHuidigeMax($artikel, $locatie),
             'huidigeKast' => $huidigeKast,
-            'andereKast' => $huidigeKast !== '' && $huidigeKast !== $kast,
+            'andereKast' => $andereKast,
             'systeemVoorraad' => $systeem[$ean] ?? 0,
         ];
     }
@@ -233,7 +245,7 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
 function verwerkInventarisatie(
     string $locatie, ?string $kastlocatie, string $gs1RawBlock, string $gebruikerNaam,
     array $omschrijvingen = [], array $lotInvoer = [], array $maxPerEan = [], array $weghalen = [],
-    array $minPerEan = [], bool $aanvullen = false
+    array $minPerEan = [], bool $aanvullen = false, array $verhuizen = []
 ): array {
     $kast = inventarisatieValideer($locatie, $kastlocatie);
     if ($aanvullen) $weghalen = []; // aanvullen: niets weghalen
@@ -261,9 +273,6 @@ function verwerkInventarisatie(
             }
         }
 
-        // 1. Kastlocatie van de gescande (bekende) producten alvast op deze
-        //    kast zetten, zodat verwerkTelling() ze niet als "hoort in een
-        //    andere kast" overslaat en ze aan de systeemkant meetelt.
         $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
         $gescand = [];
         foreach (splitsBekendOnbekend($lines)['bekend'] as $item) {
@@ -271,6 +280,32 @@ function verwerkInventarisatie(
             if (magazijnOnbeperktOp($ean, $locatie)) continue; // Logistiek, migratie 048
             $gescand[$ean] = true;
         }
+
+        // Gescande producten met een andere vaste kast (v1.0.75): bijtellen
+        // en de vaste kast terugzetten, tenzij "verhuizen" is aangevinkt.
+        $verhuisSet = array_fill_keys(array_map('strval', $verhuizen), true);
+        $vasteKast = []; // ean -> oorspronkelijke kast + max/min
+        $verhuisd = 0;
+        foreach (array_keys($gescand) as $ean) {
+            $ean = (string) $ean;
+            $artikel = $artikelen[$ean] ?? null;
+            if ($artikel === null) continue;
+            $huidig = artikelKastlocatie($artikel, $locatie);
+            if ($huidig === '' || $huidig === $kast) continue;
+            if (isset($verhuisSet[$ean])) { $verhuisd++; continue; }
+            $vasteKast[$ean] = [
+                'kast' => $huidig,
+                'max' => inventarisatieHuidigeMax($artikel, $locatie),
+                'min' => inventarisatieHuidigeMin($artikel, $locatie),
+            ];
+            $aanvulEans ??= [];
+            $aanvulEans[$ean] = true;
+        }
+
+        // 1. Kastlocatie van de gescande (bekende) producten alvast op deze
+        //    kast zetten, zodat verwerkTelling() ze niet als "hoort in een
+        //    andere kast" overslaat en ze aan de systeemkant meetelt. Voor
+        //    producten in $vasteKast wordt dat in stap 4 teruggedraaid.
         {
             foreach (array_keys($gescand) as $ean) {
                 inventarisatieZet((string) $ean, $locatie, null, $kast);
@@ -305,15 +340,25 @@ function verwerkInventarisatie(
             // de rest van de kast blijft ongemoeid.
             if ($aanvullen && (int) ($regel['bijgescand'] ?? 0) <= 0) continue;
             $ean = (string) $regel['ean'];
-            $max = array_key_exists($ean, $maxPerEan) ? max(0, (int) $maxPerEan[$ean]) : (int) $regel['geteld'];
+            $vast = $vasteKast[$ean] ?? null;
+            // Ook in een andere kast: standaard max/min = huidig + gescand.
+            $standaardMax = $vast !== null ? $vast['max'] + (int) ($regel['bijgescand'] ?? 0) : (int) $regel['geteld'];
+            $max = array_key_exists($ean, $maxPerEan) ? max(0, (int) $maxPerEan[$ean]) : $standaardMax;
             $min = array_key_exists($ean, $minPerEan) && $minPerEan[$ean] !== null && $minPerEan[$ean] !== ''
                 ? max(0, (int) $minPerEan[$ean]) : null;
-            inventarisatieZet($ean, $locatie, $max, $kast, $min);
-            $maxGezet[] = ['ean' => $ean, 'naam' => $regel['naam'], 'max' => $max, 'min' => $min];
+            if ($min === null && $vast !== null) $min = min($max, $vast['min'] + (int) ($regel['bijgescand'] ?? 0));
+            inventarisatieZet($ean, $locatie, $max, $vast !== null ? $vast['kast'] : $kast, $min);
+            $maxGezet[] = ['ean' => $ean, 'naam' => $regel['naam'], 'max' => $max, 'min' => $min, 'vasteKast' => $vast['kast'] ?? null];
+        }
+        // Vangnet: vaste kast terugzetten voor producten zonder regel.
+        foreach ($vasteKast as $ean => $vast) {
+            if (!in_array((string) $ean, array_column($maxGezet, 'ean'), true)) inventarisatieZet((string) $ean, $locatie, null, $vast['kast']);
         }
 
         $details = 'Locatie ' . $locatie . ', kast ' . $kast . ($aanvullen ? ' (aanvullen)' : '')
             . ': ' . count($maxGezet) . ' product(en) max/kastlocatie gezet'
+            . ($vasteKast ? ', ' . count($vasteKast) . ' bijgeteld bij hun vaste kast' : '')
+            . ($verhuisd ? ', ' . $verhuisd . ' verhuisd naar deze kast' : '')
             . (!empty($weggehaald) ? ', ' . $weggehaald . ' kastlocatie(s) weggehaald' : '')
             . ', ' . $telling['verwerkt'] . ' voorraadcorrectie(s).';
         logAudit($gebruikerNaam, 'Inventarisatie', 'locatie', $locatie, $details);
