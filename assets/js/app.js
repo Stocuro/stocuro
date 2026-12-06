@@ -470,6 +470,9 @@ const TRANSLATIONS = {
     pkWegBevestig: 'Remove cabinet "{kast}" for this product? What Stocuro has in it goes to the fixed cabinet.',
     pkNieuwPlaceholder: 'Add another cabinet…',
     pkToevoegen: 'Add cabinet',
+    lcKarLaden: 'cart with {n} drawers',
+    lcNoodvoorraad: 'emergency stock',
+    lcHoortBij: 'belongs to',
     managementCockpitTitle: '📊 Reporting',
     rtFilterAlles: 'All',
     rtFilterTelling: 'Count',
@@ -1966,6 +1969,9 @@ const TRANSLATIONS = {
     pkWegBevestig: 'Kast "{kast}" weghalen bij dit product? Wat er volgens Stocuro in ligt, gaat naar de vaste kast.',
     pkNieuwPlaceholder: 'Andere kast toevoegen…',
     pkToevoegen: 'Kast toevoegen',
+    lcKarLaden: 'kar met {n} laden',
+    lcNoodvoorraad: 'noodvoorraad',
+    lcHoortBij: 'hoort bij',
     managementCockpitTitle: '📊 Rapportage',
     rtFilterAlles: 'Alles',
     rtFilterTelling: 'Telling',
@@ -4957,10 +4963,17 @@ function tkKastenLijstHtml(loc) {
       + (heeftScherm('taken-beheerder') ? '<button class="action-btn taak-inventarisatie-btn" data-locatie="' + escapeAttr(loc.locatie) + '">' + t('tkNaarInventarisatie') + '</button>' : '');
   }
   const maandGrens = (window.TELLING_INTERVAL_MAANDEN || 3) * 30;
+  let vorigeKar = null;
   return '<div class="tk-kasten">' + loc.kasten.map(function (k) {
+    // V2 stap 1d: laden van een kar onder een kopje met de naam van de kar.
+    let kop = '';
+    if (k.ouder && k.ouder !== vorigeKar) kop = '<div class="tk-kar-kop">🛒 ' + escapeHtml(k.ouder) + '</div>';
+    else if (!k.ouder && vorigeKar) kop = '<div class="tk-kar-eind"></div>'; // na de laden weer op een nieuwe regel
+    vorigeKar = k.ouder || null;
     const dagen = k.laatstGeteld ? Math.round((new Date() - new Date(String(k.laatstGeteld).replace(' ', 'T'))) / 86400000) : null;
     const toon = dagen === null ? 'nooit' : (dagen > maandGrens ? 'oud' : 'recent');
-    return '<div class="tk-kast ' + toon + '"><div class="tk-kast-info"><div class="tk-kast-naam">' + escapeHtml(k.naam) + '</div>'
+    return kop + '<div class="tk-kast ' + toon + (k.ouder ? ' tk-lade' : '') + '"><div class="tk-kast-info"><div class="tk-kast-naam">' + escapeHtml(k.ouder && k.naam.indexOf(k.ouder + ' ') === 0 ? k.naam.substring(k.ouder.length + 1) : k.naam)
+      + (k.noodvoorraad ? ' <span class="bt-badge bt-handmatig">🚨 ' + t('lcNoodvoorraad') + '</span>' : '') + '</div>'
       + '<div class="bv-item-sub">' + escapeHtml(tf('tkKastSub', { n: k.producten, wanneer: tkGeleden(k.laatstGeteld) })) + '</div></div>'
       + '<div class="tk-kast-knoppen"><button type="button" class="action-btn tk-plank-btn" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">📏 ' + t('tkPlank') + '</button>'
       + '<button type="button" class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">🗄️ ' + t('tkHeleKast') + '</button></div></div>';
@@ -8230,7 +8243,7 @@ function showProductSearch() {
 // zou van de bestaande conventie afwijken (zie ook actieveLocatieNamen()
 // in includes/locaties.php).
 function productZoekenActieveLocatieNamen(locaties) {
-  return (locaties || []).filter(function (l) { return l.actief == 1 || l.actief === true; }).map(function (l) { return l.naam; });
+  return (locaties || []).filter(function (l) { return (l.actief == 1 || l.actief === true) && !l.scanKeuze; }).map(function (l) { return l.naam; });
 }
 
 function renderProductSearch(data, locaties) {
@@ -11425,14 +11438,22 @@ function fetchLocaties(callback) {
   StocuroRun.withSuccessHandler(callback).getLocaties();
 }
 
+// Scankeuzes als "Noodbak" (V2 stap 1d) zijn kasten van een locatie, geen
+// eigen locatie: alleen de scanformulieren tonen ze (scanLocatieNamen()).
 function actieveLocatieNamen(locRows) {
+  return locRows.filter(function (r) { return r.actief == 1 && !r.scanKeuze; })
+    .sort(function (a, b) { return a.volgorde - b.volgorde; })
+    .map(function (r) { return r.naam; });
+}
+
+function scanLocatieNamen(locRows) {
   return locRows.filter(function (r) { return r.actief == 1; })
     .sort(function (a, b) { return a.volgorde - b.volgorde; })
     .map(function (r) { return r.naam; });
 }
 
 function actieveLocatieNamenBestelling(locRows) {
-  return locRows.filter(function (r) { return r.actief == 1 && r.slot !== 'berging'; })
+  return locRows.filter(function (r) { return r.actief == 1 && r.slot !== 'berging' && !r.scanKeuze; })
     .sort(function (a, b) { return a.volgorde - b.volgorde; })
     .map(function (r) { return r.naam; });
 }
@@ -11698,7 +11719,7 @@ function showScanOntvangst() {
 }
 
 function renderScanOntvangstForm(locRows) {
-  const locaties = actieveLocatieNamen(locRows);
+  const locaties = scanLocatieNamen(locRows);
   let html = '<h2>' + t('receiveStock') + '</h2>';
   html += '<p class="form-hint">' + t('roHint2') + '</p>';
   html += '<div id="scanResultaat"></div>';
@@ -11801,7 +11822,7 @@ function showScanVerbruik() {
 function renderScanVerbruikForm(specialisten, procedures, locRows) {
   const actieveSpecialisten = specialisten.filter(function (s) { return s.actief == 1; });
   const actieveProcedures = procedures.filter(function (p) { return p.actief == 1; });
-  const locNamen = actieveLocatieNamen(locRows);
+  const locNamen = scanLocatieNamen(locRows);
   const procedureNamen = actieveProcedures.map(function (p) { return p.naam; });
 
   // PICC-regel : welke namen als
@@ -11965,7 +11986,7 @@ function renderVervalAfboekenForm(locRows) {
   let html = '<h2>' + t('writeOffExpired') + '</h2>';
   html += '<p class="form-hint">' + t('wfHint') + '</p>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
-  const vervalLocaties = actieveLocatieNamen(locRows);
+  const vervalLocaties = scanLocatieNamen(locRows);
   html += '<div id="scanResultaat"></div>';
   html += stapHtml(1, t('wfLocation'), keuzeknoppenHtml('vervalLocatie', vervalLocaties, vervalLocaties[0]));
   html += stapHtml(2, t('stapScannen'), scanVakHtml('vervalGs1', 'vervalGs1Hint', 'vervalLijst') + opmerkingUitklapHtml('vervalOpmerking'));
@@ -12029,7 +12050,7 @@ function showVerplaatsing() {
 }
 
 function renderVerplaatsingForm(locRows) {
-  const locaties = actieveLocatieNamen(locRows);
+  const locaties = scanLocatieNamen(locRows);
   // v1.0.80: keuze als twee grote knoppen, van → naar naast elkaar, reden
   // als keuzeknoppen (per soort actie) en de live scanlijst.
   const ACTIES = { verplaatsen: t('tfTransfer'), retourneren: t('tfReturn') };
@@ -13068,15 +13089,23 @@ function laadKastenBeheer() {
             // Aantal is klikbaar: klapt de producten in deze kast uit.
             const aantalCel = '<a class="lc-kast-toggle" href="#" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">📦 '
               + k.aantal + ' <span class="form-hint">(' + t('lcKastToon') + ')</span></a>';
+            // V2 stap 1d: laden onder hun kar, en de vlag noodvoorraad.
+            const badges = (k.kinderen > 0 ? ' <span class="bt-badge">🛒 ' + escapeHtml(tf('lcKarLaden', { n: k.kinderen })) + '</span>' : '')
+              + (k.noodvoorraad ? ' <span class="bt-badge bt-handmatig">🚨 ' + t('lcNoodvoorraad') + '</span>' : '');
+            const inspring = k.ouder ? '<span class="lc-lade-pijl">↳</span>' : '';
             if (!magLocatiesBeheren()) {
-              html += '<tr><td><strong>' + escapeHtml(k.naam) + '</strong></td><td>' + aantalCel + '</td><td></td></tr>'
+              html += '<tr' + (k.ouder ? ' class="lc-lade"' : '') + '><td>' + inspring + '<strong>' + escapeHtml(k.naam) + '</strong>' + badges + '</td><td>' + aantalCel + '</td><td></td></tr>'
                 + '<tr class="lc-kast-producten-rij" style="display:none;"><td colspan="3"></td></tr>';
               return;
             }
-            html += '<tr><td><input type="text" class="lc-kast-naam" maxlength="100" value="' + escapeAttr(k.naam) + '" data-locatie="' + escapeAttr(loc.locatie) + '" data-oud="' + escapeAttr(k.naam) + '"></td>'
+            // Hoort bij: een kast zonder producten en zonder eigen kar kan als kar dienen.
+            const karKeuzes = loc.kasten.filter(function (o) { return o.naam !== k.naam && !o.ouder && (o.aantal === 0 || o.kinderen > 0); });
+            const hoortBij = k.kinderen > 0 ? '' : '<label class="lc-hoortbij">' + t('lcHoortBij') + ' <select class="lc-kast-ouder" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">'
+              + '<option value="">—</option>' + karKeuzes.map(function (o) { return '<option value="' + escapeAttr(o.naam) + '"' + (o.naam === k.ouder ? ' selected' : '') + '>' + escapeHtml(o.naam) + '</option>'; }).join('') + '</select></label>';
+            html += '<tr' + (k.ouder ? ' class="lc-lade"' : '') + '><td>' + inspring + '<input type="text" class="lc-kast-naam" maxlength="100" value="' + escapeAttr(k.naam) + '" data-locatie="' + escapeAttr(loc.locatie) + '" data-oud="' + escapeAttr(k.naam) + '">' + badges + hoortBij + '</td>'
               + '<td>' + aantalCel + '</td>'
               + '<td><button class="action-btn lc-kast-opslaan">' + t('save') + '</button>'
-              + (k.aantal === 0 ? ' <button class="action-btn lc-kast-verwijder" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">' + t('lcKastVerwijderen') + '</button>' : '')
+              + (k.aantal === 0 && !k.kinderen ? ' <button class="action-btn lc-kast-verwijder" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">' + t('lcKastVerwijderen') + '</button>' : '')
               + ' <span class="lc-kast-status form-hint"></span></td></tr>'
               + '<tr class="lc-kast-producten-rij" style="display:none;"><td colspan="3"></td></tr>';
           });
@@ -13091,6 +13120,15 @@ function laadKastenBeheer() {
       });
       paneel.innerHTML = html;
 
+      paneel.querySelectorAll('.lc-kast-ouder').forEach(function (sel) {
+        sel.addEventListener('change', function () {
+          const status = this.closest('tr').querySelector('.lc-kast-status');
+          apiPost('api/locaties.php', { actie: 'kast_ouder', locatie: this.getAttribute('data-locatie'), kast: this.getAttribute('data-kast'), ouder: this.value }, function (res) {
+            if (res && res.success === false) { if (status) status.textContent = res.error || t('somethingWrong'); return; }
+            laadKastenBeheer();
+          }, function (err) { if (status) status.textContent = (err && err.error) || t('somethingWrong'); });
+        });
+      });
       paneel.querySelectorAll('.lc-kast-toggle').forEach(function (link) {
         link.addEventListener('click', function (e) {
           e.preventDefault();
@@ -13205,7 +13243,7 @@ function showLocatiesBeheer() {
 }
 
 function renderLocatiesBeheer(locRows) {
-  const sorted = locRows.slice().sort(function (a, b) { return a.volgorde - b.volgorde; });
+  const sorted = locRows.filter(function (r) { return !r.scanKeuze; }).sort(function (a, b) { return a.volgorde - b.volgorde; });
   if (!magLocatiesBeheren()) {
     // Alleen-lezen: locaties met hun kasten en inhoud, zonder bewerkvelden.
     let lees = '<h2>' + t('locations') + '</h2><p class="form-hint">' + t('lcLeesHint') + '</p>';

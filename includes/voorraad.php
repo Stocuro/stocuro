@@ -289,6 +289,16 @@ function huidigeVoorraadPerLocatie(string $ean): array {
 }
 
 /**
+ * Voorraad op een scankeuze: een gewone locatie uit $perLocatie
+ * (huidigeVoorraadPerLocatie()), of de kast achter een keuze als "Noodbak".
+ */
+function scanLocatieVoorraad(string $ean, string $locatie, array $perLocatie): int {
+    $alias = plekScanAlias($locatie);
+    if ($alias !== null) return plekVoorraadInKast($ean, $alias['locatie'], $alias['kastId']);
+    return (int) ($perLocatie[$locatie] ?? 0);
+}
+
+/**
  * Zelfde berekening als huidigeVoorraadPerLocatie(), maar geschaald naar
  * precies ÉÉN lot (of de lot=NULL-groep) op precies ÉÉN locatie --
  * gebruikt door voorkomNegatieveVoorraad() (includes/transacties.php) om
@@ -297,6 +307,10 @@ function huidigeVoorraadPerLocatie(string $ean): array {
  * EAN+locatie-totaal (zie de uitgebreide toelichting daar).
  */
 function huidigeVoorraadVoorLot(string $ean, string $locatie, ?string $lot): int {
+    // Scankeuze als "Noodbak" (V2 stap 1d): de voorraad van die kast.
+    $alias = plekScanAlias($locatie);
+    if ($alias !== null) return plekVoorraadInKast($ean, $alias['locatie'], $alias['kastId'], true, $lot);
+
     $stmt = db()->prepare(
         "SELECT locatie,
                 SUM(CASE WHEN transactietype IN (" . sqlInList(TRANSACTIETYPES_INKOMEND) . ") THEN hoeveelheid ELSE 0 END) AS inkomend,
@@ -649,6 +663,16 @@ function isLotVerwacht(string $ean): bool {
  */
 function lotenOpVoorraadVoorEanLocatie(string $ean, string $locatie): array {
     $resultaat = [];
+    // Scankeuze als "Noodbak" (V2 stap 1d): de lotten in die kast.
+    $alias = plekScanAlias($locatie);
+    if ($alias !== null) {
+        foreach (plekKastVoorraadPerLot($alias['locatie'], $alias['kast']) as $r) {
+            if ($r['ean'] !== $ean || $r['lot'] === null || $r['lot'] === '' || $r['huidig'] <= 0) continue;
+            $resultaat[] = ['lot' => $r['lot'], 'vervaldatum' => $r['vervaldatum_sql'] ? (new DateTime($r['vervaldatum_sql']))->format('d-m-Y') : null,
+                'vervaldatum_sql' => $r['vervaldatum_sql'], 'aantal' => $r['huidig']];
+        }
+        return $resultaat;
+    }
     foreach (voorraadLot() as $r) {
         // huidig > 0 is sinds v1.0.24 niet meer gegarandeerd door
         // voorraadLot() zelf (die geeft nu ook een lot met status

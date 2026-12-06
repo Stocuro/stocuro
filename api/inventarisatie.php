@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         http_response_code(400);
         jsonResponse(['error' => 'Locatie is verplicht']);
     }
-    apiTry(fn() => kastlocatiesVoorLocatie($locatie));
+    apiTry(fn() => kastlocatiesVoorLocatie($locatie, true)); // een kar zelf is geen kast om te vullen, alleen zijn laden
 }
 apiRequireWriteAccess();
 

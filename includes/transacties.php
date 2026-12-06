@@ -487,6 +487,12 @@ function insertTransactieRegel(
     ?string $opmerking, ?string $gs1Raw, string $productnaam, ?string $aangemaaktDoor = null, ?string $batchId = null,
     int|false|null $kastId = false
 ): int {
+    // V2 stap 1d: een scankeuze als "Noodbak" is een kast van een locatie.
+    $alias = plekScanAlias($locatie);
+    if ($alias !== null) {
+        $locatie = $alias['locatie'];
+        if ($kastId === false) $kastId = $alias['kastId'];
+    }
     // V2 stap 1c: elke boeking hoort bij een kast. false = Stocuro kiest
     // (vaste kast bij inkomend, de kast waar het lot ligt bij uitgaand; zie
     // plekKastenVoorBoeking()). Een uitgaande boeking kan zo over twee
@@ -881,7 +887,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         $effectieveLocatie = $locatie;
         if ($transactieType === 'Verbruik') {
             $perLocatie = huidigeVoorraadPerLocatie($artikel['ean']);
-            $huidigHier = $perLocatie[$locatie] ?? 0;
+            $huidigHier = scanLocatieVoorraad($artikel['ean'], $locatie, $perLocatie);
             if ($huidigHier <= 0) {
                 $andereMetVoorraad = [];
                 foreach ($perLocatie as $loc => $aantal) {
@@ -1203,9 +1209,14 @@ function bewerkTransactieRegel(int $id, array $updates, string $gebruikerNaam): 
     $procedureType = array_key_exists('procedure_type', $updates) ? ($updates['procedure_type'] !== '' ? $updates['procedure_type'] : null) : $regel['procedure_type'];
     $opmerking = array_key_exists('opmerking', $updates) ? ($updates['opmerking'] !== '' ? $updates['opmerking'] : null) : $regel['opmerking'];
 
-    // Andere locatie: ook een kast op die locatie (V2 stap 1c).
+    // Andere locatie: ook een kast op die locatie (V2 stap 1c). Een
+    // scankeuze als "Noodbak" is een kast van een locatie (stap 1d).
     $kastId = $regel['kast_id'] ?? null;
-    if ($locatie !== $regel['locatie']) {
+    $alias = plekScanAlias($locatie);
+    if ($alias !== null) {
+        $locatie = $alias['locatie'];
+        $kastId = $alias['kastId'];
+    } elseif ($locatie !== $regel['locatie']) {
         $kastId = plekKastenVoorBoeking((string) $regel['ean'], $locatie, $regel['lot'], $regel['vervaldatum'], (string) $regel['transactietype'], $hoeveelheid)[0][0];
     }
 
@@ -1541,7 +1552,7 @@ function retournering(string $gs1RawBlock, string $vanLocatie, string $redenReto
         $effectieveLocatie = $vanLocatie;
         if ($bergingNaam !== null && $bergingNaam !== $vanLocatie) {
             $perLocatie = huidigeVoorraadPerLocatie($artikel['ean']);
-            $huidigHier = $perLocatie[$vanLocatie] ?? 0;
+            $huidigHier = scanLocatieVoorraad($artikel['ean'], $vanLocatie, $perLocatie);
             if ($huidigHier <= 0 && ($perLocatie[$bergingNaam] ?? 0) > 0) {
                 $effectieveLocatie = $bergingNaam;
                 $omgeleid[] = ['ean' => $artikel['ean'], 'naam' => $artikel['naam'], 'van' => $vanLocatie, 'naar' => $effectieveLocatie];

@@ -59,7 +59,7 @@ function plekCache(bool $vernieuw = false): array {
     if ($cache === null) {
         $cache = [];
         $rows = db()->query(
-            'SELECT p.ean, p.locatie_sleutel, p.min_aantal, p.max_aantal, p.kast_id, p.is_vast, k.naam AS kast
+            'SELECT p.ean, p.locatie_sleutel, p.min_aantal, p.max_aantal, p.kast_id, p.is_vast, k.naam AS kast, COALESCE(k.noodvoorraad, 0) AS nood
              FROM product_plek p LEFT JOIN kasten k ON k.id = p.kast_id
              ORDER BY p.is_vast DESC, k.naam'
         )->fetchAll();
@@ -67,7 +67,7 @@ function plekCache(bool $vernieuw = false): array {
             $e = &$cache[$r['ean']][$r['locatie_sleutel']];
             $e ??= ['min' => 0, 'max' => 0, 'kast' => '', 'kastId' => null, 'kasten' => []];
             $kast = ['kastId' => $r['kast_id'] !== null ? (int) $r['kast_id'] : null, 'kast' => (string) ($r['kast'] ?? ''),
-                'min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'vast' => (bool) $r['is_vast']];
+                'min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'vast' => (bool) $r['is_vast'], 'nood' => (bool) $r['nood']];
             $e['kasten'][] = $kast;
             $e['min'] += $kast['min'];
             $e['max'] += $kast['max'];
@@ -370,6 +370,81 @@ function plekKastenVan(string $ean, string $locatie): array {
     return $uit;
 }
 
+/**
+ * Kasten die bij het scannen als eigen keuze verschijnen (kasten.als_scanlocatie,
+ * V2 stap 1d), bijvoorbeeld de Noodbak in de Container: de laborant kiest
+ * "Noodbak" en Stocuro boekt op die kast van de Container.
+ * @return array<string, array{locatie:string, kastId:int, kast:string, nood:bool, volgorde:int}> naam => kast
+ */
+function plekScanAliassen(): array {
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        $locatieNaam = [];
+        foreach (getLocatieInstellingen() as $l) if ($l['actief']) $locatieNaam[$l['slot']] = [$l['naam'], (int) $l['volgorde']];
+        foreach (getLocatiesExtra() as $l) if ($l['actief']) $locatieNaam['extra_' . $l['id']] = [$l['naam'], (int) $l['volgorde']];
+        try {
+            $rows = db()->query('SELECT id, locatie_sleutel, naam, noodvoorraad FROM kasten WHERE als_scanlocatie = 1 ORDER BY naam')->fetchAll();
+        } catch (Throwable $e) {
+            $rows = []; // migratie 060 nog niet uitgevoerd
+        }
+        foreach ($rows as $r) {
+            if (!isset($locatieNaam[$r['locatie_sleutel']]) || isset($map[$r['naam']])) continue;
+            $map[(string) $r['naam']] = ['locatie' => $locatieNaam[$r['locatie_sleutel']][0], 'kastId' => (int) $r['id'], 'kast' => (string) $r['naam'],
+                'nood' => (bool) $r['noodvoorraad'], 'volgorde' => $locatieNaam[$r['locatie_sleutel']][1]];
+        }
+    }
+    return $map;
+}
+
+/** De kast achter een scankeuze als "Noodbak", of null als het een gewone locatie is. */
+function plekScanAlias(string $naam): ?array {
+    return plekScanAliassen()[$naam] ?? null;
+}
+
+/** Voorraad van een product in één kast (optioneel alleen dit lot; null = lot onbekend/leeg). */
+function plekVoorraadInKast(string $ean, string $locatie, int $kastId, bool $perLot = false, ?string $lot = null): int {
+    $in = sqlInList(TRANSACTIETYPES_INKOMEND);
+    $uit = sqlInList(TRANSACTIETYPES_UITGAAND);
+    $st = db()->prepare(
+        "SELECT SUM(CASE WHEN transactietype IN ($in) THEN hoeveelheid ELSE 0 END)
+                - SUM(CASE WHEN transactietype IN ($uit) THEN hoeveelheid ELSE 0 END)
+         FROM transactielog WHERE ean = :ean AND locatie = :loc AND kast_id = :k" . ($perLot ? ' AND lot <=> :lot' : '')
+    );
+    $params = [':ean' => $ean, ':loc' => $locatie, ':k' => $kastId];
+    if ($perLot) $params[':lot'] = $lot;
+    $st->execute($params);
+    return (int) $st->fetchColumn();
+}
+
+/**
+ * Indeling van de kasten op een locatie (V2 stap 1d): per kastnaam de
+ * bovenliggende kast (een kar met laden), het aantal laden eronder en de
+ * vlaggen noodvoorraad en scankeuze.
+ * @return array<string, array{id:int, ouder:?string, kinderen:int, nood:bool, scan:bool}>
+ */
+function plekKastIndeling(string $locatie): array {
+    $sleutel = plekSleutel($locatie);
+    if ($sleutel === null) return [];
+    try {
+        $st = db()->prepare(
+            'SELECT k.id, k.naam, o.naam AS ouder, k.noodvoorraad, k.als_scanlocatie,
+                    (SELECT COUNT(*) FROM kasten c WHERE c.ouder_id = k.id) AS kinderen
+             FROM kasten k LEFT JOIN kasten o ON o.id = k.ouder_id WHERE k.locatie_sleutel = :s'
+        );
+        $st->execute([':s' => $sleutel]);
+        $rows = $st->fetchAll();
+    } catch (Throwable $e) {
+        return []; // migratie 060 nog niet uitgevoerd
+    }
+    $uit = [];
+    foreach ($rows as $r) {
+        $uit[(string) $r['naam']] = ['id' => (int) $r['id'], 'ouder' => $r['ouder'] !== null ? (string) $r['ouder'] : null,
+            'kinderen' => (int) $r['kinderen'], 'nood' => (bool) $r['noodvoorraad'], 'scan' => (bool) $r['als_scanlocatie']];
+    }
+    return $uit;
+}
+
 /** In hoeveel kasten ligt een product op een locatie (zonder databasevraag). */
 function plekAantalKasten(string $ean, string $locatie): int {
     $sleutel = plekSleutel($locatie);
@@ -472,9 +547,13 @@ function plekKastenVoorBoeking(string $ean, string $locatie, ?string $lot, ?stri
     }
 
     $kandidaten = array_filter($perKast, fn($n) => $n > 0);
-    uksort($kandidaten, function ($a, $b) use ($kandidaten, $vast) {
-        $va = ($vast !== null && $a === $vast) ? 0 : 1;
-        $vb = ($vast !== null && $b === $vast) ? 0 : 1;
+    // Volgorde: vaste kast, dan de kast met de meeste voorraad; noodvoorraad
+    // (bijv. de Noodbak) altijd als laatste.
+    $nood = [];
+    foreach (plekCache()[$ean][plekSleutel($locatie) ?? ''] ['kasten'] ?? [] as $k) if ($k['nood'] && $k['kastId'] !== null) $nood[$k['kastId']] = true;
+    uksort($kandidaten, function ($a, $b) use ($kandidaten, $vast, $nood) {
+        $va = isset($nood[$a]) ? 2 : (($vast !== null && $a === $vast) ? 0 : 1);
+        $vb = isset($nood[$b]) ? 2 : (($vast !== null && $b === $vast) ? 0 : 1);
         return $va <=> $vb ?: $kandidaten[$b] <=> $kandidaten[$a] ?: $a <=> $b;
     });
     $verdeling = [];
@@ -503,9 +582,12 @@ function plekKastenVoorBoeking(string $ean, string $locatie, ?string $lot, ?stri
 function plekVerdeelInkomend(string $ean, string $locatie, ?int $vast, int $aantal): array {
     $kasten = plekKastenVan($ean, $locatie);
     if (count($kasten) < 2) return [[$vast, $aantal]];
+    // Noodvoorraad eerst aanvullen (die moet compleet zijn), dan de vaste
+    // kast, dan de rest.
+    usort($kasten, fn($a, $b) => ($b['nood'] <=> $a['nood']) ?: ($b['vast'] <=> $a['vast']));
     $verdeling = [];
     $rest = $aantal;
-    foreach ($kasten as $k) { // vaste kast staat vooraan
+    foreach ($kasten as $k) {
         $tekort = $k['max'] - max(0, $k['voorraad']);
         if ($tekort <= 0 || $rest <= 0) continue;
         $deel = min($rest, $tekort);
@@ -582,7 +664,10 @@ function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null
 
     if ($min !== null || $max !== null) {
         $huidig = plekCache()[$ean][$sleutel] ?? null;
-        if ($huidig === null) {
+        if ($huidig === null && max(0, (int) $min) === 0 && max(0, (int) $max) === 0) {
+            // Niets in te stellen (bijv. een bewerkformulier dat min/max 0 meestuurt
+            // voor een locatie waar het product niet ligt): geen lege plek aanmaken.
+        } elseif ($huidig === null) {
             $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal) VALUES (:e, :s, NULL, 1, :mi, :ma)')
                 ->execute([':e' => $ean, ':s' => $sleutel, ':mi' => max(0, (int) $min), ':ma' => max(0, (int) $max)]);
         } else {

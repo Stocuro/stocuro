@@ -184,10 +184,14 @@ function getKastenOverzicht(): array {
             if ($k !== '') $perKast[$k] = ($perKast[$k] ?? 0) + 1;
         }
         $kasten = [];
-        foreach (kastlocatiesVoorLocatie($naam) as $kast) {
+        $indeling = plekKastIndeling($naam);
+        foreach (kastlocatiesVoorLocatie($naam, true) as $kast) {
             $laatst = max((string) ($r['laatst_geteld_op'] ?? ''), (string) ($kastTellingen[$sleutel][$kast] ?? '')) ?: null;
-            $kasten[] = ['naam' => (string) $kast, 'laatstGeteld' => $laatst, 'producten' => $perKast[$kast] ?? 0];
+            $kasten[] = ['naam' => (string) $kast, 'laatstGeteld' => $laatst, 'producten' => $perKast[$kast] ?? 0,
+                'ouder' => $indeling[$kast]['ouder'] ?? null, 'noodvoorraad' => $indeling[$kast]['nood'] ?? false];
         }
+        // Laden van een kar bij elkaar, onder de naam van de kar.
+        usort($kasten, fn($a, $b) => strnatcasecmp($a['ouder'] ?? $a['naam'], $b['ouder'] ?? $b['naam']) ?: strnatcasecmp($a['naam'], $b['naam']));
         $uit[] = ['locatie' => $naam, 'kasten' => $kasten];
     }
     return $uit;

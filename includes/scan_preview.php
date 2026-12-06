@@ -29,7 +29,7 @@ function scanPreview(array $regels, string $locatie): array {
         if ($locatie !== '' && !array_key_exists($ean, $voorraadCache)) {
             // Magazijn beheerd door Logistiek (migratie 048): voorraad van
             // Automatisch-producten wordt daar niet bijgehouden -> geen melding.
-            $voorraadCache[$ean] = magazijnOnbeperktOp($ean, $locatie) ? null : (huidigeVoorraadPerLocatie($ean)[$locatie] ?? 0);
+            $voorraadCache[$ean] = magazijnOnbeperktOp($ean, $locatie) ? null : scanLocatieVoorraad($ean, $locatie, huidigeVoorraadPerLocatie($ean));
         }
         $uit[] = [
             'i' => $i, 'line' => $line, 'type' => 'product', 'ean' => $ean, 'naam' => $a['naam'],

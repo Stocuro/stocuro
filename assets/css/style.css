@@ -831,3 +831,12 @@ tr.pk-subrij td { border-bottom: none; padding-top: 0.25rem; padding-bottom: 0.2
 .pk-kast label, .pk-nieuw label { font-size: 13px; color: #555; display: flex; align-items: center; gap: 0.3rem; }
 .pk-kast input[type=number], .pk-nieuw input[type=number] { width: 70px; }
 .pk-nieuw input[type=text] { flex: 1; min-width: 200px; }
+
+/* Kar met laden, noodvoorraad (v1.1.4) */
+tr.lc-lade td:first-child { padding-left: 1.6rem; }
+.lc-lade-pijl { color: #9aa0b8; margin-right: 0.35rem; }
+.lc-hoortbij { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.6rem; font-size: 12px; color: #6b7088; font-weight: normal; }
+.lc-hoortbij select { padding: 0.2rem 0.4rem; font-size: 12px; }
+.tk-kar-kop { grid-column: 1 / -1; font-weight: 700; font-size: 14px; color: #3b4050; margin: 0.4rem 0 -0.2rem; }
+.tk-kast.tk-lade { margin-left: 0.75rem; }
+.tk-kar-eind { grid-column: 1 / -1; height: 0; }

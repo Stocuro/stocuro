@@ -27,6 +27,14 @@ function alleLocatiesSamengevoegd(): array {
     foreach (getLocatiesExtra() as $r) {
         $rijen[] = ['slot' => 'extra_' . $r['id'], 'naam' => $r['naam'], 'volgorde' => $r['volgorde'], 'actief' => $r['actief']];
     }
+    // V2 stap 1d: kasten die bij het scannen als eigen keuze verschijnen
+    // (bijv. de Noodbak in de Container). Alleen de scanformulieren tonen
+    // ze (scanLocatieNamen() in app.js); verder geen locatie.
+    require_once __DIR__ . '/../includes/plekken.php';
+    foreach (plekScanAliassen() as $naam => $a) {
+        $rijen[] = ['slot' => 'kast_' . $a['kastId'], 'naam' => $naam, 'volgorde' => $a['volgorde'] + 0.5, 'actief' => 1,
+            'scanKeuze' => 1, 'locatie' => $a['locatie'], 'noodvoorraad' => $a['nood'] ? 1 : 0];
+    }
     return $rijen;
 }
 
@@ -47,6 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         apiTry(fn() => kastToevoegen((string) ($body['locatie'] ?? ''), (string) ($body['naam'] ?? ''), $user['naam']));
     } elseif ($actie === 'kast_verwijderen') {
         apiTry(fn() => kastVerwijderen((string) ($body['locatie'] ?? ''), (string) ($body['naam'] ?? ''), $user['naam']));
+    } elseif ($actie === 'kast_ouder') {
+        apiTry(fn() => kastOuderZetten((string) ($body['locatie'] ?? ''), (string) ($body['kast'] ?? ''), (string) ($body['ouder'] ?? ''), $user['naam']));
     } elseif ($actie === 'kast_hernoemen') {
         apiTry(fn() => hernoemKast((string) ($body['locatie'] ?? ''), (string) ($body['oud'] ?? ''), (string) ($body['nieuw'] ?? ''), $user['naam']));
     } elseif ($actie === 'toevoegen') {

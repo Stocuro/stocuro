@@ -60,6 +60,19 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.4 — V2 step 1d: emergency stock and carts with drawers.** Cabinets
+  get two flags and a parent (migration 060). The Noodbak is a cabinet in the
+  Container again, marked as emergency stock: usage takes it last, refills
+  fill it first. The "Noodbak" button in the scan forms stays and books on
+  that cabinet (also stock checks, lot choice and negative-stock correction
+  in the scan forms follow the cabinet). Places, stock and history moved
+  along; stock per product is unchanged. Only real Noodbak places (with a
+  cabinet or a min/max) are converted: empty 0/0 places that the edit form
+  used to create for every saved product are dropped, and the edit form no
+  longer creates empty places. The Regenboogkar is a cart with five
+  drawers: Tasks and stock-take show the drawers under the cart (the cart
+  itself is not counted), Admin -> Locations indents them and has a
+  "belongs to" choice. New `tests/noodvoorraad_test.php`.
 - **v1.1.3 — V2 step 1c-2: a product can lie in several cabinets.** Each
   cabinet has its own min and max; the location adds them up for ordering
   (migration 059). Counting or stock-taking a cabinet now compares with the

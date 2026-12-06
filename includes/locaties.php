@@ -210,12 +210,18 @@ function locatieNaamVoorSlot(string $slot): ?string {
  * artikelen.locatie_ik/locatie_berging/locatie_hybok, een extra locatie
  * leest artikel_locatie_extra.kastlocatie via locatieExtraIdVoorNaam().
  */
-function kastlocatiesVoorLocatie(string $locatieNaam): array {
+function kastlocatiesVoorLocatie(string $locatieNaam, bool $zonderKarren = false): array {
     // Magazijn beheerd door Logistiek: kasten met alleen Automatisch-
     // producten zijn niet aan ons om te tellen (migratie 048).
     $zonderAutomatisch = locatieSlotVoorNaam($locatieNaam) === 'berging' && logistiekBeheertMagazijn();
     if (!plekLocatieHeeftKasten($locatieNaam)) return [];
-    return metAangemaakteKasten($locatieNaam, plekKastNamen($locatieNaam, $zonderAutomatisch));
+    $kasten = metAangemaakteKasten($locatieNaam, plekKastNamen($locatieNaam, $zonderAutomatisch));
+    if ($zonderKarren) {
+        // Een kar met laden is zelf geen kast om te tellen of te vullen: alleen de laden.
+        $indeling = plekKastIndeling($locatieNaam);
+        $kasten = array_values(array_filter($kasten, fn($k) => ($indeling[$k]['kinderen'] ?? 0) === 0));
+    }
+    return $kasten;
 }
 
 /** Namen van de vooraf aangemaakte kasten op een locatie (migratie 053). */
@@ -397,7 +403,18 @@ function kastenOverzicht(): array {
         foreach (aangemaakteKasten($locatie) as $naam) {
             if (!in_array($naam, $metProducten, true)) $kasten[] = ['naam' => (string) $naam, 'aantal' => 0];
         }
-        usort($kasten, fn($a, $b) => strnatcasecmp($a['naam'], $b['naam']));
+        // V2 stap 1d: kar met laden en vlaggen erbij; laden direct onder hun kar.
+        $indeling = plekKastIndeling($locatie);
+        foreach ($kasten as &$k) {
+            $i = $indeling[$k['naam']] ?? null;
+            $k += ['ouder' => $i['ouder'] ?? null, 'kinderen' => $i['kinderen'] ?? 0, 'noodvoorraad' => $i['nood'] ?? false, 'scanKeuze' => $i['scan'] ?? false];
+        }
+        unset($k);
+        usort($kasten, function ($a, $b) {
+            $ka = $a['ouder'] ?? $a['naam'];
+            $kb = $b['ouder'] ?? $b['naam'];
+            return strnatcasecmp($ka, $kb) ?: (($a['ouder'] !== null) <=> ($b['ouder'] !== null)) ?: strnatcasecmp($a['naam'], $b['naam']);
+        });
         $result[] = ['locatie' => $locatie, 'kasten' => $kasten];
     }
     return $result;
@@ -449,6 +466,29 @@ function hernoemKast(string $locatieNaam, string $oud, string $nieuw, ?string $g
         throw $e;
     }
     return ['success' => true, 'aantal' => $aantal, 'samengevoegd' => $samengevoegd];
+}
+
+/**
+ * Kast onder een andere kast hangen (een lade onder een kar), of weer los
+ * ($ouder = ''). Eén niveau: een kar hangt zelf nergens onder en een lade
+ * heeft geen laden.
+ */
+function kastOuderZetten(string $locatieNaam, string $kast, string $ouder, ?string $gebruikerNaam = null): array {
+    $indeling = plekKastIndeling($locatieNaam);
+    $deze = $indeling[$kast] ?? null;
+    if ($deze === null) return ['success' => false, 'error' => 'Onbekende kast'];
+    $ouderId = null;
+    if (trim($ouder) !== '') {
+        $o = $indeling[$ouder] ?? null;
+        if ($o === null || $o['id'] === $deze['id']) return ['success' => false, 'error' => 'Kies een andere kast'];
+        if ($o['ouder'] !== null) return ['success' => false, 'error' => "\"$ouder\" hoort zelf al bij \"{$o['ouder']}\""];
+        if ($deze['kinderen'] > 0) return ['success' => false, 'error' => "\"$kast\" heeft zelf laden"];
+        if (plekEansInKast($locatieNaam, $ouder)) return ['success' => false, 'error' => "In \"$ouder\" liggen producten; kies een kast zonder producten als kar"];
+        $ouderId = $o['id'];
+    }
+    db()->prepare('UPDATE kasten SET ouder_id = :o WHERE id = :id')->execute([':o' => $ouderId, ':id' => $deze['id']]);
+    if ($gebruikerNaam !== null) logAudit($gebruikerNaam, 'kast_indeling', 'locatie', $locatieNaam, $ouderId ? "\"$kast\" onder \"$ouder\"" : "\"$kast\" los");
+    return ['success' => true];
 }
 
 function zetLaatstGeteld(string $locatieNaam, string $tijdstempel): void {

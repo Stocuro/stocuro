@@ -30,6 +30,9 @@ foreach ($kandidaten as $c) {
     $voorraad = (int) (huidigeVoorraadPerLocatie((string) $c['ean'])[$kamer] ?? 0);
     $parsed = parseGS1Raw($c["gs1"]);
     if ($voorraad < 2 || ($parsed['ean'] ?? '') === '') continue;
+    // Uitgangspunt: een product met precies één kast (geen noodvoorraad) en al zijn voorraad daarin.
+    $eigenKasten = plekKastenVan((string) $c['ean'], $kamer);
+    if (count($eigenKasten) !== 1 || $eigenKasten[0]['nood'] || $eigenKasten[0]['voorraad'] !== $voorraad) continue;
     if ($P === null) { $P = $c + ['voorraad' => $voorraad]; continue; }
     if ($c['kast'] !== $P['kast']) { $Q = $c + ['voorraad' => $voorraad]; break; }
 }
