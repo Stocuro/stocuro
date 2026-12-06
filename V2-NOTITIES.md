@@ -171,12 +171,14 @@ Elke stap wordt bewaakt met twee tests (map `tests/`):
 - `tests/plekken_test.php`: alle schrijfpaden (bewerken, inventarisatie,
   advies, nieuw product, dupliceren, kast hernoemen/verwijderen) in een
   transactie die wordt teruggedraaid.
+- `tests/plekken_sync.php` (overgangsfase 1b–1d): de nieuwe tabel
+  `product_plek` moet gelijk blijven aan de V1-kolommen.
 
 | Stap | Wat | Zichtbaar voor collega's | Status |
 |---|---|---|---|
 | 1a | Toegangslaag `includes/plekken.php`: alle code leest en schrijft min/max/kast per locatie via één bestand; opslag nog V1 | nee | **klaar (v1.1.0)** |
-| 1b | Echte tabellen onder de toegangslaag: `locaties`, `kasten` (uitgebreid), `product_plek` (product, kast/locatie, min, max). Migratie zet V1-gegevens over; de oude kolommen worden tijdelijk nog bijgeschreven zodat terugdraaien kan | nee | volgende |
-| 1c | Voorraad per kast: `transactielog.kast_id`; verbruik, telling en verplaatsing boeken op een kast (standaard de vaste kast); een product kan in meerdere kasten liggen met eigen min/max; schermen tonen voorraad per kast | ja | |
+| 1b | Echte tabellen onder de toegangslaag: `product_plek` (product, locatiesleutel, kast, min, max, met databaseregel min ≤ max) en `kasten` met elke kast als rij. Migratie 057 zet de V1-gegevens over; de oude kolommen worden nog bijgeschreven zodat terugdraaien kan (`tests/plekken_sync.php` bewaakt dat). Een aparte tabel `locaties` volgt in 1c | nauwelijks: een kast blijft bestaan als hij leeg raakt, tot je hem verwijdert | **klaar (v1.1.1)** |
+| 1c | Tabel `locaties` (vervangt `locatie_instellingen` + `locaties_extra`). Voorraad per kast: `transactielog.kast_id`; verbruik, telling en verplaatsing boeken op een kast (standaard de vaste kast); een product kan in meerdere kasten liggen met eigen min/max; schermen tonen voorraad per kast | ja | |
 | 1d | Noodbak terug als kast in de Container met vlag "noodvoorraad" (verbruik pakt die als laatste); Regenboogkar-laden als onderverdeling | ja | |
 | 1e | Opruimen: oude kolommen `min_/max_/locatie_<slot>`, `artikel_locatie_extra` en `locaties_extra` weg; formulier-sleutels `min_ik` e.d. vervangen | nee | |
 

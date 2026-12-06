@@ -14,6 +14,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../config/database.php';
 foreach (['artikelen', 'inventarisatie', 'minmax', 'locaties', 'plekken'] as $m) require_once __DIR__ . "/../includes/$m.php";
+require_once __DIR__ . '/plekken_sync.php';
 
 $pdo = db();
 $kamer = locatieNaamVoorSlot('ik');
@@ -91,6 +92,8 @@ try {
 
     $check('plekVeld', [plekVeld('min_ik'), plekVeld('locatie_berging'), plekVeld('prijs')], [['min', $kamer], ['kast', $magazijn], null]);
     $check('plekVeldSleutel', [plekVeldSleutel('max', $kamer), plekVeldSleutel('kast', $magazijn)], ['max_ik', 'locatie_berging']);
+    // Alles hierboven moet ook in de V1-opslag zijn bijgeschreven.
+    $check('V1-opslag gelijk na alle wijzigingen', plekSyncVerschillen(), []);
     if ($extra) $check('plekVeld extra', [plekVeld('extra_max_' . $extra['id']), plekVeldSleutel('min', $extra['naam'])], [['max', $extra['naam']], 'extra_min_' . $extra['id']]);
 } finally {
     $pdo->rollBack();

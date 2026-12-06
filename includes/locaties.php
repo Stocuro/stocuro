@@ -214,7 +214,7 @@ function kastlocatiesVoorLocatie(string $locatieNaam): array {
     // Magazijn beheerd door Logistiek: kasten met alleen Automatisch-
     // producten zijn niet aan ons om te tellen (migratie 048).
     $zonderAutomatisch = locatieSlotVoorNaam($locatieNaam) === 'berging' && logistiekBeheertMagazijn();
-    if (plekKastOpslag($locatieNaam) === null) return [];
+    if (!plekLocatieHeeftKasten($locatieNaam)) return [];
     return metAangemaakteKasten($locatieNaam, plekKastNamen($locatieNaam, $zonderAutomatisch));
 }
 
@@ -258,7 +258,7 @@ function kastToevoegen(string $locatieNaam, string $naam, ?string $gebruikerNaam
 /** Een lege kast weghalen. Kasten met producten blijven (die volgen uit de producten). */
 function kastVerwijderen(string $locatieNaam, string $naam, ?string $gebruikerNaam = null): array {
     $sleutel = locatieSleutel($locatieNaam);
-    if (plekKastOpslag($locatieNaam) === null || $sleutel === null) return ['success' => false, 'error' => 'Onbekende locatie'];
+    if (!plekLocatieHeeftKasten($locatieNaam) || $sleutel === null) return ['success' => false, 'error' => 'Onbekende locatie'];
     if (plekEansInKast($locatieNaam, $naam)) {
         return ['success' => false, 'error' => 'Deze kast bevat nog producten. Geef die eerst een andere kast, of hernoem de kast.'];
     }
@@ -377,7 +377,7 @@ function kastLaatstGeteldMap(): array {
 function kastenOverzicht(): array {
     $result = [];
     foreach (actieveLocatieNamen() as $locatie) {
-        if (plekKastOpslag($locatie) === null) continue;
+        if (!plekLocatieHeeftKasten($locatie)) continue;
         $kasten = plekKastAantallen($locatie);
         // Vooraf aangemaakte, nog lege kasten (migratie 053).
         $metProducten = array_column($kasten, 'naam');
@@ -403,7 +403,7 @@ function hernoemKast(string $locatieNaam, string $oud, string $nieuw, ?string $g
     if ($oud === '' || $nieuw === '') return ['success' => false, 'error' => 'Oude en nieuwe kastnaam zijn verplicht'];
     if (mb_strlen($nieuw) > 100) return ['success' => false, 'error' => 'Kastnaam is te lang'];
     if ($oud === $nieuw) return ['success' => true, 'aantal' => 0];
-    if (plekKastOpslag($locatieNaam) === null) return ['success' => false, 'error' => 'Onbekende locatie'];
+    if (!plekLocatieHeeftKasten($locatieNaam)) return ['success' => false, 'error' => 'Onbekende locatie'];
 
     $pdo = db();
     $samengevoegd = count(plekEansInKast($locatieNaam, $nieuw)) > 0;
@@ -415,9 +415,7 @@ function hernoemKast(string $locatieNaam, string $oud, string $nieuw, ?string $g
 
         $sleutel = locatieSleutel($locatieNaam);
         if ($sleutel !== null) {
-            // Vooraf aangemaakte kast (migratie 053) meenemen.
-            $pdo->prepare('DELETE FROM kasten WHERE locatie_sleutel = :s AND naam = :oud')->execute([':s' => $sleutel, ':oud' => $oud]);
-            $pdo->prepare('INSERT IGNORE INTO kasten (locatie_sleutel, naam) VALUES (:s, :nieuw)')->execute([':s' => $sleutel, ':nieuw' => $nieuw]);
+            // De kast zelf (tabel kasten) is al hernoemd/samengevoegd door plekHernoemKast().
             $data = $pdo->prepare('SELECT kastlocatie, laatst_geteld_op FROM kast_tellingen WHERE locatie_sleutel = :s AND kastlocatie IN (:oud, :nieuw)');
             $data->execute([':s' => $sleutel, ':oud' => $oud, ':nieuw' => $nieuw]);
             $datums = array_column($data->fetchAll(), 'laatst_geteld_op');

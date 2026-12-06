@@ -563,6 +563,8 @@ function koppelAlsVervanger(string $origineelEan, string $nieuwEan, ?string $geb
 const ARTIKEL_EAN_CASCADE_TABELLEN = [
     'transactielog', 'orders', 'eenmalige_bestellingen',
     'artikel_locatie_extra', 'minmax_advies_genegeerd',
+    // Plekken (min/max/kast per locatie, migratie 057).
+    'product_plek',
     // Alternatieve barcodes/QR-codes (migratie
     // 042_alternatieve_codes.sql) -- zelfde platte-EAN-waarde-opslag als
     // de andere tabellen hier, dus hoort in dezelfde cascade.

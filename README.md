@@ -60,6 +60,16 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.1 — V2 step 1b: min/max/cabinet per location in a real table.**
+  New table `product_plek` (product, location key, cabinet, min, max; the
+  database refuses min > max or negative numbers) and every cabinet as a row
+  in `kasten` (migration 057, filled from the V1 data). `includes/plekken.php`
+  now reads only from the new table and still also writes the old V1 columns,
+  so going back to v1.1.0 remains possible; `tests/plekken_sync.php` checks
+  that both stay equal. The snapshot of everything that depends on
+  locations, cabinets and min/max is identical to before v1.1.0. One small
+  difference: a cabinet now keeps existing when its last product leaves; an
+  empty cabinet can be removed under Admin -> Locations.
 - **v1.1.0 — Start of V2: one access layer for min/max/cabinet per location.**
   No visible change. All code now reads and writes the "place" of a product
   (min, max and fixed cabinet per location) through `includes/plekken.php`;
