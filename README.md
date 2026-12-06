@@ -60,6 +60,68 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.83 — Refill in the same style as Use and Receive.** Key figures at the
+  top (products, items to pick, locations short), notes as calm info boxes,
+  then three numbered steps: 1) choose the location (buttons show how many
+  products are short there), 2) a pick list for that location with photo,
+  route "Warehouse: cabinet → Location: cabinet", "now X of max Y" and the
+  amount to add, sorted by warehouse cabinet; it ticks off live while you scan
+  (partly/complete, progress bar), shortages the warehouse cannot supply are
+  listed separately as a warning, 3) scanning with the live scan list. After
+  saving, the updated list reloads with a confirmation card instead of a
+  pop-up, and the chosen location is kept.
+- **v1.0.82 — One house style; Recent transactions and One-off order reworked.**
+  A central style block gives every page the same look (font, rounded inputs
+  with a focus ring, primary/secondary buttons, pill-shaped filter and tab
+  buttons, calm back button, rounded tables, error messages as a box).
+  Cabinet count, Inventory and the scan part of Refill now use the numbered
+  steps and the live scan list. Recent transactions: cards per scan action
+  grouped per day, filter buttons per type with counts, search by product,
+  lot, person or location, product summary with photos, edit inside the card,
+  "show more". Old counts without a batch id are shown as one card per round;
+  new counts, inventories and recounts get one batch id. One-off order: only
+  specialists (a lab technician only for a procedure that allows it, also
+  enforced on the server), numbered steps, server refusals are shown instead
+  of "requested". Lot overviews use the current product name. The live scan
+  list no longer warns about stock in a warehouse managed by Logistics.
+- **v1.0.81 — Home screen redesigned.** A welcome bar with greeting, date and
+  large quick buttons (Usage, Receive, Refill, Search products, depending on
+  rights); four key figures for today (to refill, to order, expiring within
+  30 days, open tasks) from one light call (`api/home_kpis.php`,
+  `includes/home.php`); cards in one style with a counter in the header,
+  product lists with photos, top scanners as bars with medals, compact "all
+  good" lines instead of empty blocks. Action cards (expiry risk, relocation
+  advice, tasks) come first, information below. Incomplete product data is
+  shown under Tasks but no longer counted as an open task.
+- **v1.0.80 — Scan forms rebuilt (Usage, Receive, Transfer/Return, Write-off).**
+  A live scan list next to the scan field shows what Stocuro recognises while
+  you scan (`api/scan_preview.php`, books nothing): photo, name, count, lot and
+  expiry per product+lot, with warnings for unknown barcodes, expired or
+  nearly expired products and products that Stocuro does not have at the
+  chosen location, plus ✕ to remove one scan. The save button says exactly
+  what will happen ("Register 5 units used at Container"). Forms are laid
+  out in numbered steps, the note is a collapsible field, and a green
+  confirmation with "New scan round" replaces the pop-up. Transfer/Return:
+  two large mode buttons, from → to side by side (same location blocked),
+  reason as choice buttons per mode.
+- **v1.0.79 — Recount one product at one location.** A "Recount" button per
+  location on the product page (and per lot under Reporting → Shelf life)
+  opens a scan screen for just that product: scan every unit you find at
+  that location, check the comparison per lot, then save. Missing units are
+  booked as count shortage, extra units as surplus ("Hertelling door ...").
+  Other products and unknown barcodes are reported and ignored; "Nothing
+  found" writes off everything after confirmation. Same rights as the
+  cabinet count; the scan account needs the staff pass; scans count as
+  "checking" (`api/hertelling.php`, `includes/hertelling.php`).
+- **v1.0.78 — Scan counts are real scans.** Every successful scan round
+  (receive, use, write-off, transfer/refill, cabinet count, inventory) is
+  logged in the new `scan_log` table (migration 055) with the number of
+  barcodes scanned: a box barcode counts as one scan, the staff pass and
+  unreadable lines do not count, and a round that first hits an unknown
+  barcode counts once, when it succeeds. Leaderboard, Team and the home
+  widget count these scans instead of booking rows (an inventory books one
+  row per lot for many scans, a transfer counted twice). History was
+  reconstructed from the existing bookings.
 - **v1.0.77 — Usage trends redesigned.** Key figures at the top (usage this
   month with value and change vs last month, most used category, expired
   write-offs, used just in time), usage per month as columns (click a month),

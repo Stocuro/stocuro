@@ -11,6 +11,9 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/auth.php';
 
 function jsonResponse(mixed $data): never {
+    // Scantelling (v1.0.78): een geslaagde scanronde vastleggen, zie
+    // includes/scanaccount.php::registreerScanronde().
+    if (function_exists('scanrondeAfronden')) scanrondeAfronden($data);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;

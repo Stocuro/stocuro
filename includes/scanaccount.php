@@ -63,7 +63,7 @@ function homeWidgetSchermen(?int $gebruikerId): array {
 
 /** Bestandsnamen in api/ waar het scanaccount mag schrijven -- elk daarvan roept scanrondePersoon() aan. */
 const SCANACCOUNT_SCHRIJF_ENDPOINTS = [
-    'scan_ontvangst.php', 'scan_verbruik.php', 'verplaatsing.php', 'telling.php', 'inventarisatie.php',
+    'scan_ontvangst.php', 'scan_verbruik.php', 'verplaatsing.php', 'telling.php', 'inventarisatie.php', 'hertelling.php',
     // Bestellen: deze roepen pasVoorActie() aan.
     'bestelling.php', 'order_detail.php', 'eenmalige_bestelling.php',
 ];
@@ -199,7 +199,50 @@ function pasScanrondeToe(array &$user, string $gs1Raw, array $body): string {
         jsonResponse(['error' => 'Scan naast je personeelspas ook minstens één product.']);
     }
     $user['naam'] = $r['naam'];
+    registreerScanronde($r['naam'], $r['gs1Raw'], $body);
     return $r['gs1Raw'];
+}
+
+/**
+ * Scantelling (v1.0.78, migratie 055): onthoudt deze scanronde -- wie, welk
+ * soort actie, waar en hoeveel barcodes (niet-lege regels, zonder de
+ * personeelspas). Pas als het endpoint een geslaagd antwoord stuurt, wordt
+ * de ronde echt vastgelegd in scan_log (scanrondeAfronden() vanuit
+ * jsonResponse() in includes/api_helpers.php), zodat een ronde die stuit
+ * op een onbekende barcode of ontbrekend lot pas telt als hij daarna
+ * alsnog slaagt -- en dan maar één keer.
+ */
+function registreerScanronde(string $naam, string $gs1Raw, array $body): void {
+    $script = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''), '.php');
+    $soort = match ($script) {
+        'scan_ontvangst' => 'inboeken',
+        'scan_verbruik' => (($body['reden'] ?? '') === 'vervaldatum_bereikt' ? 'afboeken' : 'uitboeken'),
+        'verplaatsing' => 'verplaatsen',
+        'telling', 'inventarisatie', 'hertelling' => 'controleren',
+        default => $script ?: 'scan',
+    };
+    $regels = array_filter(preg_split('/\r?\n/', $gs1Raw), fn($r) => trim($r, "\" \t\r\0\x0B") !== '');
+    $locatie = $body['locatie'] ?? ($body['naar_locatie'] ?? ($body['van_locatie'] ?? null));
+    $GLOBALS['stocuro_scanronde'] = [
+        'naam' => $naam, 'soort' => $soort, 'aantal' => count($regels),
+        'locatie' => $locatie !== null ? mb_substr((string) $locatie, 0, 100) : null,
+    ];
+}
+
+/** Zie registreerScanronde(). Onleesbare regels ('fouten') tellen niet mee. */
+function scanrondeAfronden(mixed $data): void {
+    $r = $GLOBALS['stocuro_scanronde'] ?? null;
+    if ($r === null) return;
+    unset($GLOBALS['stocuro_scanronde']);
+    if (!is_array($data) || empty($data['success']) || !empty($data['onbekend']) || !empty($data['lotOntbrekend'])) return;
+    $aantal = $r['aantal'] - (is_array($data['fouten'] ?? null) ? count($data['fouten']) : 0);
+    if ($aantal <= 0) return;
+    try {
+        db()->prepare('INSERT INTO scan_log (gebruiker_naam, soort, locatie, aantal_scans) VALUES (?, ?, ?, ?)')
+            ->execute([$r['naam'], $r['soort'], $r['locatie'], $aantal]);
+    } catch (Throwable $e) {
+        // Een mislukte telling mag de scan zelf nooit laten mislukken.
+    }
 }
 
 /**

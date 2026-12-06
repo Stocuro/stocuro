@@ -56,13 +56,16 @@ function leaderboardPeriodeDagen(string $periode): ?int {
 function getMeesteScans(string $periode): array {
     $dagen = leaderboardPeriodeDagen($periode);
 
-    $sql = "SELECT aangemaakt_door AS naam, COUNT(*) AS aantal
-            FROM transactielog
-            WHERE aangemaakt_door IS NOT NULL AND aangemaakt_door <> ''";
+    // v1.0.78: daadwerkelijke scans (scan_log, migratie 055) i.p.v. het
+    // aantal boekingsregels -- een inventarisatie boekt per lot één regel
+    // voor vele scans, en een verplaatsing telde dubbel (uit + in).
+    $sql = "SELECT gebruiker_naam AS naam, SUM(aantal_scans) AS aantal
+            FROM scan_log
+            WHERE gebruiker_naam <> ''";
     if ($dagen !== null) {
         $sql .= " AND tijdstempel >= (NOW() - INTERVAL :dagen DAY)";
     }
-    $sql .= " GROUP BY aangemaakt_door ORDER BY aantal DESC, naam ASC";
+    $sql .= " GROUP BY gebruiker_naam ORDER BY aantal DESC, naam ASC";
 
     $stmt = db()->prepare($sql);
     if ($dagen !== null) $stmt->bindValue(':dagen', $dagen, PDO::PARAM_INT);

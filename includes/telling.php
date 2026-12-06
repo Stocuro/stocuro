@@ -309,6 +309,9 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     $alleEans = array_unique(array_merge(array_keys($systeem), array_keys($geteld)));
     $artikelen = artikelenMap();
     $tijdstempel = date('Y-m-d H:i:s');
+    // v1.0.82: één scanactie-ID per telling, zodat Recente transacties de
+    // hele ronde als één kaart toont i.p.v. één per lot.
+    $batchId = nieuweBatchId();
     $regels = [];
     $verwerkt = 0;
 
@@ -364,7 +367,7 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
             $tijdstempel, $ean, $lot, $vervaldatumSql, $locatie, $type, abs($diff),
             (float) $artikel['prijs'], null, null, $opmerking,
             $diff > 0 ? ($geteldPerLot[$sleutel]['gs1Raw'] ?? null) : null,
-            $artikel['productnaam'], $gebruikerNaam
+            $artikel['productnaam'], $gebruikerNaam, $batchId
         );
         $verwerkt++;
     }

@@ -582,7 +582,10 @@ function voorraadLot(): array {
         }
         $result[] = [
             'ean' => $r['ean'],
-            'product' => $r['product'] ?: 'Onbekend',
+            // v1.0.82: de actuele productnaam (een product kan na het scannen
+            // nog hernoemd zijn, bv. een voorlopige naam uit de inventarisatie);
+            // de naam uit de boeking alleen als het product niet meer bestaat.
+            'product' => ($huidigeNamen ??= array_map(fn($a) => $a['productnaam'], artikelenMap()))[$r['ean']] ?? ($r['product'] ?: 'Onbekend'),
             'lot' => $r['lot'],
             'vervaldatum' => $vervaldatum ? (new DateTime($vervaldatum))->format('d-m-Y') : null,
             'vervaldatum_sql' => $vervaldatum,

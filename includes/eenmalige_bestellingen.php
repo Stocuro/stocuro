@@ -341,7 +341,30 @@ function verwerkAchterstalligeEenmaligeBestellingOntvangsten(string $ean, ?strin
     }
 }
 
+/**
+ * v1.0.82: een eenmalige bestelling is voor een specialist. Een laborant mag
+ * alleen gekozen worden bij een procedure die daarvoor is opengezet
+ * (procedure_typen.laborant_toegestaan, bv. PICC-lijn) -- zelfde regel als
+ * bij Verbruik (includes/transacties.php::verwerkScan()). Geeft een
+ * foutmelding terug, of null als het mag. Onbekende namen blokkeren niet.
+ */
+function eenmaligeSpecialistFout(string $specialistNaam, string $procedureNaam): ?string {
+    if ($specialistNaam === '') return null;
+    $st = db()->prepare("SELECT rol FROM users WHERE naam = :naam AND rol IN ('specialist', 'laborant')");
+    $st->execute([':naam' => $specialistNaam]);
+    $rol = $st->fetchColumn();
+    if ($rol !== 'laborant') return null;
+    if ($procedureNaam !== '') {
+        $p = db()->prepare('SELECT laborant_toegestaan FROM procedure_typen WHERE naam = :naam');
+        $p->execute([':naam' => $procedureNaam]);
+        if ((int) $p->fetchColumn() === 1) return null;
+    }
+    return 'Een eenmalige bestelling is voor een specialist. Een laborant kan alleen gekozen worden bij een procedure die daarvoor is opengezet (zoals PICC-lijn).';
+}
+
 function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): array {
+    $fout = eenmaligeSpecialistFout(trim((string) ($data['specialist'] ?? '')), trim((string) ($data['procedure_type'] ?? '')));
+    if ($fout !== null) return ['success' => false, 'error' => $fout];
     $patientnummer = trim($data['patientnummer'] ?? '');
     $omschrijving = trim($data['artikelomschrijving'] ?? '');
     if ($patientnummer === '') return ['success' => false, 'error' => 'Patiëntnummer is verplicht'];
