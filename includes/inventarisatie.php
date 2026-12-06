@@ -91,42 +91,14 @@ function inventarisatieHuidigeKast(array $artikel, string $locatie): string {
  * kastlocatie ongemoeid, null/'' maakt hem leeg.
  */
 function inventarisatieZet(string $ean, string $locatie, ?int $max, string|null|false $kast, ?int $min = null): void {
-    $slot = locatieSlotVoorNaam($locatie);
     // Min <= max (zie minMaxFout()); bij een fout draait verwerkInventarisatie() alles terug.
-    if ($min !== null || $max !== null) {
-        $st = db()->prepare('SELECT ean, productnaam, min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging FROM artikelen WHERE ean = :ean');
+    $fout = plekFout($ean, $locatie, $min, $max);
+    if ($fout !== null) {
+        $st = db()->prepare('SELECT productnaam FROM artikelen WHERE ean = :ean');
         $st->execute([':ean' => $ean]);
-        $artikel = $st->fetch(PDO::FETCH_ASSOC) ?: null;
-        [$huidigMin, $huidigMax] = $artikel ? artikelMinMax($artikel, $locatie) : [0, 0];
-        $fout = minMaxFout($locatie, $min ?? $huidigMin, $max ?? $huidigMax);
-        if ($fout !== null) throw new RuntimeException(($artikel['productnaam'] ?? $ean) . ': ' . $fout);
+        throw new RuntimeException(($st->fetchColumn() ?: $ean) . ': ' . $fout);
     }
-    if ($slot === null) {
-        $id = locatieExtraIdVoorNaam($locatie);
-        if ($id === null) throw new RuntimeException('Onbekende locatie');
-        $huidig = artikelLocatieExtraCache()[$ean][$locatie] ?? ['max' => 0, 'kast' => ''];
-        $nieuweKast = $kast === false ? ($huidig['kast'] !== '' ? $huidig['kast'] : null) : (($kast ?? '') !== '' ? $kast : null);
-        setArtikelLocatieExtra($ean, $id, $max ?? $huidig['max'], $nieuweKast, $min);
-        artikelLocatieExtraCache(true);
-        return;
-    }
-
-    $sets = [];
-    $params = [':ean' => $ean];
-    if ($max !== null) {
-        $sets[] = 'max_' . $slot . ' = :max';
-        $params[':max'] = max(0, $max);
-    }
-    if ($min !== null) {
-        $sets[] = 'min_' . $slot . ' = :min';
-        $params[':min'] = max(0, $min);
-    }
-    if ($kast !== false) {
-        $sets[] = 'locatie_' . $slot . ' = :kast';
-        $params[':kast'] = ($kast ?? '') !== '' ? $kast : null;
-    }
-    if (!$sets) return;
-    db()->prepare('UPDATE artikelen SET ' . implode(', ', $sets) . ' WHERE ean = :ean')->execute($params);
+    zetPlek($ean, $locatie, $min, $max, $kast);
 }
 
 /**
@@ -328,7 +300,7 @@ function verwerkInventarisatie(
             $aanvullen ? 'Inventarisatie (aanvullen)' : 'Inventarisatie', $aanvulEans);
         if (empty($telling['success'])) {
             if ($eigenTransactie) $pdo->rollBack();
-            artikelLocatieExtraCache(true);
+            plekCacheLegen();
             return $telling;
         }
 
@@ -366,7 +338,7 @@ function verwerkInventarisatie(
         if ($eigenTransactie) $pdo->commit();
     } catch (Throwable $e) {
         if ($eigenTransactie && $pdo->inTransaction()) $pdo->rollBack();
-        artikelLocatieExtraCache(true);
+        plekCacheLegen();
         throw $e;
     }
 

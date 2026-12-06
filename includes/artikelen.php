@@ -67,16 +67,7 @@ require_once __DIR__ . '/onbekende_scans.php';
  */
 function getKastlocatieSuggesties(): array {
     $waardes = [];
-    foreach (['locatie_ik', 'locatie_hybok', 'locatie_kar', 'locatie_berging'] as $kolom) {
-        $stmt = db()->query("SELECT DISTINCT $kolom AS v FROM artikelen WHERE $kolom IS NOT NULL AND $kolom <> ''");
-        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $v) {
-            $waardes[$v] = true;
-        }
-    }
-    $stmt = db()->query("SELECT DISTINCT kastlocatie AS v FROM artikel_locatie_extra WHERE kastlocatie IS NOT NULL AND kastlocatie <> ''");
-    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $v) {
-        $waardes[$v] = true;
-    }
+    foreach (plekAlleKastNamen() as $v) $waardes[$v] = true;
     // Vooraf aangemaakte kasten (migratie 053).
     try {
         foreach (db()->query('SELECT DISTINCT naam FROM kasten')->fetchAll(PDO::FETCH_COLUMN) as $v) $waardes[$v] = true;
@@ -279,6 +270,13 @@ function getArtikelEditData(string $ean): array {
 
     $commonFields = [];
     foreach (ARTIKEL_EDIT_FIELDS as $key => $label) {
+        // Min/max/kast per locatie komen uit de plek (includes/plekken.php).
+        $plekVeld = plekVeld($key);
+        if ($plekVeld !== null) {
+            $waarde = plekVan($artikel, $plekVeld[1])[$plekVeld[0]];
+            $commonFields[] = ['key' => $key, 'label' => $label, 'value' => $waarde];
+            continue;
+        }
         $commonFields[] = ['key' => $key, 'label' => $label, 'value' => $artikel[$key] ?? ''];
     }
 
@@ -722,9 +720,9 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
         $params = [':id' => $artikel['id']];
         $specsChanged = false;
         $written = 0;
-        // locatieExtraId => ['min' => ?, 'max' => ?] -- verzameld tijdens de
-        // lus, pas na de lus in artikel_locatie_extra weggeschreven.
-        $extraLocatieUpdates = [];
+        // locatienaam => ['min' => ?, 'max' => ?, 'kast' => ?] -- min/max/kast
+        // per locatie, na de lus via zetPlek() weggeschreven.
+        $plekUpdates = [];
 
         foreach ($updates as $key => $value) {
             // Doos_ean moet op dezelfde manier genormaliseerd
@@ -745,16 +743,20 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
                 // meerdere NULLs toe, maar niet meerdere lege strings.
                 $value = ($value !== null && trim((string) $value) !== '') ? trim((string) $value) : null;
             }
-            if (isset(ARTIKEL_EDIT_FIELDS[$key])) {
+            $plekVeld = plekVeld((string) $key);
+            if ($plekVeld !== null) {
+                [$soort, $locatieNaam] = $plekVeld;
+                $plekUpdates[$locatieNaam][$soort] = $soort === 'kast'
+                    ? (($value !== null && trim((string) $value) !== '') ? (string) $value : null)
+                    : max(0, (int) $value);
+                $written++;
+            } elseif (isset(ARTIKEL_EDIT_FIELDS[$key])) {
                 $setClauses[] = "$key = :$key";
                 $params[":$key"] = $value;
                 $written++;
             } elseif (in_array($key, $specKeys, true)) {
                 $specs[$key] = $value;
                 $specsChanged = true;
-                $written++;
-            } elseif (preg_match('/^extra_(min|max)_(\d+)$/', (string) $key, $m)) {
-                $extraLocatieUpdates[(int) $m[2]][$m[1]] = max(0, (int) $value);
                 $written++;
             }
         }
@@ -763,23 +765,8 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
 
         // Min <= max per locatie, met de huidige waarde voor wat niet
         // meegestuurd is (zie minMaxFout()).
-        $huidigeRij = $pdo->prepare('SELECT min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging FROM artikelen WHERE id = :id');
-        $huidigeRij->execute([':id' => $artikel['id']]);
-        $huidig = $huidigeRij->fetch(PDO::FETCH_ASSOC) ?: [];
-        foreach (['ik', 'hybok', 'kar', 'berging'] as $slot) {
-            if (!array_key_exists("min_$slot", $updates) && !array_key_exists("max_$slot", $updates)) continue;
-            $min = (int) ($updates["min_$slot"] ?? $huidig["min_$slot"] ?? 0);
-            $max = (int) ($updates["max_$slot"] ?? $huidig["max_$slot"] ?? 0);
-            $fout = minMaxFout(locatieNaamVoorSlot($slot) ?? $slot, $min, $max);
-            if ($fout !== null) return ['success' => false, 'error' => $fout];
-        }
-        foreach ($extraLocatieUpdates as $locatieExtraId => $waarden) {
-            $st = $pdo->prepare('SELECT min_aantal, max_aantal FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc');
-            $st->execute([':ean' => $eanNorm, ':loc' => $locatieExtraId]);
-            $b = $st->fetch(PDO::FETCH_ASSOC) ?: ['min_aantal' => 0, 'max_aantal' => 0];
-            $naamSt = $pdo->prepare('SELECT naam FROM locaties_extra WHERE id = :id');
-            $naamSt->execute([':id' => $locatieExtraId]);
-            $fout = minMaxFout((string) ($naamSt->fetchColumn() ?: 'locatie'), (int) ($waarden['min'] ?? $b['min_aantal']), (int) ($waarden['max'] ?? $b['max_aantal']));
+        foreach ($plekUpdates as $locatieNaam => $w) {
+            $fout = plekFout($eanNorm, (string) $locatieNaam, $w['min'] ?? null, $w['max'] ?? null);
             if ($fout !== null) return ['success' => false, 'error' => $fout];
         }
 
@@ -793,19 +780,8 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
             $pdo->prepare($sql)->execute($params);
         }
 
-        foreach ($extraLocatieUpdates as $locatieExtraId => $waarden) {
-            $bestaandStmt = $pdo->prepare(
-                'SELECT max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc'
-            );
-            $bestaandStmt->execute([':ean' => $eanNorm, ':loc' => $locatieExtraId]);
-            $bestaand = $bestaandStmt->fetch();
-
-            setArtikelLocatieExtra(
-                $eanNorm, $locatieExtraId,
-                $waarden['max'] ?? (int) ($bestaand['max_aantal'] ?? 0),
-                $bestaand['kastlocatie'] ?? null,
-                $waarden['min'] ?? null
-            );
+        foreach ($plekUpdates as $locatieNaam => $w) {
+            zetPlek($eanNorm, (string) $locatieNaam, $w['min'] ?? null, $w['max'] ?? null, array_key_exists('kast', $w) ? $w['kast'] : false);
         }
 
         if ($gebruikerNaam !== null) {
@@ -1175,27 +1151,15 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
         db()->prepare(
             'INSERT INTO artikelen
                 (ean, doos_ean, eenheden_per_doos, productnaam, gs1_raw, foto_link, categorie, besteltype,
-                 min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
-                 locatie_ik, locatie_berging, locatie_hybok, locatie_kar, artikelref, logistiek_code, logistiek_eenheden, producent, merk, prijs, specs, lot_tracking)
+                 artikelref, logistiek_code, logistiek_eenheden, producent, merk, prijs, specs, lot_tracking)
              VALUES
                 (:ean, :doos_ean, :eenheden_per_doos, :naam, :gs1_raw, :foto, :cat, :besteltype,
-                 :min_ik, :max_ik, :min_hybok, :max_hybok, :min_kar, :max_kar, :min_berging, :max_berging,
-                 :loc_ik, :loc_berging, :loc_hybok, :loc_kar, :artikelref, :logistiek_code, :logistiek_eenheden, :producent, :merk, :prijs, :specs, :lot_tracking)'
+                 :artikelref, :logistiek_code, :logistiek_eenheden, :producent, :merk, :prijs, :specs, :lot_tracking)'
         )->execute([
             ':ean' => $ean, ':doos_ean' => $doosEan, ':eenheden_per_doos' => $eenhedenPerDoos,
             ':naam' => $productnaam, ':gs1_raw' => $data['gs1_raw'] ?? null,
             ':foto' => $data['foto_link'] ?? null, ':cat' => $categorie,
             ':besteltype' => $data['besteltype'] ?? 'Automatisch',
-            ':min_ik' => max(0, (int) ($data['min_ik'] ?? 0)),
-            ':min_hybok' => max(0, (int) ($data['min_hybok'] ?? 0)),
-            ':min_kar' => max(0, (int) ($data['min_kar'] ?? 0)),
-            ':max_ik' => (int) ($data['max_ik'] ?? 0),
-            ':max_hybok' => (int) ($data['max_hybok'] ?? 0),
-            ':max_kar' => (int) ($data['max_kar'] ?? 0),
-            ':min_berging' => (int) ($data['min_berging'] ?? 0), ':max_berging' => (int) ($data['max_berging'] ?? 0),
-            ':loc_ik' => $data['locatie_ik'] ?? null, ':loc_berging' => $data['locatie_berging'] ?? null,
-            ':loc_hybok' => $data['locatie_hybok'] ?? null,
-            ':loc_kar' => $data['locatie_kar'] ?? null,
             ':artikelref' => $data['artikelref'] ?? null,
             ':logistiek_code' => $logistiekCode,
             ':logistiek_eenheden' => $logistiekEenheden,
@@ -1205,6 +1169,15 @@ function addArtikel(array $data, ?string $gebruikerNaam = null): array {
             ':specs' => $specs ? json_encode($specs, JSON_UNESCAPED_UNICODE) : null,
             ':lot_tracking' => $lotTracking,
         ]);
+
+        // Min/max/kast per vaste locatie via de plek (includes/plekken.php).
+        foreach (PLEK_VASTE_SLOTS as $slot) {
+            $locatieNaam = locatieNaamVoorSlot($slot);
+            if ($locatieNaam === null) continue;
+            $kast = $data["locatie_$slot"] ?? null;
+            zetPlek($ean, $locatieNaam, (int) ($data["min_$slot"] ?? 0), (int) ($data["max_$slot"] ?? 0),
+                ($kast !== null && trim((string) $kast) !== '') ? (string) $kast : null);
+        }
 
         if ($gebruikerNaam !== null) {
             logAudit($gebruikerNaam, 'product_toegevoegd', 'artikel', $ean, "naam=$productnaam");
@@ -1249,10 +1222,8 @@ function kopieerArtikelExtras(string $bronEan, string $nieuwEan): void {
               WHERE nieuw.ean = :nieuw'
         )->execute([':bron' => $bronEan, ':nieuw' => $nieuwEan]);
 
-        $stmt = db()->prepare('SELECT locatie_extra_id, min_aantal, max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean');
-        $stmt->execute([':ean' => $bronEan]);
-        foreach ($stmt->fetchAll() as $r) {
-            setArtikelLocatieExtra($nieuwEan, (int) $r['locatie_extra_id'], (int) $r['max_aantal'], $r['kastlocatie'], (int) $r['min_aantal']);
+        foreach (plekkenExtraVan($bronEan) as $locatieNaam => $p) {
+            zetPlek($nieuwEan, $locatieNaam, $p['min'], $p['max'], $p['kast'] !== '' ? $p['kast'] : null);
         }
     } catch (Throwable $e) {
         logError('ARTIKEL_DUPLICEREN_ERROR', $nieuwEan, $e->getMessage());

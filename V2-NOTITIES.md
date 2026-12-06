@@ -79,7 +79,70 @@ browser).
   bestellen/ontvangen, rechten);
 - API met vaste contracten (bijv. JSON-schema per endpoint).
 
-### 1.6 Kleinere punten
+### 1.6 Voorraad per kast, en kasten in een hiërarchie
+
+**Nu:** voorraad wordt per locatie bijgehouden, niet per kast; een product
+heeft per locatie één vaste kast. Gezien in V1 (2–6 december):
+- een product in twee kasten van dezelfde kamer (contrast 100 ml in de
+  vloeistoffenkast én de kast erboven): een telling van de ene kast boekte
+  de voorraad uit de andere weg (lapmiddel v1.0.75: bijtellen bij de vaste
+  kast);
+- de Noodbak moest een eigen locatie worden om dezelfde reden, terwijl het
+  fysiek een bak in de Container is;
+- de Regenboogkar is een kar mét laden in de Container: nu kasten
+  "Regenboogkar Groen/Rood/…"; laboranten scannen gewoon op Container.
+
+**V2:** voorraad per `kast_id` (de kamer volgt uit de kast), een product
+kan in meerdere kasten liggen, elk met eigen min/max. Kasten met
+onderverdeling (kast → plank/lade) en een vlag "noodvoorraad". Verbruik op
+kamerniveau blijft mogelijk: dan haalt Stocuro het uit de kasten op volgorde
+(vaste kast eerst, noodvoorraad als laatste).
+
+### 1.7 Controleren in plaats van periodiek alles tellen
+
+**Gezien in V1:** "elke kast elke 3 maanden helemaal tellen" is niet
+haalbaar; hooguit een kast of een plank. Een telling zonder verschil liet
+geen spoor achter, dus niemand wist wat wanneer gecontroleerd was (opgelost
+in v1.0.84 met `controle_log` + dagelijkse steekproef + planktelling).
+
+**V2:** controlehistorie per product per kast vanaf het begin; de
+steekproef (cycle counting) als standaard werkwijze; tellingen altijd met
+een batch-id.
+
+### 1.8 Producten, barcodes en dubbelen
+
+**Gezien in V1:** onbekende scans bleken vaak een andere verpakking of
+GTIN-variant van een bestaand product (bijv. Cook: G-nummer in de GTIN),
+wat dubbele producten opleverde die later samengevoegd moesten worden
+(voorraad en min/max optellen). Productnamen in de transactielog zijn een
+kopie en verouderen bij hernoemen (v1.0.82: lotoverzichten tonen nu de
+actuele naam).
+
+**V2:** één product met meerdere barcodes (`product_barcodes`: GTIN, doos,
+interne code, met eenheden per barcode); samenvoegen als ingebouwde actie;
+nooit de naam kopiëren in een boeking.
+
+### 1.9 Rollen en wie mag wat kiezen
+
+**Gezien in V1:** "specialist" en "laborant" bestaan zowel als `users.rol`
+als als groep; een eenmalige bestelling hoort bij een specialist (laborant
+alleen bij een procedure die dat toestaat, `laborant_toegestaan`).
+Scantellingen telden boekingsregels i.p.v. echte scans (v1.0.78:
+`scan_log`).
+
+**V2:** functie (specialist, laborant, …) los van rechten (1.4); de regels
+"wie mag bij welke procedure" als data; scanstatistiek uit een eigen
+scan-log vanaf het begin.
+
+### 1.10 Eén vormentaal in de frontend
+
+**Gezien in V1:** pagina's uit verschillende versies zagen er elk anders uit
+(v1.0.82–1.0.84 rechtgetrokken: stapkaarten, lijsten met foto, kaarten).
+
+**V2:** een kleine componentenset (stap, lijstrij met foto, kaart, KPI,
+filterknoppen, scanvak met live lijst) waar elk scherm uit bestaat.
+
+### 1.11 Kleinere punten
 
 - Prijzen: per product én per leverancier/contract, met geldigheidsdatum.
 - Foto's: niet als blob in `artikelen` (maakt elke productquery zwaar), maar
@@ -91,6 +154,38 @@ browser).
 
 ---
 
+## 4. Stappenplan (besloten 6 december 2026)
+
+Aanpak: **stap voor stap binnen V1**. Geen aparte nieuwe app en geen
+overstapdag; elke stap is een gewone versie die collega's meteen gebruiken.
+Frontend blijft PHP + gewone JavaScript, opgesplitst in modules met een
+componentenset (geen framework, geen bouwstap). Eerste onderdeel: locaties,
+kasten en voorraad per kast (§1.1 en §1.6).
+
+Elke stap wordt bewaakt met twee tests (map `tests/`):
+- `tests/snapshot.php` + `tests/vergelijk.php`: legt alle uitkomsten vast
+  die van locaties, kasten en min/max afhangen (voorraadstatus,
+  voorraadtabel, bijvullen, bestellen, onvolledige producten,
+  bewerkformulier, kasten, …) en vergelijkt vóór en na. Een stap zonder
+  bedoelde gedragsverandering moet "GELIJK" geven.
+- `tests/plekken_test.php`: alle schrijfpaden (bewerken, inventarisatie,
+  advies, nieuw product, dupliceren, kast hernoemen/verwijderen) in een
+  transactie die wordt teruggedraaid.
+
+| Stap | Wat | Zichtbaar voor collega's | Status |
+|---|---|---|---|
+| 1a | Toegangslaag `includes/plekken.php`: alle code leest en schrijft min/max/kast per locatie via één bestand; opslag nog V1 | nee | **klaar (v1.1.0)** |
+| 1b | Echte tabellen onder de toegangslaag: `locaties`, `kasten` (uitgebreid), `product_plek` (product, kast/locatie, min, max). Migratie zet V1-gegevens over; de oude kolommen worden tijdelijk nog bijgeschreven zodat terugdraaien kan | nee | volgende |
+| 1c | Voorraad per kast: `transactielog.kast_id`; verbruik, telling en verplaatsing boeken op een kast (standaard de vaste kast); een product kan in meerdere kasten liggen met eigen min/max; schermen tonen voorraad per kast | ja | |
+| 1d | Noodbak terug als kast in de Container met vlag "noodvoorraad" (verbruik pakt die als laatste); Regenboogkar-laden als onderverdeling | ja | |
+| 1e | Opruimen: oude kolommen `min_/max_/locatie_<slot>`, `artikel_locatie_extra` en `locaties_extra` weg; formulier-sleutels `min_ik` e.d. vervangen | nee | |
+
+Daarna (volgorde nog te kiezen): producten en barcodes (§1.8), id's i.p.v.
+namen (§1.2), bestellingen met historie (§1.3), rechten (§1.4), frontend in
+modules (§1.5/§1.10).
+
+---
+
 ## 2. Wat goed is en mee kan naar V2
 
 - Voorraad als optelsom van scanregels (ledger) — betrouwbaar en navolgbaar.
@@ -98,6 +193,11 @@ browser).
 - GS1-herkenning inclusief Digital Link en haakjes-notatie.
 - Personeelspas op het gedeelde scanaccount.
 - Inventarisatie per kast als manier om min/max/kast in te richten.
+- Scanformulieren in stappen met een live scanlijst (wat herkent Stocuro,
+  waarschuwingen vóór het opslaan).
+- Hertellen van één product op één locatie; dagelijkse steekproef.
+- Bijvullen als paklijst die tijdens het scannen afvinkt.
+- Offline licenties per gebruiker (ondertekende codes).
 - Back-up en terugzetten vanuit de software.
 - Audit-log en wijzigingslog op transacties.
 
@@ -121,4 +221,9 @@ Noteer bevindingen hieronder (datum + wat + hoe vaak).
 
 | Datum | Bevinding | Hoe vaak / impact |
 |---|---|---|
-| | | |
+| 2026-12-03 | Inventarisatie haalde een tweede kast van hetzelfde product leeg | meerdere producten; gecorrigeerd, zie 1.6 |
+| 2026-12-05 | Noodbak en Regenboogkar passen niet in "voorraad per locatie" | ingericht als eigen locatie resp. kasten, zie 1.6 |
+| 2026-12-05 | Onbekende producten waren vaak varianten van bestaande | samengevoegd, zie 1.8 |
+| 2026-12-06 | Scantelling op het leaderboard telde boekingen, niet scans | opgelost met scan_log (v1.0.78) |
+| 2026-12-06 | Kast elke 3 maanden helemaal tellen is niet haalbaar | vervangen door steekproef (v1.0.84), zie 1.7 |
+| 2026-12-06 | 141 producten zonder prijs, 41 zonder foto | open, zie 1.11 |

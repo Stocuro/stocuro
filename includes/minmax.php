@@ -459,19 +459,11 @@ function getMinMaxAdviesOverzicht(?string $alleenEan = null, bool $inclusiefAlle
 function applyMinMaxAdvies(string $ean, string $locatie, int $min, int $max, ?string $gebruikerNaam = null): array {
     $min = max(0, $min);
     $max = max(0, $max);
-
-    $slot = locatieSlotVoorNaam($locatie);
-    if ($slot !== null) {
-        if (!in_array($slot, ['ik', 'hybok', 'kar', 'berging'], true)) {
-            return ['success' => false, 'error' => 'Onbekende locatie-slot'];
-        }
-        $velden = $slot === 'berging' ? ["min_$slot" => $min, "max_$slot" => $max] : ["max_$slot" => $max];
-        return updateArtikelVeld($ean, $velden, $gebruikerNaam);
-    }
-
-    $locatieExtraId = locatieExtraIdVoorNaam($locatie);
-    if ($locatieExtraId === null) {
-        return ['success' => false, 'error' => 'Onbekende locatie: ' . $locatie];
-    }
-    return updateArtikelVeld($ean, ["extra_max_$locatieExtraId" => $max], $gebruikerNaam);
+    $maxSleutel = plekVeldSleutel('max', $locatie);
+    if ($maxSleutel === null) return ['success' => false, 'error' => 'Onbekende locatie: ' . $locatie];
+    // Alleen het magazijn krijgt ook een min (bestelpunt); kamers alleen de max.
+    $velden = locatieSlotVoorNaam($locatie) === 'berging'
+        ? [plekVeldSleutel('min', $locatie) => $min, $maxSleutel => $max]
+        : [$maxSleutel => $max];
+    return updateArtikelVeld($ean, $velden, $gebruikerNaam);
 }

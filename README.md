@@ -60,6 +60,16 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.0 — Start of V2: one access layer for min/max/cabinet per location.**
+  No visible change. All code now reads and writes the "place" of a product
+  (min, max and fixed cabinet per location) through `includes/plekken.php`;
+  only that file knows how it is stored (still the V1 columns and
+  `artikel_locatie_extra`). This is step 1a of the V2 plan in
+  `V2-NOTITIES.md` (stock per cabinet). New `tests/`: a characterization
+  snapshot of everything that depends on locations/cabinets/min-max
+  (identical before and after this change) and a write test for editing,
+  stock-take, min/max advice, new/duplicated products and renaming cabinets,
+  run inside a rolled-back transaction.
 - **v1.0.84 — Tasks reworked: a daily spot check instead of overdue cabinet counts.**
   Counting every cabinet every 3 months turned out not to be feasible. Lab
   tasks now show: a daily spot check of 5 products (the same list for

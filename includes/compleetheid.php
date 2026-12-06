@@ -49,31 +49,6 @@ function eansMetHoudbaarheidData(): array {
 }
 
 /**
- * Per ean: max-status en kastlocatie-status op actieve extra locaties
- *. extra locaties hebben
- * geen minimum-kolom meer (ze gedragen zich als een kamer, zie
- * includes/locaties.php) -- "compleet" betekent hier dus alleen nog een
- * ingesteld maximum.
- */
-function artikelLocatieExtraCompleetheid(): array {
-    $rows = db()->query(
-        "SELECT ale.ean, ale.max_aantal, ale.kastlocatie
-         FROM artikel_locatie_extra ale
-         JOIN locaties_extra le ON le.id = ale.locatie_extra_id
-         WHERE le.actief = 1"
-    )->fetchAll();
-
-    $result = [];
-    foreach ($rows as $r) {
-        $ean = $r['ean'];
-        if (!isset($result[$ean])) $result[$ean] = ['heeftMinMax' => false, 'heeftKastlocatie' => false];
-        if ((int) $r['max_aantal'] > 0) $result[$ean]['heeftMinMax'] = true;
-        if (trim((string) ($r['kastlocatie'] ?? '')) !== '') $result[$ean]['heeftKastlocatie'] = true;
-    }
-    return $result;
-}
-
-/**
  * Vergelijkt de maten in een productnaam met de ingevulde eigenschappen
  * (specs) en geeft per afwijking een korte omschrijving terug. Bedoeld om
  * tikfouten zoals "3.0mm x 1200mm" (eigenschap 40) te vangen. Zelfde
@@ -131,14 +106,11 @@ function getOnvolledigeProducten(): array {
     // hieronder checkt voor kamers dus alleen nog max, en voor Berging
     // (die wél een echt reorder-minimum heeft) blijft min meetellen.
     $artikelen = db()->query(
-        "SELECT ean, productnaam, producent, foto_link, foto_data, categorie, prijs, doos_ean, eenheden_per_doos, logistiek_code, logistiek_eenheden, specs, lot_tracking,
-                min_ik, max_ik, min_hybok, max_hybok, min_kar, max_kar, min_berging, max_berging,
-                locatie_ik, locatie_berging, locatie_hybok, locatie_kar
-         FROM artikelen ORDER BY productnaam"
+        // SELECT *: de plek-kolommen (min/max/kast) leest plekCompleetheid().
+        "SELECT * FROM artikelen ORDER BY productnaam"
     )->fetchAll();
 
     $houdbaarBekend = eansMetHoudbaarheidData();
-    $extra = artikelLocatieExtraCompleetheid();
 
     $result = [];
     foreach ($artikelen as $a) {
@@ -159,15 +131,9 @@ function getOnvolledigeProducten(): array {
         $heeftFotoLink = trim((string) ($a['foto_link'] ?? '')) !== '';
         if (!$heeftFotoData && !$heeftFotoLink) $ontbrekend[] = 'foto';
 
-        $heeftMinMaxVast = (int) $a['max_ik'] > 0 || (int) $a['max_hybok'] > 0 || (int) $a['max_kar'] > 0
-            || (int) $a['min_berging'] > 0 || (int) $a['max_berging'] > 0;
-        if (!$heeftMinMaxVast && empty($extra[$ean]['heeftMinMax'])) $ontbrekend[] = 'minMax';
-
-        $heeftKastlocatieVast = trim((string) ($a['locatie_ik'] ?? '')) !== ''
-            || trim((string) ($a['locatie_berging'] ?? '')) !== ''
-            || trim((string) ($a['locatie_hybok'] ?? '')) !== ''
-            || trim((string) ($a['locatie_kar'] ?? '')) !== '';
-        if (!$heeftKastlocatieVast && empty($extra[$ean]['heeftKastlocatie'])) $ontbrekend[] = 'kastlocatie';
+        $plek = plekCompleetheid($a);
+        if (!$plek['heeftMinMax']) $ontbrekend[] = 'minMax';
+        if (!$plek['heeftKastlocatie']) $ontbrekend[] = 'kastlocatie';
 
         if (!isset($houdbaarBekend[$ean])) $ontbrekend[] = 'houdbaarheid';
         if ((float) $a['prijs'] === 0.0) $ontbrekend[] = 'prijs';

@@ -18,7 +18,7 @@
  * bestembestemming in de boodschappenlijst, nooit een aanvulbron. Hun
  * min/max staat niet als kolom op `artikelen` (dat zou een nieuwe kolom
  * per locatie vereisen, niet schaalbaar) maar in een aparte tabel
- * (artikel_locatie_extra), opgezocht via artikelLocatieExtraMinMax().
+ * (artikel_locatie_extra), opgezocht via includes/plekken.php.
  *
  * Om bestaande code die met een simpele lijst van locatienamen werkt
  * (actieveLocatieNamen() e.d.) niet overal te hoeven aanpassen, worden
@@ -34,6 +34,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/hernoemingen.php';
+require_once __DIR__ . '/plekken.php';
 
 function getLocatieInstellingen(): array {
     return db()->query('SELECT slot, naam, volgorde, actief, laatst_geteld_op, logistiek_automatisch FROM locatie_instellingen ORDER BY volgorde')->fetchAll();
@@ -155,93 +156,7 @@ function updateLocatieExtra(int $id, string $naam, bool $actief, ?string $gebrui
     return ['success' => true];
 }
 
-/**
- * Min/max voor een artikel op een extra (niet-vaste) locatie, in-memory
- * gecached voor de rest van dit request. Voorkomt een N+1-queryprobleem:
- * dit wordt aangeroepen vanuit artikelMinMax() binnen een dubbele lus
- * over elk artikel x elke actieve locatie (voorraadStatus()).
- *
- * Extra locaties gedragen zich als een kamer (nooit als aanvulbron):
- * min is optioneel (0 = bijvullen tot max zodra er iets ontbreekt), zie
- * locatieHeeftGat() in includes/voorraad.php.
- */
-function artikelLocatieExtraMinMax(string $ean, string $locatieNaam): array {
-    $rij = artikelLocatieExtraCache()[$ean][$locatieNaam] ?? null;
-    return $rij ? [$rij['min'], $rij['max']] : [0, 0];
-}
-
-function artikelLocatieExtraKastlocatie(string $ean, string $locatieNaam): string {
-    return artikelLocatieExtraCache()[$ean][$locatieNaam]['kast'] ?? '';
-}
-
-/**
- * Gedeelde per-request cache van artikel_locatie_extra (max + kastlocatie
- * per ean+locatienaam). $vernieuw = true leegt de cache: nodig na een
- * schrijfactie die in HETZELFDE verzoek nog gelezen wordt, zoals de
- * Inventarisatie (includes/inventarisatie.php), die eerst de kastlocatie
- * zet en daarna de telling draait.
- */
-function artikelLocatieExtraCache(bool $vernieuw = false): array {
-    static $cache = null;
-    if ($vernieuw) {
-        $cache = null;
-        return [];
-    }
-    if ($cache === null) {
-        $cache = [];
-        $rows = db()->query(
-            'SELECT ale.ean, le.naam AS locatie_naam, ale.min_aantal, ale.max_aantal, ale.kastlocatie
-             FROM artikel_locatie_extra ale
-             JOIN locaties_extra le ON le.id = ale.locatie_extra_id'
-        )->fetchAll();
-        foreach ($rows as $r) {
-            $cache[$r['ean']][$r['locatie_naam']] = ['min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'kast' => (string) ($r['kastlocatie'] ?? '')];
-        }
-    }
-    return $cache;
-}
-
-/**
- * Overzicht van alle actieve extra locaties voor één artikel, met
- * min/max (0 als er nog geen rij bestaat) -- gebruikt door
- * getArtikelEditData() om het generieke bewerk-formulier aan te vullen.
- */
-function getArtikelLocatieExtraOverzicht(string $ean): array {
-    $stmt = db()->prepare(
-        'SELECT locatie_extra_id, min_aantal, max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean'
-    );
-    $stmt->execute([':ean' => $ean]);
-    $bestaand = [];
-    foreach ($stmt->fetchAll() as $r) $bestaand[(int) $r['locatie_extra_id']] = $r;
-
-    $result = [];
-    foreach (getLocatiesExtra() as $loc) {
-        if (!$loc['actief']) continue;
-        $b = $bestaand[(int) $loc['id']] ?? null;
-        $result[] = [
-            'locatie_extra_id' => (int) $loc['id'],
-            'locatie_naam' => $loc['naam'],
-            'min_aantal' => $b ? (int) $b['min_aantal'] : 0,
-            'max_aantal' => $b ? (int) $b['max_aantal'] : 0,
-            'kastlocatie' => $b['kastlocatie'] ?? null,
-        ];
-    }
-    return $result;
-}
-
-// $min (migratie 044, optionele kamer-min): null = bestaande min
-// ongemoeid laten (0 bij een nieuwe rij).
-function setArtikelLocatieExtra(string $ean, int $locatieExtraId, int $max, ?string $kastlocatie, ?int $min = null): void {
-    db()->prepare(
-        'INSERT INTO artikel_locatie_extra (ean, locatie_extra_id, min_aantal, max_aantal, kastlocatie)
-         VALUES (:ean, :loc, :min, :max, :kastlocatie)
-         ON DUPLICATE KEY UPDATE max_aantal = VALUES(max_aantal), kastlocatie = VALUES(kastlocatie)'
-         . ($min !== null ? ', min_aantal = VALUES(min_aantal)' : '')
-    )->execute([
-        ':ean' => $ean, ':loc' => $locatieExtraId, ':min' => max(0, (int) $min),
-        ':max' => max(0, $max), ':kastlocatie' => $kastlocatie,
-    ]);
-}
+// Opslag van min/max/kast per product per locatie: zie includes/plekken.php.
 
 /**
  * Naam -> locaties_extra.id, of null als de naam een vast slot is (of
@@ -296,35 +211,11 @@ function locatieNaamVoorSlot(string $slot): ?string {
  * leest artikel_locatie_extra.kastlocatie via locatieExtraIdVoorNaam().
  */
 function kastlocatiesVoorLocatie(string $locatieNaam): array {
-    $slot = locatieSlotVoorNaam($locatieNaam);
-
-    if ($slot !== null) {
-        $kolom = match ($slot) {
-            'ik' => 'locatie_ik',
-            'berging' => 'locatie_berging',
-            'hybok' => 'locatie_hybok',
-            'kar' => 'locatie_kar', // ook de kar heeft kasten (migratie 047)
-            default => null,
-        };
-        if ($kolom === null) return [];
-        // Magazijn beheerd door Logistiek: kasten met alleen Automatisch-
-        // producten zijn niet aan ons om te tellen (migratie 048).
-        $filter = ($slot === 'berging' && logistiekBeheertMagazijn()) ? " AND besteltype <> 'Automatisch'" : '';
-        $stmt = db()->query(
-            "SELECT DISTINCT $kolom AS v FROM artikelen WHERE $kolom IS NOT NULL AND $kolom <> ''$filter ORDER BY $kolom"
-        );
-        return metAangemaakteKasten($locatieNaam, $stmt->fetchAll(PDO::FETCH_COLUMN));
-    }
-
-    $locatieExtraId = locatieExtraIdVoorNaam($locatieNaam);
-    if ($locatieExtraId === null) return [];
-    $stmt = db()->prepare(
-        'SELECT DISTINCT kastlocatie AS v FROM artikel_locatie_extra
-         WHERE locatie_extra_id = :id AND kastlocatie IS NOT NULL AND kastlocatie <> \'\'
-         ORDER BY kastlocatie'
-    );
-    $stmt->execute([':id' => $locatieExtraId]);
-    return metAangemaakteKasten($locatieNaam, $stmt->fetchAll(PDO::FETCH_COLUMN));
+    // Magazijn beheerd door Logistiek: kasten met alleen Automatisch-
+    // producten zijn niet aan ons om te tellen (migratie 048).
+    $zonderAutomatisch = locatieSlotVoorNaam($locatieNaam) === 'berging' && logistiekBeheertMagazijn();
+    if (plekKastOpslag($locatieNaam) === null) return [];
+    return metAangemaakteKasten($locatieNaam, plekKastNamen($locatieNaam, $zonderAutomatisch));
 }
 
 /** Namen van de vooraf aangemaakte kasten op een locatie (migratie 053). */
@@ -366,12 +257,9 @@ function kastToevoegen(string $locatieNaam, string $naam, ?string $gebruikerNaam
 
 /** Een lege kast weghalen. Kasten met producten blijven (die volgen uit de producten). */
 function kastVerwijderen(string $locatieNaam, string $naam, ?string $gebruikerNaam = null): array {
-    $o = kastOpslag($locatieNaam);
     $sleutel = locatieSleutel($locatieNaam);
-    if ($o === null || $sleutel === null) return ['success' => false, 'error' => 'Onbekende locatie'];
-    $tel = db()->prepare("SELECT COUNT(*) FROM {$o['tabel']} WHERE {$o['waar']} AND {$o['kolom']} = :k");
-    $tel->execute($o['params'] + [':k' => $naam]);
-    if ((int) $tel->fetchColumn() > 0) {
+    if (plekKastOpslag($locatieNaam) === null || $sleutel === null) return ['success' => false, 'error' => 'Onbekende locatie'];
+    if (plekEansInKast($locatieNaam, $naam)) {
         return ['success' => false, 'error' => 'Deze kast bevat nog producten. Geef die eerst een andere kast, of hernoem de kast.'];
     }
     db()->prepare('DELETE FROM kasten WHERE locatie_sleutel = :s AND naam = :n')->execute([':s' => $sleutel, ':n' => $naam]);
@@ -385,11 +273,7 @@ function kastVerwijderen(string $locatieNaam, string $naam, ?string $gebruikerNa
  * voor het uitklappen van een kast onder Beheer -> Locaties.
  */
 function kastProducten(string $locatieNaam, string $kast): array {
-    $o = kastOpslag($locatieNaam);
-    if ($o === null) return [];
-    $stmt = db()->prepare("SELECT ean FROM {$o['tabel']} WHERE {$o['waar']} AND {$o['kolom']} = :k");
-    $stmt->execute($o['params'] + [':k' => $kast]);
-    $eans = array_flip(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
+    $eans = array_flip(plekEansInKast($locatieNaam, $kast));
     if (!$eans) return [];
 
     $voorraad = [];
@@ -484,22 +368,6 @@ function kastLaatstGeteldMap(): array {
 }
 
 /**
- * Waar staat de kastlocatie van een locatie opgeslagen? Vast slot: kolom
- * op artikelen; extra locatie: artikel_locatie_extra.kastlocatie.
- * @return array{tabel:string, kolom:string, waar:string, params:array}|null
- */
-function kastOpslag(string $locatieNaam): ?array {
-    $slot = locatieSlotVoorNaam($locatieNaam);
-    if ($slot !== null) {
-        if (!in_array($slot, ['ik', 'hybok', 'kar', 'berging'], true)) return null;
-        return ['tabel' => 'artikelen', 'kolom' => 'locatie_' . $slot, 'waar' => '1 = 1', 'params' => []];
-    }
-    $id = locatieExtraIdVoorNaam($locatieNaam);
-    if ($id === null) return null;
-    return ['tabel' => 'artikel_locatie_extra', 'kolom' => 'kastlocatie', 'waar' => 'locatie_extra_id = :loc', 'params' => [':loc' => $id]];
-}
-
-/**
  * Beheer -> Locaties: alle kasten per actieve locatie, met het aantal
  * producten dat er een kastlocatie heeft. Bewust ALLE producten (ook
  * Automatisch in een door Logistiek beheerd magazijn) -- dit is het
@@ -509,15 +377,8 @@ function kastOpslag(string $locatieNaam): ?array {
 function kastenOverzicht(): array {
     $result = [];
     foreach (actieveLocatieNamen() as $locatie) {
-        $o = kastOpslag($locatie);
-        if ($o === null) continue;
-        $stmt = db()->prepare(
-            "SELECT {$o['kolom']} AS naam, COUNT(*) AS aantal FROM {$o['tabel']}
-             WHERE {$o['waar']} AND {$o['kolom']} IS NOT NULL AND {$o['kolom']} <> ''
-             GROUP BY {$o['kolom']}"
-        );
-        $stmt->execute($o['params']);
-        $kasten = array_map(fn($r) => ['naam' => (string) $r['naam'], 'aantal' => (int) $r['aantal']], $stmt->fetchAll());
+        if (plekKastOpslag($locatie) === null) continue;
+        $kasten = plekKastAantallen($locatie);
         // Vooraf aangemaakte, nog lege kasten (migratie 053).
         $metProducten = array_column($kasten, 'naam');
         foreach (aangemaakteKasten($locatie) as $naam) {
@@ -542,20 +403,15 @@ function hernoemKast(string $locatieNaam, string $oud, string $nieuw, ?string $g
     if ($oud === '' || $nieuw === '') return ['success' => false, 'error' => 'Oude en nieuwe kastnaam zijn verplicht'];
     if (mb_strlen($nieuw) > 100) return ['success' => false, 'error' => 'Kastnaam is te lang'];
     if ($oud === $nieuw) return ['success' => true, 'aantal' => 0];
-    $o = kastOpslag($locatieNaam);
-    if ($o === null) return ['success' => false, 'error' => 'Onbekende locatie'];
+    if (plekKastOpslag($locatieNaam) === null) return ['success' => false, 'error' => 'Onbekende locatie'];
 
     $pdo = db();
-    $bestondAl = $pdo->prepare("SELECT COUNT(*) FROM {$o['tabel']} WHERE {$o['waar']} AND {$o['kolom']} = :nieuw");
-    $bestondAl->execute($o['params'] + [':nieuw' => $nieuw]);
-    $samengevoegd = (int) $bestondAl->fetchColumn() > 0;
+    $samengevoegd = count(plekEansInKast($locatieNaam, $nieuw)) > 0;
 
     $eigen = !$pdo->inTransaction();
     if ($eigen) $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare("UPDATE {$o['tabel']} SET {$o['kolom']} = :nieuw WHERE {$o['waar']} AND {$o['kolom']} = :oud");
-        $stmt->execute($o['params'] + [':nieuw' => $nieuw, ':oud' => $oud]);
-        $aantal = $stmt->rowCount();
+        $aantal = plekHernoemKast($locatieNaam, $oud, $nieuw);
 
         $sleutel = locatieSleutel($locatieNaam);
         if ($sleutel !== null) {
@@ -581,7 +437,6 @@ function hernoemKast(string $locatieNaam, string $oud, string $nieuw, ?string $g
         if ($eigen && $pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
-    artikelLocatieExtraCache(true);
     return ['success' => true, 'aantal' => $aantal, 'samengevoegd' => $samengevoegd];
 }
 

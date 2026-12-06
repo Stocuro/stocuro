@@ -20,6 +20,7 @@ require_once __DIR__ . '/../config/constants.php';
 require_once __DIR__ . '/ean.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/locaties.php';
+require_once __DIR__ . '/plekken.php';
 // Audit-logging voor markeerBergingAlsBesteld() hieronder.
 require_once __DIR__ . '/audit.php';
 // ActueleNaam() -- transactieNettoPerLocatie()/voorraadLot()
@@ -106,25 +107,7 @@ function sorteerArtikelRijen(array $rijen, ?array $artikelen = null, ?callable $
     return $rijen;
 }
 
-/**
- * Min/max voor een artikel op een specifieke locatie. Poort van de
- * IF(locatie=...)-ketens in de oude Voorraad-Status-formules (kolom F/G).
- *
- * Elke locatie heeft (sinds migratie 044 weer) een min en een max. Voor
- * Berging is de min het echte bestelpunt bij de leverancier. Voor kamers
- * (alle andere locaties) is de min optioneel: 0 = "par"-model (alles onder
- * de max is een gat), > 0 = pas bijvullen als de voorraad onder de min
- * zakt, en dan tot de max -- zie locatieHeeftGat() hieronder.
- */
-function artikelMinMax(array $artikel, string $locatie): array {
-    $slot = locatieSlotVoorNaam($locatie);
-    // null = geen van de vier vaste slots -> een door de gebruiker
-    // Toegevoegde extra locatie, opgezocht in een aparte
-    // tabel i.p.v. een vaste kolom op artikelen.
-    if ($slot === null) return artikelLocatieExtraMinMax($artikel['ean'], $locatie);
-    if (!in_array($slot, ['ik', 'hybok', 'kar', 'berging'], true)) return [0, 0];
-    return [(int) ($artikel['min_' . $slot] ?? 0), (int) ($artikel['max_' . $slot] ?? 0)];
-}
+// artikelMinMax() en artikelKastlocatie(): zie includes/plekken.php.
 
 /**
  * Moet deze locatie (aan)gevuld worden? Eén plek voor de regel, gebruikt
@@ -175,22 +158,6 @@ function minMaxFout(string $locatieNaam, int $min, int $max): ?string {
 function locatieHeeftGat(int $huidig, int $min, int $max, bool $isBerging): bool {
     if ($isBerging || $min > 0) return $huidig < $min;
     return $huidig < $max;
-}
-
-/**
- * Kastlocatie voor een artikel op een specifieke locatie. Poort van
- * getKastlocatie(). Elke locatie heeft kasten, ook de kar (migratie 047).
- */
-function artikelKastlocatie(array $artikel, string $locatie): string {
-    $slot = locatieSlotVoorNaam($locatie);
-    if ($slot === null) return artikelLocatieExtraKastlocatie($artikel['ean'], $locatie);
-    return match ($slot) {
-        'ik' => $artikel['locatie_ik'] ?? '',
-        'berging' => $artikel['locatie_berging'] ?? '',
-        'hybok' => $artikel['locatie_hybok'] ?? '',
-        'kar' => $artikel['locatie_kar'] ?? '',
-        default => '',
-    };
 }
 
 /**
