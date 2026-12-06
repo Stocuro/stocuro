@@ -47,7 +47,10 @@ TRUNCATE TABLE gs1_correcties;
 TRUNCATE TABLE eenmalige_bestelling_items;
 TRUNCATE TABLE eenmalige_bestellingen;
 TRUNCATE TABLE orders;
-TRUNCATE TABLE artikel_locatie_extra;
+TRUNCATE TABLE product_plek;
+TRUNCATE TABLE kast_tellingen;
+TRUNCATE TABLE controle_log;
+TRUNCATE TABLE scan_log;
 TRUNCATE TABLE artikel_alternatieve_codes;
 TRUNCATE TABLE artikelen;
 TRUNCATE TABLE onbekende_scans;
@@ -57,13 +60,14 @@ TRUNCATE TABLE audit_log;
 TRUNCATE TABLE foutlog;
 TRUNCATE TABLE specialisten;
 TRUNCATE TABLE procedure_typen;
-TRUNCATE TABLE locaties_extra;
+DELETE FROM kasten;
+DELETE FROM locaties WHERE vast_slot = 0;
 TRUNCATE TABLE producent_contacten;
 TRUNCATE TABLE producenten;
 TRUNCATE TABLE categorie_specs;
 TRUNCATE TABLE categorieen;
 
-UPDATE locatie_instellingen SET laatst_geteld_op = NULL;
+UPDATE locaties SET laatst_geteld_op = NULL;
 
 SET FOREIGN_KEY_CHECKS = 1;
 

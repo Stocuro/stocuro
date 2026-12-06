@@ -1,3 +1,8 @@
+-- LET OP (v1.1.5): dit bestand gebruikt de opslag van vóór migratie 061 (kolommen
+-- min_/max_/locatie_<slot> op artikelen, locatie_instellingen, locaties_extra).
+-- Historisch; werkt niet meer op een bijgewerkte database. Gebruik
+-- migratie/genereer_testdata.php voor testdata.
+
 -- Gegenereerd door export_from_excel.py op 2026-07-16T16:15:55
 -- Bron: /sessions/charming-elegant-cerf/mnt/uploads/Voorraadbeheer Interventiekamer.xlsx
 -- 170 artikelen, 0 rijen overgeslagen (lege/dubbele EAN)

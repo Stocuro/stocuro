@@ -3,7 +3,7 @@
  * V2 stap 1c-2: een product in meerdere kasten. Controleert extra kast met
  * eigen min/max, verdeling van ontvangst over kasten, tellen per kast
  * (de andere kast blijft ongemoeid), "meetellen en verplaatsen", kast
- * weghalen, vaste kast verhuizen, kast hernoemen en de V1-synchronisatie.
+ * weghalen, vaste kast verhuizen, kast hernoemen en de integriteit.
  * Alles in een transactie die wordt teruggedraaid.
  *
  *   docker exec stocuro-app-1 php tests/meerdere_kasten_test.php
@@ -11,7 +11,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../config/database.php';
 foreach (['transacties', 'telling', 'plekken', 'locaties', 'voorraad'] as $m) require_once __DIR__ . "/../includes/$m.php";
-require_once __DIR__ . '/plekken_sync.php';
+require_once __DIR__ . '/plekken_integriteit.php';
 
 $pdo = db();
 $goed = 0; $fout = 0;
@@ -94,8 +94,8 @@ try {
     hernoemKast($kamer, 'Testkast C', 'Testkast D');
     $check('hernoemen: voorraad mee', $inKast($pE, 'Testkast D'), $voorTotaal);
 
-    // 8. V1-opslag gelijk; locatie = som kasten overal.
-    $check('V1-opslag gelijk', plekSyncVerschillen(), []);
+    // 8. Opslag klopt; locatie = som kasten.
+    $check('opslag klopt', plekIntegriteitProblemen(), []);
     $check('locatie = som kasten (P)', (int) (huidigeVoorraadPerLocatie($pE)[$kamer] ?? 0), $som($pE));
 } finally {
     $pdo->rollBack();

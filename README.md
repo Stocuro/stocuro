@@ -60,6 +60,16 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.5 — V2 step 1e: cleanup; step 1 complete.** No visible change. One
+  table `locaties` for all locations (replaces `locatie_instellingen` and
+  `locaties_extra`; keys unchanged, so cabinets, places and count dates keep
+  matching). The V1 storage is gone: `artikel_locatie_extra` and the columns
+  `min_/max_/locatie_<slot>` on `artikelen` (migration 061);
+  `includes/plekken.php` no longer writes twice. Field names like `min_ik`
+  remain as form/API names. `tests/plekken_sync.php` is replaced by
+  `tests/plekken_integriteit.php`. The snapshot is identical to v1.1.4.
+  Maintenance scripts in `migratie/` follow the new storage; the old import
+  SQL files are marked as historical.
 - **v1.1.4 — V2 step 1d: emergency stock and carts with drawers.** Cabinets
   get two flags and a parent (migration 060). The Noodbak is a cabinet in the
   Container again, marked as emergency stock: usage takes it last, refills

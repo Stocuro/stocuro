@@ -25,7 +25,7 @@
  * meest recente naam.
  *
  * 'soort' onderscheidt twee onafhankelijke naamruimtes in dezelfde tabel:
- * 'locatie' (locatie_instellingen/locaties_extra) en 'specialist'
+ * 'locatie' (tabel locaties) en 'specialist'
  * (users.naam, zie api/gebruikers.php -- nodig zodra een gebruikersnaam
  * bewerkbaar wordt, anders zou dat exact dezelfde bug introduceren voor
  * Leaderboard/Verbruik per Procedure, die ook op transactielog.specialist

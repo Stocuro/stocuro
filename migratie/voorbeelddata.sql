@@ -1,3 +1,8 @@
+-- LET OP (v1.1.5): dit bestand gebruikt de opslag van vóór migratie 061 (kolommen
+-- min_/max_/locatie_<slot> op artikelen, locatie_instellingen, locaties_extra).
+-- Historisch; werkt niet meer op een bijgewerkte database. Gebruik
+-- migratie/genereer_testdata.php voor testdata.
+
 -- =====================================================================
 -- voorbeelddata.sql
 -- Volledig fictieve demo-artikelen -- GEEN echte productdata van welke

@@ -102,11 +102,10 @@ $tabellen = [
     'gs1_correcties',
     'eenmalige_bestelling_items', 'eenmalige_bestellingen',
     'orders',
-    'artikel_locatie_extra', 'artikel_alternatieve_codes', 'artikelen',
+    'product_plek', 'kast_tellingen', 'controle_log', 'scan_log', 'artikel_alternatieve_codes', 'artikelen',
     'onbekende_scans', 'minmax_advies_genegeerd', 'naam_hernoemingen',
     'audit_log', 'foutlog',
     'specialisten', 'procedure_typen',
-    'locaties_extra',
     'producent_contacten', 'producenten',
     'categorie_specs', 'categorieen',
 ];
@@ -120,8 +119,11 @@ try {
         leegmaken_log("Leeggemaakt: $tabel");
     }
 
-    $pdo->exec('UPDATE locatie_instellingen SET laatst_geteld_op = NULL');
-    leegmaken_log('Gereset: locatie_instellingen.laatst_geteld_op (namen/volgorde blijven ongewijzigd)');
+    // Extra locaties en hun kasten weg; de vier vaste locaties blijven (namen/volgorde ongewijzigd).
+    $pdo->exec('DELETE FROM kasten');
+    $pdo->exec('DELETE FROM locaties WHERE vast_slot = 0');
+    $pdo->exec('UPDATE locaties SET laatst_geteld_op = NULL');
+    leegmaken_log('Gereset: kasten en extra locaties weg, locaties.laatst_geteld_op leeg (vaste locaties blijven)');
 
     if ($ookGebruikers) {
         // Groepen/gebruiker_groepen/groep_schermen (het groepensysteem)

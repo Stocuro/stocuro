@@ -78,6 +78,9 @@ function getKastlocatieSuggesties(): array {
     return $lijst;
 }
 
+// Let op: min_ik/max_ik/locatie_ik e.d. zijn sinds migratie 061 alleen nog
+// veldnamen van het formulier; de waarden staan in product_plek
+// (plekVeld() in includes/plekken.php vertaalt ze).
 const ARTIKEL_EDIT_FIELDS = [
     'productnaam' => 'Productnaam',
     // : vrij bewerkbaar, puur referentie -- lookupArtikelen()
@@ -562,7 +565,7 @@ function koppelAlsVervanger(string $origineelEan, string $nieuwEan, ?string $geb
 // maken met het wijzigen van de EAN van een artikel dat al wel bestaat.
 const ARTIKEL_EAN_CASCADE_TABELLEN = [
     'transactielog', 'orders', 'eenmalige_bestellingen',
-    'artikel_locatie_extra', 'minmax_advies_genegeerd',
+    'minmax_advies_genegeerd',
     // Plekken (min/max/kast per locatie, migratie 057).
     'product_plek',
     // Alternatieve barcodes/QR-codes (migratie

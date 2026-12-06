@@ -14,7 +14,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../config/database.php';
 foreach (['artikelen', 'inventarisatie', 'minmax', 'locaties', 'plekken'] as $m) require_once __DIR__ . "/../includes/$m.php";
-require_once __DIR__ . '/plekken_sync.php';
+require_once __DIR__ . '/plekken_integriteit.php';
 
 $pdo = db();
 $kamer = locatieNaamVoorSlot('ik');
@@ -28,7 +28,13 @@ $kast = ($aantallen[0]['aantal'] ?? 0) >= 2 ? $aantallen[0]['naam'] : null;
 if ($kamer === null || $magazijn === null || $kast === null) { echo "Overgeslagen: geen kamer, magazijn of kast met producten\n"; exit(0); }
 $ean = plekEansInKast($kamer, $kast)[0];
 
-$kol = fn($e) => $pdo->query('SELECT min_ik, max_ik, locatie_ik, min_berging, max_berging, locatie_berging FROM artikelen WHERE ean = ' . $pdo->quote($e))->fetch(PDO::FETCH_ASSOC);
+// Zelfde vorm als de vroegere kolommen, nu uit de plekken (product_plek).
+$kol = function ($e) use ($kamer, $magazijn) {
+    $k = plekVanEan((string) $e, $kamer);
+    $m = plekVanEan((string) $e, $magazijn);
+    return ['min_ik' => $k['min'], 'max_ik' => $k['max'], 'locatie_ik' => $k['kast'] !== '' ? $k['kast'] : null,
+        'min_berging' => $m['min'], 'max_berging' => $m['max'], 'locatie_berging' => $m['kast'] !== '' ? $m['kast'] : null];
+};
 $ext = fn($e) => $extra ? plekVanEan($e, $extra['naam']) : null;
 $goed = 0; $fout = 0;
 $check = function (string $naam, $is, $verwacht) use (&$goed, &$fout) {
@@ -92,8 +98,7 @@ try {
 
     $check('plekVeld', [plekVeld('min_ik'), plekVeld('locatie_berging'), plekVeld('prijs')], [['min', $kamer], ['kast', $magazijn], null]);
     $check('plekVeldSleutel', [plekVeldSleutel('max', $kamer), plekVeldSleutel('kast', $magazijn)], ['max_ik', 'locatie_berging']);
-    // Alles hierboven moet ook in de V1-opslag zijn bijgeschreven.
-    $check('V1-opslag gelijk na alle wijzigingen', plekSyncVerschillen(), []);
+    $check('opslag klopt na alle wijzigingen', plekIntegriteitProblemen(), []);
     if ($extra) $check('plekVeld extra', [plekVeld('extra_max_' . $extra['id']), plekVeldSleutel('min', $extra['naam'])], [['max', $extra['naam']], 'extra_min_' . $extra['id']]);
 } finally {
     $pdo->rollBack();

@@ -15,16 +15,13 @@
  * Een locatie heet hier bij zijn vaste sleutel (locatieSleutel(): 'ik',
  * 'hybok', 'kar', 'berging' of 'extra_<id>'), die een hernoeming overleeft.
  *
- * Voorraad per kast: transactielog.kast_id (migratie 058).
+ * Voorraad per kast: transactielog.kast_id (migratie 058). De V1-opslag
+ * (kolommen min_/max_/locatie_<slot> op artikelen en artikel_locatie_extra)
+ * is in stap 1e verwijderd (migratie 061).
  *
- * Overgangsfase: na elke schrijfactie wordt de V1-opslag nog bijgewerkt
- * met de optelsom per locatie en de vaste kast (kolommen min_/max_/
- * locatie_<slot> op artikelen en de tabel artikel_locatie_extra). Gelezen wordt
- * alleen nog uit product_plek. In stap 1e verdwijnt de V1-opslag.
- * tests/plekken_test.php controleert dat beide gelijk blijven.
- *
- * Velden in het bewerkformulier en de API heten nog min_ik, max_ik,
- * locatie_ik, extra_min_<id> en extra_max_<id>. Die sleutels worden hier
+ * Velden in het bewerkformulier en de API heten min_ik, max_ik, locatie_ik
+ * (enz.), extra_min_<nr> en extra_max_<nr>: veldnamen, geen kolommen meer.
+ * Die sleutels worden hier
  * vertaald (plekVeld() en plekVeldSleutel()), zodat de rest van de code
  * die vorm niet hoeft te kennen. Zie V2-NOTITIES.md, §4.
  */
@@ -313,7 +310,6 @@ function plekHernoemKast(string $locatie, string $oud, string $nieuw): int {
         $pdo->prepare('UPDATE kasten SET naam = :n WHERE id = :id')->execute([':n' => $nieuw, ':id' => $oudId]);
     }
     plekCache(true);
-    foreach ($eans as $ean) plekV1Schrijf($ean, $locatie);
     return count($eans);
 }
 
@@ -685,7 +681,6 @@ function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null
         }
         plekCache(true);
     }
-    plekV1Schrijf($ean, $locatie);
 }
 
 /**
@@ -712,7 +707,6 @@ function zetKastPlek(string $ean, string $locatie, string $kast, ?int $min, ?int
                 ':e' => $ean, ':s' => $sleutel, ':k' => $kastId]);
     }
     plekCache(true);
-    plekV1Schrijf($ean, $locatie);
 }
 
 /** Klopt min <= max voor één kast? Geeft een foutmelding of null. */
@@ -729,7 +723,6 @@ function maakVasteKast(string $ean, string $locatie, string $kast): void {
     if ($sleutel === null || $kastId === null) throw new RuntimeException('Onbekende kast');
     plekMaakVast($ean, $sleutel, $kastId);
     plekCache(true);
-    plekV1Schrijf($ean, $locatie);
 }
 
 /**
@@ -752,7 +745,6 @@ function verwijderKastPlek(string $ean, string $locatie, string $kast, ?string $
     db()->prepare('DELETE FROM product_plek WHERE ean = :e AND locatie_sleutel = :s AND kast_id = :k')->execute([':e' => $ean, ':s' => $sleutel, ':k' => $kastId]);
     if ($deze['vast'] && $doel !== null) plekMaakVast($ean, $sleutel, $doel['kastId']);
     plekCache(true);
-    plekV1Schrijf($ean, $locatie);
 }
 
 /** is_vast op precies deze plek (kast_id, null = zonder kast). */
@@ -813,34 +805,4 @@ function plekVeldSleutel(string $soort, string $locatie): ?string {
     if ($sleutel === null) return null;
     if (!str_starts_with($sleutel, 'extra_')) return ($soort === 'kast' ? 'locatie' : $soort) . '_' . $sleutel;
     return $soort === 'kast' ? null : 'extra_' . $soort . '_' . substr($sleutel, 6);
-}
-
-// ---------------------------------------------------------------------
-// V1-opslag, alleen nog bijgeschreven in de overgangsfase (weg in stap 1e)
-// ---------------------------------------------------------------------
-
-/**
- * Zet de V1-opslag voor één product op één locatie gelijk aan de plekken:
- * de optelsom van min en max en de naam van de vaste kast.
- */
-function plekV1Schrijf(string $ean, string $locatie): void {
-    $p = plekVanEan($ean, $locatie);
-    $kast = $p['kast'] !== '' ? $p['kast'] : null;
-    $slot = locatieSlotVoorNaam($locatie);
-    if ($slot === null) {
-        $id = locatieExtraIdVoorNaam($locatie);
-        if ($id === null) return;
-        $bestaat = db()->prepare('SELECT COUNT(*) FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc');
-        $bestaat->execute([':ean' => $ean, ':loc' => $id]);
-        if ((int) $bestaat->fetchColumn() === 0 && $p == PLEK_LEEG) return;
-        db()->prepare(
-            'INSERT INTO artikel_locatie_extra (ean, locatie_extra_id, min_aantal, max_aantal, kastlocatie)
-             VALUES (:ean, :loc, :min, :max, :kast)
-             ON DUPLICATE KEY UPDATE min_aantal = VALUES(min_aantal), max_aantal = VALUES(max_aantal), kastlocatie = VALUES(kastlocatie)'
-        )->execute([':ean' => $ean, ':loc' => $id, ':min' => $p['min'], ':max' => $p['max'], ':kast' => $kast]);
-        return;
-    }
-    if (!in_array($slot, PLEK_VASTE_SLOTS, true)) return;
-    db()->prepare("UPDATE artikelen SET min_$slot = :min, max_$slot = :max, locatie_$slot = :kast WHERE ean = :ean")
-        ->execute([':min' => $p['min'], ':max' => $p['max'], ':kast' => $kast, ':ean' => $ean]);
 }

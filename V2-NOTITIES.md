@@ -177,8 +177,8 @@ Elke stap wordt bewaakt met twee tests (map `tests/`):
   per kast, meetellen en verplaatsen, verhuizen, weghalen, hernoemen).
 - `tests/noodvoorraad_test.php`: Noodbak-knop, noodvoorraad-volgorde, kar
   met laden.
-- `tests/plekken_sync.php` (overgangsfase 1b–1d): de nieuwe tabel
-  `product_plek` moet gelijk blijven aan de V1-kolommen.
+- `tests/plekken_integriteit.php`: één vaste kast per product per locatie,
+  kasten en boekingen op de juiste locatie, karren één niveau diep.
 
 | Stap | Wat | Zichtbaar voor collega's | Status |
 |---|---|---|---|
@@ -187,7 +187,7 @@ Elke stap wordt bewaakt met twee tests (map `tests/`):
 | 1c-1 | Elke boeking hoort bij een kast (`transactielog.kast_id`, migratie 058; historie naar de huidige vaste kast). Stocuro kiest de kast: inkomend de vaste kast, uitgaand de kast waar het lot ligt (vaste kast eerst, zo nodig verdeeld), correctie de kast die negatief staat. Voorraad per locatie = optelsom van de kasten (`tests/kast_voorraad_test.php`) | nee | **klaar (v1.1.2)** |
 | 1c-2 | Meerdere kasten per product per locatie, elk met eigen min/max (migratie 059, `is_vast` voor de vaste kast; locatie = optelsom). Tellen en inventariseren vergelijken met de voorraad van die kast; een product uit een andere kast telt mee en wordt daar weggehaald ("meetellen en verplaatsen"). Ontvangst/bijvullen gaat naar de kast met het meeste tekort. Vaste kast wijzigen of een kast weghalen neemt de voorraad mee. Productpagina: kasten per locatie + Kasten beheren; Beheer → Locaties en Bijvullen per kast (`tests/meerdere_kasten_test.php`) | ja | **klaar (v1.1.3)** |
 | 1d | Kasten krijgen de vlaggen noodvoorraad en scankeuze en een bovenliggende kast (migratie 060). De Noodbak is weer een kast in de Container (noodvoorraad): verbruik pakt hem als laatste, aanvullen als eerste; de knop "Noodbak" bij het scannen boekt op die kast. Plekken, voorraad en historie zijn meegegaan (voorraad per product gelijk). De Regenboogkar is een kar met vijf laden; lijsten groeperen de laden onder de kar, Beheer → Locaties heeft "hoort bij" (`tests/noodvoorraad_test.php`) | ja | **klaar (v1.1.4)** |
-| 1e | Opruimen: oude kolommen `min_/max_/locatie_<slot>`, `artikel_locatie_extra` en `locaties_extra` weg; formulier-sleutels `min_ik` e.d. vervangen | nee | |
+| 1e | Opruimen (migratie 061): één tabel `locaties` voor alle locaties (vervangt `locatie_instellingen` en `locaties_extra`, sleutels ongewijzigd); `artikel_locatie_extra` en de kolommen `min_/max_/locatie_<slot>` op artikelen zijn weg. `includes/plekken.php` schrijft niet meer dubbel. `tests/plekken_sync.php` vervangen door `tests/plekken_integriteit.php`. De veldnamen `min_ik` e.d. blijven bestaan als namen in formulier/API (vertaald door `plekVeld()`) | nee | **klaar (v1.1.5)** |
 
 Momentopname: na de datamigratie van 1d (Noodbak geen locatie meer) is de
 basis opnieuw vastgelegd op v1.1.4.
@@ -200,6 +200,8 @@ ligt (geen extra stap); min/max per kast, de locatie telt op; bij het tellen
 van een kast telt een product uit een andere kast mee en wordt het daar
 weggehaald (verplaatsing binnen de kamer). De tabel `locaties` (vervangt
 `locatie_instellingen` + `locaties_extra`) schuift naar 1e.
+
+**Stap 1 (locaties, kasten, voorraad per kast) is af per v1.1.5.**
 
 Daarna (volgorde nog te kiezen): producten en barcodes (§1.8), id's i.p.v.
 namen (§1.2), bestellingen met historie (§1.3), rechten (§1.4), frontend in

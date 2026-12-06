@@ -1,3 +1,7 @@
+-- LET OP (v1.1.5): verouderd. Maakt tabellen in de vorm van vóór migratie 061
+-- (locatie_instellingen, locaties_extra, artikel_locatie_extra, kolommen per
+-- slot op artikelen). Herstel een database met: php sql/migrate.php
+
 -- =====================================================================
 -- herstel_ontbrekende_tabellen.sql
 --

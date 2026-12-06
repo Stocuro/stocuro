@@ -72,7 +72,7 @@ function inventarisatieValideer(string $locatie, ?string $kastlocatie): string {
     return $kast;
 }
 
-/** Huidige max voor één artikel op een locatie (vaste slot-kolom of artikel_locatie_extra). */
+/** Huidige max voor één artikel op een locatie (optelsom van zijn kasten daar). */
 function inventarisatieHuidigeMax(array $artikel, string $locatie): int {
     return artikelMinMax($artikel, $locatie)[1];
 }

@@ -62,6 +62,7 @@ declare(strict_types=1);
 set_time_limit(0);
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/plekken.php'; // min/max/kast per locatie (product_plek, sinds v1.1.5)
 
 function testdata_log(string $msg): void {
     // PHP_EOL is \n op de server; in een browser toont dat niets
@@ -240,26 +241,20 @@ try {
     // nog daadwerkelijk weggeschreven.
     testdata_log('Artikelen aanmaken (' . count($ARTIKELEN) . ')...');
     $insArtikel = $pdo->prepare(
-        'INSERT INTO artikelen
-            (ean, productnaam, categorie, besteltype,
-             max_ik, max_hybok, max_kar, min_berging, max_berging,
-             locatie_ik, locatie_berging, locatie_hybok, artikelref, producent, prijs)
-         VALUES
-            (:ean, :naam, :cat, :besteltype,
-             :max_ik, :max_hybok, :max_kar, :min_berging, :max_berging,
-             :loc_ik, :loc_berging, :loc_hybok, :ref, :producent, :prijs)'
+        'INSERT INTO artikelen (ean, productnaam, categorie, besteltype, artikelref, producent, prijs)
+         VALUES (:ean, :naam, :cat, :besteltype, :ref, :producent, :prijs)'
     );
+    $slotNaam = $pdo->query('SELECT sleutel, naam FROM locaties WHERE vast_slot = 1')->fetchAll(PDO::FETCH_KEY_PAIR);
     foreach ($ARTIKELEN as $i => $a) {
         $insArtikel->execute([
             ':ean' => $a['ean'], ':naam' => $a['naam'], ':cat' => $a['cat'], ':besteltype' => $a['besteltype'],
-            ':max_ik' => $a['max'][0],
-            ':max_hybok' => $a['max'][1],
-            ':max_kar' => $a['max'][2],
-            ':min_berging' => $a['min'][3], ':max_berging' => $a['max'][3],
-            ':loc_ik' => 'Cabinet ' . chr(65 + ($i % 6)) . '1', ':loc_berging' => 'Shelf ' . (3 + ($i % 5)) . 'B',
-            ':loc_hybok' => 'Cabinet H' . ($i + 1),
             ':ref' => sprintf('DEMO-%03d', $i + 1), ':producent' => $a['producent'], ':prijs' => $a['prijs'],
         ]);
+        // Min/max en kast per locatie (product_plek).
+        zetPlek($a['ean'], $slotNaam['ik'], null, $a['max'][0], 'Cabinet ' . chr(65 + ($i % 6)) . '1');
+        zetPlek($a['ean'], $slotNaam['hybok'], null, $a['max'][1], 'Cabinet H' . ($i + 1));
+        if ($a['max'][2] > 0) zetPlek($a['ean'], $slotNaam['kar'], null, $a['max'][2], false);
+        zetPlek($a['ean'], $slotNaam['berging'], $a['min'][3], $a['max'][3], 'Shelf ' . (3 + ($i % 5)) . 'B');
     }
 
     testdata_log('Audit log aanvullen voor de zojuist aangemaakte stamdata...');
@@ -277,7 +272,7 @@ try {
     // Locatienamen ophalen i.p.v. te veronderstellen dat ze nog de
     // standaardnamen ("Room A" etc.) hebben -- respecteert een eventuele
     // eigen configuratie via Admin -> Locations.
-    $locatieNaamPerSlot = $pdo->query('SELECT slot, naam FROM locatie_instellingen WHERE actief = 1')
+    $locatieNaamPerSlot = $pdo->query('SELECT sleutel, naam FROM locaties WHERE vast_slot = 1 AND actief = 1')
         ->fetchAll(PDO::FETCH_KEY_PAIR);
     foreach (array_keys($SLOT_INDEX) as $slot) {
         if (!isset($locatieNaamPerSlot[$slot])) {
@@ -308,7 +303,7 @@ try {
     $ontvangOrder = $pdo->prepare(
         'UPDATE orders SET hoeveelheid_ontvangen = hoeveelheid_besteld, laatst_ontvangen_op = :tijdstempel WHERE id = :id'
     );
-    $updGeteld = $pdo->prepare('UPDATE locatie_instellingen SET laatst_geteld_op = :t WHERE slot = :slot');
+    $updGeteld = $pdo->prepare('UPDATE locaties SET laatst_geteld_op = :t WHERE sleutel = :slot');
 
     $start = (new DateTime('today'))->modify('-' . $AANTAL_DAGEN . ' days');
 

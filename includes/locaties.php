@@ -5,10 +5,10 @@
  * gebruiker heeft een "Interventiekamer" of "Hybride OK" -- dus de vier
  * vaste locatie-"slots" (ik/hybok/kar/berging) zijn herbenoembaar, en
  * daarnaast kunnen er willekeurig veel extra locaties worden toegevoegd
- * (tabel locaties_extra).
+ * (sinds migratie 061 ook in de tabel locaties, met sleutel 'extra_<nr>').
  *
  * De vier vaste slots behouden hun eigen kolommen op `artikelen`
- * (min_ik/max_ik/etc.) en hun eigen vaste gedrag: 'kar' is mobiel (geen
+ * (vroeger min_ik/max_ik/etc., nu product_plek) en hun eigen vaste gedrag: 'kar' is mobiel (geen
  * kastlocatie), 'berging' is de centrale aanvulbron (uitgesloten van de
  * boodschappenlijst als bestemming, wél de bron waarmee bijvultekorten
  * worden vergeleken). Dat gedrag verandert niet.
@@ -18,7 +18,7 @@
  * bestembestemming in de boodschappenlijst, nooit een aanvulbron. Hun
  * min/max staat niet als kolom op `artikelen` (dat zou een nieuwe kolom
  * per locatie vereisen, niet schaalbaar) maar in een aparte tabel
- * (artikel_locatie_extra), opgezocht via includes/plekken.php.
+ * (product_plek), opgezocht via includes/plekken.php.
  *
  * Om bestaande code die met een simpele lijst van locatienamen werkt
  * (actieveLocatieNamen() e.d.) niet overal te hoeven aanpassen, worden
@@ -36,8 +36,13 @@ require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/hernoemingen.php';
 require_once __DIR__ . '/plekken.php';
 
+// V2 stap 1e (migratie 061): alle locaties staan in één tabel locaties.
+// De vier oorspronkelijke locaties (vast_slot = 1) houden hun vaste rol via
+// hun sleutel ('ik', 'hybok', 'kar', 'berging'); extra locaties hebben de
+// sleutel 'extra_<nr>'. De functies hieronder geven nog dezelfde vorm terug
+// als vroeger, zodat de rest van de code niet verandert.
 function getLocatieInstellingen(): array {
-    return db()->query('SELECT slot, naam, volgorde, actief, laatst_geteld_op, logistiek_automatisch FROM locatie_instellingen ORDER BY volgorde')->fetchAll();
+    return db()->query('SELECT sleutel AS slot, naam, volgorde, actief, laatst_geteld_op, logistiek_automatisch FROM locaties WHERE vast_slot = 1 ORDER BY volgorde')->fetchAll();
 }
 
 /**
@@ -48,7 +53,7 @@ function getLocatieInstellingen(): array {
 function logistiekBeheertMagazijn(): bool {
     static $waarde = null;
     if ($waarde === null) {
-        $waarde = (int) db()->query("SELECT logistiek_automatisch FROM locatie_instellingen WHERE slot = 'berging' AND actief = 1")->fetchColumn() === 1;
+        $waarde = (int) db()->query("SELECT logistiek_automatisch FROM locaties WHERE sleutel = 'berging' AND actief = 1")->fetchColumn() === 1;
     }
     return $waarde;
 }
@@ -87,7 +92,8 @@ function actieveLocatieNamenBestelling(): array {
 // slots hierboven.
 // ---------------------------------------------------------------------
 function getLocatiesExtra(): array {
-    return db()->query('SELECT id, naam, volgorde, actief, laatst_geteld_op FROM locaties_extra ORDER BY volgorde, naam')->fetchAll();
+    $rows = db()->query("SELECT sleutel, naam, volgorde, actief, laatst_geteld_op FROM locaties WHERE vast_slot = 0 ORDER BY volgorde, naam")->fetchAll();
+    return array_map(fn($r) => ['id' => (int) substr($r['sleutel'], 6), 'naam' => $r['naam'], 'volgorde' => $r['volgorde'], 'actief' => $r['actief'], 'laatst_geteld_op' => $r['laatst_geteld_op']], $rows);
 }
 
 function voegLocatieToe(string $naam, ?string $gebruikerNaam = null): array {
@@ -106,17 +112,25 @@ function voegLocatieToe(string $naam, ?string $gebruikerNaam = null): array {
     foreach (getLocatieInstellingen() as $r) $maxVolgorde = max($maxVolgorde, (int) $r['volgorde']);
     foreach (getLocatiesExtra() as $r) $maxVolgorde = max($maxVolgorde, (int) $r['volgorde']);
 
+    // Volgend vrij nummer voor de sleutel 'extra_<nr>'. Nooit een nummer
+    // hergebruiken waar al kasten, plekken of teldatums bij horen.
+    $nieuwId = 1 + (int) db()->query("SELECT COALESCE(MAX(CAST(SUBSTRING(sleutel, 7) AS UNSIGNED)), 0) FROM locaties WHERE vast_slot = 0")->fetchColumn();
+    $inGebruik = db()->prepare('SELECT (SELECT COUNT(*) FROM kasten WHERE locatie_sleutel = :s1) + (SELECT COUNT(*) FROM product_plek WHERE locatie_sleutel = :s2) + (SELECT COUNT(*) FROM kast_tellingen WHERE locatie_sleutel = :s3)');
+    while (true) {
+        $s = 'extra_' . $nieuwId;
+        $inGebruik->execute([':s1' => $s, ':s2' => $s, ':s3' => $s]);
+        if ((int) $inGebruik->fetchColumn() === 0) break;
+        $nieuwId++;
+    }
     try {
-        db()->prepare('INSERT INTO locaties_extra (naam, volgorde) VALUES (:naam, :volgorde)')
-            ->execute([':naam' => $naam, ':volgorde' => $maxVolgorde + 1]);
+        db()->prepare('INSERT INTO locaties (sleutel, vast_slot, naam, volgorde) VALUES (:s, 0, :naam, :volgorde)')
+            ->execute([':s' => 'extra_' . $nieuwId, ':naam' => $naam, ':volgorde' => $maxVolgorde + 1]);
     } catch (PDOException $e) {
         if ((string) $e->getCode() === '23000') {
             return ['success' => false, 'error' => 'Er bestaat al een locatie met deze naam'];
         }
         throw $e;
     }
-
-    $nieuwId = (int) db()->lastInsertId();
     if ($gebruikerNaam !== null) {
         logAudit($gebruikerNaam, 'locatie_toegevoegd', 'locatie', (string) $nieuwId, "naam=$naam");
     }
@@ -131,13 +145,13 @@ function updateLocatieExtra(int $id, string $naam, bool $actief, ?string $gebrui
     // (locatie-hernoemen cascade-bug):
     // oude naam opzoeken VOORDAT die overschreven wordt, zodat de
     // hernoeming geregistreerd kan worden -- zie includes/hernoemingen.php.
-    $stmtOud = db()->prepare('SELECT naam FROM locaties_extra WHERE id = :id');
-    $stmtOud->execute([':id' => $id]);
+    $stmtOud = db()->prepare('SELECT naam FROM locaties WHERE sleutel = :s AND vast_slot = 0');
+    $stmtOud->execute([':s' => 'extra_' . $id]);
     $oudeNaam = $stmtOud->fetchColumn();
 
     try {
-        db()->prepare('UPDATE locaties_extra SET naam = :naam, actief = :actief WHERE id = :id')
-            ->execute([':naam' => $naam, ':actief' => $actief ? 1 : 0, ':id' => $id]);
+        db()->prepare('UPDATE locaties SET naam = :naam, actief = :actief WHERE sleutel = :s AND vast_slot = 0')
+            ->execute([':naam' => $naam, ':actief' => $actief ? 1 : 0, ':s' => 'extra_' . $id]);
     } catch (PDOException $e) {
         if ((string) $e->getCode() === '23000') {
             return ['success' => false, 'error' => 'Er bestaat al een locatie met deze naam'];
@@ -159,7 +173,7 @@ function updateLocatieExtra(int $id, string $naam, bool $actief, ?string $gebrui
 // Opslag van min/max/kast per product per locatie: zie includes/plekken.php.
 
 /**
- * Naam -> locaties_extra.id, of null als de naam een vast slot is (of
+ * Naam -> nummer van een extra locatie (sleutel 'extra_<nr>'), of null als de naam een vast slot is (of
  * helemaal niet bestaat). Spiegelbeeld van locatieSlotVoorNaam() hieronder
  * -- gebruikt door includes/minmax.php om bij het toepassen van een
  * min/max-advies op een extra locatie de juiste extra_min_<id>/extra_max_<id>
@@ -207,8 +221,7 @@ function locatieNaamVoorSlot(string $slot): ?string {
  * Zelfde vaste-slot-vs-extra-locatie-onderscheid als artikelKastlocatie()
  * (includes/voorraad.php): 'kar' is mobiel en heeft geen kastlocatie
  * (geeft altijd een lege lijst), de drie overige vaste slots lezen
- * artikelen.locatie_ik/locatie_berging/locatie_hybok, een extra locatie
- * leest artikel_locatie_extra.kastlocatie via locatieExtraIdVoorNaam().
+ * product_plek (zie includes/plekken.php).
  */
 function kastlocatiesVoorLocatie(string $locatieNaam, bool $zonderKarren = false): array {
     // Magazijn beheerd door Logistiek: kasten met alleen Automatisch-
@@ -330,11 +343,11 @@ function updateLocatieInstelling(string $slot, string $naam, bool $actief, ?stri
     // includes/hernoemingen.php.
     $oudeNaam = locatieNaamVoorSlot($slot);
 
-    db()->prepare('UPDATE locatie_instellingen SET naam = :naam, actief = :actief WHERE slot = :slot')
+    db()->prepare('UPDATE locaties SET naam = :naam, actief = :actief WHERE sleutel = :slot AND vast_slot = 1')
         ->execute([':naam' => $naam, ':actief' => $actief ? 1 : 0, ':slot' => $slot]);
     // Alleen zinvol voor het magazijn (Berging-slot), zie logistiekBeheertMagazijn().
     if ($slot === 'berging' && $logistiekAutomatisch !== null) {
-        db()->prepare("UPDATE locatie_instellingen SET logistiek_automatisch = :v WHERE slot = 'berging'")
+        db()->prepare("UPDATE locaties SET logistiek_automatisch = :v WHERE sleutel = 'berging'")
             ->execute([':v' => $logistiekAutomatisch ? 1 : 0]);
     }
 
@@ -492,12 +505,6 @@ function kastOuderZetten(string $locatieNaam, string $kast, string $ouder, ?stri
 }
 
 function zetLaatstGeteld(string $locatieNaam, string $tijdstempel): void {
-    $slot = locatieSlotVoorNaam($locatieNaam);
-    if ($slot !== null) {
-        db()->prepare('UPDATE locatie_instellingen SET laatst_geteld_op = :t WHERE slot = :slot')
-            ->execute([':t' => $tijdstempel, ':slot' => $slot]);
-        return;
-    }
-    db()->prepare('UPDATE locaties_extra SET laatst_geteld_op = :t WHERE naam = :naam')
+    db()->prepare('UPDATE locaties SET laatst_geteld_op = :t WHERE naam = :naam')
         ->execute([':t' => $tijdstempel, ':naam' => $locatieNaam]);
 }
