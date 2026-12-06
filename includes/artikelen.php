@@ -973,6 +973,8 @@ function getProductDetail(string $ean): array {
             // en renderProductDetail() in assets/js/app.js).
             'vervaldatumSql' => $lot['vervaldatum_sql'],
             'gs1Raw' => $lot['gs1_raw'],
+            // In welke kast(en) op deze locatie ligt dit lot (v1.1.5).
+            'kasten' => ($lotKasten ??= plekLotKasten($eanNorm))[$lot['locatie'] . '|' . $lot['lot'] . '|' . $lot['vervaldatum_sql']] ?? [],
         ];
     }
 

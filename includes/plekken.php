@@ -441,6 +441,30 @@ function plekKastIndeling(string $locatie): array {
     return $uit;
 }
 
+/**
+ * Waar ligt elk lot van een product: per locatie, lot en vervaldatum de
+ * kasten met hun aantal (alleen wat niet op 0 staat).
+ * @return array<string, list<array{kast:string, aantal:int, nood:bool}>> sleutel locatie|lot|vervaldatum
+ */
+function plekLotKasten(string $ean): array {
+    $in = sqlInList(TRANSACTIETYPES_INKOMEND);
+    $uit = sqlInList(TRANSACTIETYPES_UITGAAND);
+    $st = db()->prepare(
+        "SELECT t.locatie, t.lot, t.vervaldatum, k.naam AS kast, COALESCE(k.noodvoorraad, 0) AS nood,
+                SUM(CASE WHEN t.transactietype IN ($in) THEN t.hoeveelheid ELSE 0 END)
+                - SUM(CASE WHEN t.transactietype IN ($uit) THEN t.hoeveelheid ELSE 0 END) AS aantal
+         FROM transactielog t LEFT JOIN kasten k ON k.id = t.kast_id
+         WHERE t.ean = :ean GROUP BY t.locatie, t.lot, t.vervaldatum, t.kast_id, k.naam, k.noodvoorraad HAVING aantal <> 0
+         ORDER BY k.noodvoorraad, k.naam"
+    );
+    $st->execute([':ean' => $ean]);
+    $uit = [];
+    foreach ($st->fetchAll() as $r) {
+        $uit[$r['locatie'] . '|' . $r['lot'] . '|' . $r['vervaldatum']][] = ['kast' => (string) ($r['kast'] ?? ''), 'aantal' => (int) $r['aantal'], 'nood' => (bool) $r['nood']];
+    }
+    return $uit;
+}
+
 /** In hoeveel kasten ligt een product op een locatie (zonder databasevraag). */
 function plekAantalKasten(string $ean, string $locatie): int {
     $sleutel = plekSleutel($locatie);

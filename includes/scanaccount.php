@@ -45,6 +45,10 @@ const SCANACCOUNT_SCHERMEN = [
     // locaties met hun kasten. Wijzigen blijft aan beheerders: product_edit
     // en locaties-POST staan niet op SCANACCOUNT_SCHRIJF_ENDPOINTS.
     'product-search', 'locaties',
+    // Alleen-lezen (v1.1.6): het verplaatsadvies als eigen scherm, niet
+    // alleen als widget op Home. Verplaatsen zelf gaat via verplaatsing.php
+    // (met personeelspas).
+    'verplaatsadvies',
 ];
 
 const SCANACCOUNT_LANDINGSSCHERM = 'scan-verbruik';

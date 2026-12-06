@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.6 — Where does each lot lie.** Product page: lots in stock get a
+  "Located in" column ("Container › Noodbak 🚨 ×1"), and the expanded lot
+  shows location, cabinet and quantity, with emergency stock marked. "Stock
+  by location" lists all cabinets of the product, with the Noodbak marked in
+  orange. Tasks: "Past expiry" and "Expiring soon" show the cabinet too.
+  The shared scan account (Stocuro) now has the Move advice screen itself,
+  not only the Home widget (read-only; moving still asks for the staff card).
 - **v1.1.5 — V2 step 1e: cleanup; step 1 complete.** No visible change. One
   table `locaties` for all locations (replaces `locatie_instellingen` and
   `locaties_extra`; keys unchanged, so cabinets, places and count dates keep

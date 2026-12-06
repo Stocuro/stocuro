@@ -294,6 +294,17 @@ function getTakenLaborant(): array {
             'locatie' => $l['locatie'], 'huidig' => (int) $l['huidig'], 'dagen' => (int) $l['daysLeft']];
     }
     usort($binnenkort, fn($a, $b) => $a['dagen'] <=> $b['dagen']);
+    // In welke kast(en) ligt het lot (v1.1.5): "Noodbak 🚨" voor noodvoorraad.
+    $kastTekst = function (array $r): string {
+        static $perEan = [];
+        $perEan[$r['ean']] ??= plekLotKasten((string) $r['ean']);
+        $kasten = $perEan[$r['ean']][$r['locatie'] . '|' . $r['lot'] . '|' . $r['vervaldatum']] ?? [];
+        return implode(', ', array_map(fn($k) => $k['kast'] . ($k['nood'] ? ' 🚨' : ''), array_filter($kasten, fn($k) => $k['kast'] !== '' && $k['aantal'] > 0)));
+    };
+    foreach ($binnenkort as &$b) $b['kasten'] = $kastTekst($b);
+    unset($b);
+    foreach ($vervallen as &$v) $v['kasten'] = $kastTekst($v);
+    unset($v);
     $vandaag = array_slice($steekproef['items'], 0, STEEKPROEF_PER_DAG);
     $steekproefOpen = count(array_filter($vandaag, fn($i) => !$i['klaar']));
     return [

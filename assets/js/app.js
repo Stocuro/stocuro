@@ -473,6 +473,7 @@ const TRANSLATIONS = {
     lcKarLaden: 'cart with {n} drawers',
     lcNoodvoorraad: 'emergency stock',
     lcHoortBij: 'belongs to',
+    pdLigtIn: 'Located in',
     managementCockpitTitle: '📊 Reporting',
     rtFilterAlles: 'All',
     rtFilterTelling: 'Count',
@@ -1972,6 +1973,7 @@ const TRANSLATIONS = {
     lcKarLaden: 'kar met {n} laden',
     lcNoodvoorraad: 'noodvoorraad',
     lcHoortBij: 'hoort bij',
+    pdLigtIn: 'Ligt in',
     managementCockpitTitle: '📊 Rapportage',
     rtFilterAlles: 'Alles',
     rtFilterTelling: 'Telling',
@@ -4939,7 +4941,7 @@ function takenLaborantHtml(d) {
   if (!d.vervallen.length) vInhoud = tkLeeg(t('tkNothingExpired'));
   else {
     vInhoud = tkLijst(d.vervallen.map(function (v) {
-      return tkRij(v.ean, v.productnaam, '<div class="bv-item-sub">' + escapeHtml([v.locatie, v.lot ? t('colLot') + ' ' + v.lot : '', tf('tkVervallenOp', { datum: tkDatum(v.vervaldatum) })].filter(Boolean).join(' · ')) + '</div>',
+      return tkRij(v.ean, v.productnaam, '<div class="bv-item-sub">' + escapeHtml([v.locatie + (v.kasten ? ' › ' + v.kasten : ''), v.lot ? t('colLot') + ' ' + v.lot : '', tf('tkVervallenOp', { datum: tkDatum(v.vervaldatum) })].filter(Boolean).join(' · ')) + '</div>',
         '<strong class="tk-aantal kritiek">' + v.huidig + '×</strong>', 'waarschuwing');
     }), 8, 'tkVervallenLijst');
     vInhoud += '<div class="edit-actions"><button class="edit-save" id="takenGaScannenBtn">' + t('tkGoWriteOff') + '</button></div>';
@@ -4949,7 +4951,7 @@ function takenLaborantHtml(d) {
   // 4. Binnenkort vervallen
   const bk = d.binnenkort || [];
   let bInhoud = !bk.length ? tkLeeg(t('tkBinnenkortGeen')) : tkLijst(bk.map(function (v) {
-    return tkRij(v.ean, v.productnaam, '<div class="bv-item-sub">' + escapeHtml([v.locatie, v.lot ? t('colLot') + ' ' + v.lot : '', tkDatum(v.vervaldatum)].filter(Boolean).join(' · ')) + '</div>',
+    return tkRij(v.ean, v.productnaam, '<div class="bv-item-sub">' + escapeHtml([v.locatie + (v.kasten ? ' › ' + v.kasten : ''), v.lot ? t('colLot') + ' ' + v.lot : '', tkDatum(v.vervaldatum)].filter(Boolean).join(' · ')) + '</div>',
       '<span class="tk-dagen' + (v.dagen <= 7 ? ' kort' : '') + '">' + escapeHtml(v.dagen === 0 ? t('tkVandaag') : tf('hmNogDagen', { n: v.dagen })) + '</span><div class="bv-item-sub">' + v.huidig + '×</div>');
   }), 8, 'tkBinnenkortLijst');
   html += tkKaart('tkBinnenkort', '⏳', t('tkBinnenkortTitel'), bk.length, t('tkBinnenkortHint'), bInhoud);
@@ -5772,7 +5774,11 @@ function renderProductDetail(data) {
 
   html += '<div class="section-title">' + t('pdStockByLocation') + '</div><table><tr><th>' + t('colLocation') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colCurrent') + '</th><th>' + t('colMin') + '</th><th>' + t('colMax') + '</th><th>' + t('colValue') + '</th><th>' + t('colStatus') + '</th><th>' + t('pdAdvies') + '</th>' + (magHertellen() ? '<th></th>' : '') + '</tr>';
   data.voorraad_per_locatie.forEach(item => {
-    const kastlocHtml = item.kastlocatie ? '<span class="kastlocatie-badge">' + escapeHtml(item.kastlocatie) + '</span>' : '-';
+    // Alle kasten van het product op deze locatie (v1.1.5), noodvoorraad gemarkeerd.
+    const kastenMetNaam = (item.kasten || []).filter(function (k) { return k.kast; });
+    const kastlocHtml = kastenMetNaam.length
+      ? kastenMetNaam.map(function (k) { return '<span class="kastlocatie-badge' + (k.nood ? ' nood' : '') + '">' + escapeHtml(k.kast) + (k.nood ? ' 🚨' : '') + '</span>'; }).join(' ')
+      : (item.kastlocatie ? '<span class="kastlocatie-badge">' + escapeHtml(item.kastlocatie) + '</span>' : '-');
     // Het aggregaat-overzicht (Min/Max Advies) verbergt no-op-
     // en genegeerde voorstellen, maar hier op de productdetailpagina laten
     // we altijd zien wat er speelt -- inclusief "al optimaal" en "te weinig
@@ -5807,7 +5813,7 @@ function renderProductDetail(data) {
     const kolommen = 8 + (magHertellen() ? 1 : 0);
     if (kasten.length > 1) {
       kasten.forEach(function (k) {
-        html += '<tr class="pk-subrij"><td></td><td><span class="kastlocatie-badge">' + escapeHtml(k.kast || t('tlZonderKast')) + '</span>' + (k.vast ? ' <span class="bt-badge">' + t('pkVast') + '</span>' : '') + '</td>'
+        html += '<tr class="pk-subrij"><td></td><td><span class="kastlocatie-badge' + (k.nood ? ' nood' : '') + '">' + escapeHtml(k.kast || t('tlZonderKast')) + (k.nood ? ' 🚨' : '') + '</span>' + (k.vast ? ' <span class="bt-badge">' + t('pkVast') + '</span>' : '') + (k.nood ? ' <span class="bt-badge bt-handmatig">' + t('lcNoodvoorraad') + '</span>' : '') + '</td>'
           + '<td>' + k.voorraad + '</td><td>' + (k.min || '-') + '</td><td>' + k.max + '</td><td colspan="' + (kolommen - 5) + '"></td></tr>';
       });
     }
@@ -5848,8 +5854,21 @@ function renderProductDetail(data) {
       const groep = lotGroepen[lotGroepIndex[sleutel]];
       groep.huidig += item.huidig;
       if (!groep.gs1Raw && item.gs1Raw) groep.gs1Raw = item.gs1Raw;
-      groep.locaties.push({ locatie: item.locatie, huidig: item.huidig });
+      groep.locaties.push({ locatie: item.locatie, huidig: item.huidig, kasten: item.kasten || [] });
     });
+    // Waar ligt dit lot: "Container › Noodbak 🚨 ×1" per locatie en kast (v1.1.5).
+    const plekChip = function (locatie, k) {
+      return '<span class="lot-plek' + (k.nood ? ' nood' : '') + '">' + escapeHtml(locatie) + (k.kast ? ' › ' + escapeHtml(k.kast) : '')
+        + (k.nood ? ' 🚨' : '') + ' <b>×' + k.aantal + '</b></span>';
+    };
+    const plekkenVanGroep = function (groep) {
+      const lijst = [];
+      groep.locaties.forEach(function (l) {
+        if (l.kasten.length) l.kasten.forEach(function (k) { lijst.push([l.locatie, k]); });
+        else lijst.push([l.locatie, { kast: '', aantal: l.huidig, nood: false }]);
+      });
+      return lijst;
+    };
 
     // Barcode-kolom + "Bewerken"-actie
     // per lot, voor als de GS1-scan het lotnummer/de vervaldatum niet
@@ -5858,7 +5877,7 @@ function renderProductDetail(data) {
     // includes/lot_correcties.php), maar onthoudt de correctie ook voor
     // de exacte barcode zelf, zodat een volgende scan van hetzelfde lot
     // vanzelf de goede waarden gebruikt.
-    html += '<div class="section-title">' + t('pdLotsInStock') + '</div><table><tr><th></th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colQuantity') + '</th><th>' + t('colStatus') + '</th><th>' + t('colBarcodeCol') + '</th><th></th></tr>';
+    html += '<div class="section-title">' + t('pdLotsInStock') + '</div><table><tr><th></th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colQuantity') + '</th><th>' + t('pdLigtIn') + '</th><th>' + t('colStatus') + '</th><th>' + t('colBarcodeCol') + '</th><th></th></tr>';
     lotGroepen.forEach((groep, idx) => {
       const barcodeCel = groep.gs1Raw
         ? '<code style="font-size:11px; word-break:break-all;">' + escapeHtml(groep.gs1Raw) + '</code>'
@@ -5868,17 +5887,19 @@ function renderProductDetail(data) {
         + '<td>' + escapeHtml(groep.lot || '-') + '</td>'
         + '<td>' + groep.vervaldatum + '</td>'
         + '<td><strong>' + groep.huidig + '</strong></td>'
+        + '<td>' + plekkenVanGroep(groep).map(function (p) { return plekChip(p[0], p[1]); }).join(' ') + '</td>'
         + '<td>' + statusBadgeHtml(groep.status) + '</td>'
         + '<td>' + barcodeCel + '</td>'
         + '<td>' + (magProductBewerken() ? '<button type="button" class="action-btn lot-edit-btn" data-idx="' + idx + '">' + t('lotBewerken') + '</button>' : '') + '</td>'
         + '</tr>';
-      html += '<tr id="lotLocRow' + idx + '" class="batch-lines-row" style="display:none;"><td colspan="7">'
-        + '<table class="batch-regels"><tr><th>' + t('colLocation') + '</th><th>' + t('colQuantity') + '</th></tr>'
-        + groep.locaties.map(function (l) {
-          return '<tr><td>' + escapeHtml(l.locatie) + '</td><td>' + l.huidig + '</td></tr>';
+      html += '<tr id="lotLocRow' + idx + '" class="batch-lines-row" style="display:none;"><td colspan="8">'
+        + '<table class="batch-regels"><tr><th>' + t('colLocation') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colQuantity') + '</th></tr>'
+        + plekkenVanGroep(groep).map(function (p) {
+          return '<tr><td>' + escapeHtml(p[0]) + '</td><td>' + (p[1].kast ? '<span class="kastlocatie-badge' + (p[1].nood ? ' nood' : '') + '">' + escapeHtml(p[1].kast) + '</span>' : '<span class="muted">' + t('tlZonderKast') + '</span>')
+            + (p[1].nood ? ' <span class="bt-badge bt-handmatig">🚨 ' + t('lcNoodvoorraad') + '</span>' : '') + '</td><td>' + p[1].aantal + '</td></tr>';
         }).join('')
         + '</table></td></tr>';
-      html += '<tr class="lot-edit-row" id="lotEditRow' + idx + '" style="display:none;"><td colspan="7">'
+      html += '<tr class="lot-edit-row" id="lotEditRow' + idx + '" style="display:none;"><td colspan="8">'
         + '<div class="form-group"><label>' + t('gs1LotScanLabel') + '</label><input type="text" id="lotEditScan' + idx + '" placeholder="' + escapeAttr(t('gs1LotScanPlaceholder')) + '"></div>'
         + '<div class="form-group" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">'
         + '<div><label>' + t('colLot') + '</label><input type="text" id="lotEditLot' + idx + '" value="' + escapeAttr(groep.lot || '') + '"></div>'

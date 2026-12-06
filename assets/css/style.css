@@ -840,3 +840,7 @@ tr.lc-lade td:first-child { padding-left: 1.6rem; }
 .tk-kar-kop { grid-column: 1 / -1; font-weight: 700; font-size: 14px; color: #3b4050; margin: 0.4rem 0 -0.2rem; }
 .tk-kast.tk-lade { margin-left: 0.75rem; }
 .tk-kar-eind { grid-column: 1 / -1; height: 0; }
+
+/* Waar ligt een lot (v1.1.5) */
+.lot-plek { display: inline-block; font-size: 12px; background: #eef0fc; color: #3b4bb0; border-radius: 6px; padding: 2px 7px; margin: 1px 4px 1px 0; white-space: nowrap; }
+.lot-plek.nood, .kastlocatie-badge.nood { background: #fdecd3; color: #8a5300; }
