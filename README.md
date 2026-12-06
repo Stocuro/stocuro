@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.7 — Noodset.** The emergency-stock cabinet in the Container is
+  called "Noodset" (was "Noodbak"; migration 062 renames it, places, stock
+  and history follow). The Noodset is a choice in every scan form (Use,
+  Receive, Return/Move, Write off) and now also in Refill, with its own pick
+  list of what is missing in the Noodset. An emergency-stock cabinet now
+  triggers a refill on its own: an empty Noodset shows up in Refill even
+  when the location as a whole is still at its level.
 - **v1.1.6 — Where does each lot lie.** Product page: lots in stock get a
   "Located in" column ("Container › Noodbak 🚨 ×1"), and the expanded lot
   shows location, cabinet and quantity, with emergency stock marked. "Stock

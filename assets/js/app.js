@@ -7282,7 +7282,23 @@ function renderBijvullen(voorraad, locRows) {
   // 2) paklijst (wat pak je uit het magazijn, wordt live afgevinkt tijdens
   // het scannen), 3) scannen met de live scanlijst.
   const locatiesMetTekort = Object.keys(perLocatie).sort();
-  const keuzeLocaties = kamerLocaties.slice().sort(function (a, b) { return (perLocatie[b] ? 1 : 0) - (perLocatie[a] ? 1 : 0); });
+  // Noodvoorraad als eigen keuze (v1.1.7), bijv. de Noodbak in de Container:
+  // de paklijst toont dan alleen wat er in die kast ontbreekt, en bijvullen
+  // boekt rechtstreeks op die kast.
+  const scanKeuzes = (locRows || []).filter(function (r) { return r.scanKeuze && r.actief == 1; });
+  scanKeuzes.forEach(function (sk) {
+    const rijenNood = [];
+    (perLocatie[sk.locatie] || []).forEach(function (r) {
+      const k = (r.kasten || []).find(function (x) { return x.kast === sk.naam; });
+      if (!k) return;
+      const onderPeil = k.min > 0 ? k.voorraad < k.min : k.voorraad < k.max;
+      const tekort = onderPeil ? k.max - Math.max(0, k.voorraad) : 0;
+      if (tekort > 0) rijenNood.push(Object.assign({}, r, { bijvullenHoeveel: tekort, kastlocatie: '', kasten: [], huidig: k.voorraad, max: k.max }));
+    });
+    if (rijenNood.length) perLocatie[sk.naam] = rijenNood;
+  });
+  const keuzeLocaties = kamerLocaties.concat(scanKeuzes.map(function (sk) { return sk.naam; }))
+    .sort(function (a, b) { return (perLocatie[b] ? 1 : 0) - (perLocatie[a] ? 1 : 0); });
   let gekozen = (bvGekozenLocatie && keuzeLocaties.indexOf(bvGekozenLocatie) !== -1) ? bvGekozenLocatie : (locatiesMetTekort[0] || keuzeLocaties[0] || '');
   const totaalStuks = rijen.reduce(function (a, r) { return a + (r.magBijvullen ? r.bijvullenHoeveel : 0); }, 0);
 
@@ -11740,7 +11756,7 @@ function showScanOntvangst() {
 }
 
 function renderScanOntvangstForm(locRows) {
-  const locaties = scanLocatieNamen(locRows);
+  const locaties = scanLocatieNamen(locRows); // inclusief de Noodset (noodvoorraad)
   let html = '<h2>' + t('receiveStock') + '</h2>';
   html += '<p class="form-hint">' + t('roHint2') + '</p>';
   html += '<div id="scanResultaat"></div>';
@@ -12007,7 +12023,7 @@ function renderVervalAfboekenForm(locRows) {
   let html = '<h2>' + t('writeOffExpired') + '</h2>';
   html += '<p class="form-hint">' + t('wfHint') + '</p>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
-  const vervalLocaties = scanLocatieNamen(locRows);
+  const vervalLocaties = scanLocatieNamen(locRows); // inclusief de Noodset (noodvoorraad)
   html += '<div id="scanResultaat"></div>';
   html += stapHtml(1, t('wfLocation'), keuzeknoppenHtml('vervalLocatie', vervalLocaties, vervalLocaties[0]));
   html += stapHtml(2, t('stapScannen'), scanVakHtml('vervalGs1', 'vervalGs1Hint', 'vervalLijst') + opmerkingUitklapHtml('vervalOpmerking'));
@@ -12071,7 +12087,7 @@ function showVerplaatsing() {
 }
 
 function renderVerplaatsingForm(locRows) {
-  const locaties = scanLocatieNamen(locRows);
+  const locaties = scanLocatieNamen(locRows); // inclusief de Noodset (noodvoorraad)
   // v1.0.80: keuze als twee grote knoppen, van → naar naast elkaar, reden
   // als keuzeknoppen (per soort actie) en de live scanlijst.
   const ACTIES = { verplaatsen: t('tfTransfer'), retourneren: t('tfReturn') };

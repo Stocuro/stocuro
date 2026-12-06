@@ -393,7 +393,7 @@ function plekScanAliassen(): array {
     return $map;
 }
 
-/** De kast achter een scankeuze als "Noodbak", of null als het een gewone locatie is. */
+/** De kast achter een scankeuze als "Noodset", of null als het een gewone locatie is. */
 function plekScanAlias(string $naam): ?array {
     return plekScanAliassen()[$naam] ?? null;
 }
@@ -463,6 +463,14 @@ function plekLotKasten(string $ean): array {
         $uit[$r['locatie'] . '|' . $r['lot'] . '|' . $r['vervaldatum']][] = ['kast' => (string) ($r['kast'] ?? ''), 'aantal' => (int) $r['aantal'], 'nood' => (bool) $r['nood']];
     }
     return $uit;
+}
+
+/** Ligt een product op een locatie (ook) in een noodvoorraad-kast? (zonder databasevraag) */
+function plekHeeftNoodkast(string $ean, string $locatie): bool {
+    $sleutel = plekSleutel($locatie);
+    if ($sleutel === null) return false;
+    foreach (plekCache()[$ean][$sleutel]['kasten'] ?? [] as $k) if ($k['nood']) return true;
+    return false;
 }
 
 /** In hoeveel kasten ligt een product op een locatie (zonder databasevraag). */

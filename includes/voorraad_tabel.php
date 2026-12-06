@@ -158,6 +158,16 @@ function getVoorraadTabel(): array {
         // Berging: onder de min. Kamer: onder de min als die is ingesteld,
         // anders onder de max -- zie locatieHeeftGat() in voorraad.php.
         $heeftGat = locatieHeeftGat((int) $row['huidig'], (int) $row['min'], (int) $row['max'], $isBerging);
+        // Noodvoorraad (v1.1.7, bijv. de Noodset): telt op eigen kracht. Een
+        // lege Noodset moet aangevuld worden, ook als de gewone kast op
+        // dezelfde locatie zo vol is dat de locatie als geheel nog op peil is.
+        $noodTekort = 0;
+        if (!$isBerging && plekHeeftNoodkast((string) $ean, (string) $loc)) {
+            foreach (plekKastenVan((string) $ean, (string) $loc) as $k) {
+                if ($k['nood'] && locatieHeeftGat($k['voorraad'], $k['min'], $k['max'], false)) $noodTekort += $k['max'] - max(0, $k['voorraad']);
+            }
+            if ($noodTekort > 0) $heeftGat = true;
+        }
 
         $verval = $vervalPerEanLocatie[$ean][$loc] ?? null;
         $verplaats = $verplaatsPerEanLocatie[$ean][$loc] ?? null;
@@ -271,7 +281,7 @@ function getVoorraadTabel(): array {
             'kastlocatie' => $row['kastlocatie'],
             // V2 stap 1c: ligt het product hier in meerdere kasten, dan per
             // kast voorraad en min/max (o.a. voor de paklijst van Bijvullen).
-            'kasten' => plekAantalKasten((string) $ean, (string) $loc) > 1 ? plekKastenVan((string) $ean, (string) $loc) : [],
+            'kasten' => (plekAantalKasten((string) $ean, (string) $loc) > 1 || plekHeeftNoodkast((string) $ean, (string) $loc)) ? plekKastenVan((string) $ean, (string) $loc) : [],
             'besteltype' => $row['besteltype'],
             'orderStatus' => $row['orderStatus'],
             'eenhedenPerDoos' => $row['eenhedenPerDoos'],
@@ -297,7 +307,7 @@ function getVoorraadTabel(): array {
             ] : null,
             'moetBijgevuld' => $moetBijgevuld,
             'magBijvullen' => $magBijvullen,
-            'bijvullenHoeveel' => $moetBijgevuld ? ($row['max'] - $row['huidig']) : null,
+            'bijvullenHoeveel' => $moetBijgevuld ? max($row['max'] - $row['huidig'], $noodTekort) : null,
             'bergingKanBestellen' => $bergingKanBestellen,
             'bergingNodig' => $bergingNodig,
             'bergingDozenNodig' => $bergingDozenNodig,
