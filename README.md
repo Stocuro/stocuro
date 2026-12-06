@@ -60,6 +60,19 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.3 — V2 step 1c-2: a product can lie in several cabinets.** Each
+  cabinet has its own min and max; the location adds them up for ordering
+  (migration 059). Counting or stock-taking a cabinet now compares with the
+  stock of that cabinet only, so another cabinet with the same product is
+  never emptied again (this replaces the v1.0.75 workaround). A product found
+  in a cabinet where Stocuro did not expect it is counted there and taken
+  out of the other cabinet ("count and move"); it gets the cabinet as an
+  extra place. Receipts and refills go to the cabinet that is most short.
+  Changing the fixed cabinet or removing a cabinet moves the stock along.
+  Product page: stock per cabinet and "Manage cabinets" (add a cabinet with
+  min/max, change min/max, choose the fixed cabinet, remove). Admin ->
+  Locations and Refill show the stock per cabinet. New
+  `tests/meerdere_kasten_test.php`.
 - **v1.1.2 — V2 step 1c-1: every booking belongs to a cabinet.** No visible
   change. `transactielog.kast_id` (migration 058; existing bookings get the
   product's current fixed cabinet, which reflects today's situation).

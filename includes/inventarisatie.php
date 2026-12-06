@@ -127,10 +127,14 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
         $geteld[$ean] = ($geteld[$ean] ?? 0) + (int) $item['artikel']['hoeveelheid'];
     }
 
+    // V2 stap 1c: de voorraad van deze kast, niet van de hele locatie.
     $systeem = [];
-    foreach (voorraadStatus() as $r) {
-        if ($r['locatie'] === $locatie) $systeem[(string) $r['ean']] = (int) $r['huidig'];
-    }
+    foreach (getTellingArtikelen($locatie, $kast) as $r) $systeem[(string) $r['ean']] = (int) $r['systeemAantal'];
+    $kastIdHier = plekBestaandeKastId($locatie, $kast);
+    $plekHier = function (string $ean) use ($locatie, $kastIdHier): ?array {
+        foreach (plekKastenVan($ean, $locatie) as $k) if ($kastIdHier !== null && $k['kastId'] === $kastIdHier) return $k;
+        return null;
+    };
 
     $regels = [];
     $logistiekBeheerd = [];
@@ -143,21 +147,24 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
             $logistiekBeheerd[] = ['ean' => $ean, 'naam' => $artikel['productnaam']];
             continue;
         }
-        $huidigeKast = inventarisatieHuidigeKast($artikel, $locatie);
-        $andereKast = $huidigeKast !== '' && $huidigeKast !== $kast;
+        $huidigeKast = inventarisatieHuidigeKast($artikel, $locatie); // de vaste kast
+        $plek = $plekHier($ean);
+        // Ligt het product op deze locatie al in een andere kast (en nog niet
+        // in deze)? Dan krijgt het deze kast erbij; wat hier ligt wordt uit
+        // die andere kast gehaald (v1.1.3). "Verhuizen": alleen nog hier.
+        $andereKast = $plek === null && $huidigeKast !== '' && $huidigeKast !== $kast;
         // Aanvullen: stond het product al in deze kast, dan komt de scan
-        // bovenop de bestaande voorraad (zie verwerkTelling()). Een product
-        // uit een andere kast wordt standaard ook bijgeteld (v1.0.75); de
-        // frontend rekent terug naar alleen 'bijgescand' bij "verhuizen".
-        $bijTellen = ($aanvullen && $huidigeKast === $kast) || $andereKast;
+        // bovenop de voorraad van deze kast (zie verwerkTelling()).
+        $bijTellen = $aanvullen && $plek !== null;
         $regels[] = [
             'ean' => $ean,
             'naam' => $artikel['productnaam'],
             'geteld' => $bijTellen ? max(0, $systeem[$ean] ?? 0) + $aantal : $aantal,
             'bijgescand' => $aantal,
             'opgeteld' => $bijTellen,
-            'huidigeMin' => inventarisatieHuidigeMin($artikel, $locatie),
-            'huidigeMax' => inventarisatieHuidigeMax($artikel, $locatie),
+            // Min/max van deze kast (0 als het product hier nog niet lag).
+            'huidigeMin' => $plek['min'] ?? 0,
+            'huidigeMax' => $plek['max'] ?? 0,
             'huidigeKast' => $huidigeKast,
             'andereKast' => $andereKast,
             'systeemVoorraad' => $systeem[$ean] ?? 0,
@@ -168,14 +175,15 @@ function inventarisatieVoorbeeld(string $locatie, ?string $kastlocatie, string $
     $nietAangetroffen = [];
     // Aanvullen: niet-gescande producten van de kast blijven ongemoeid.
     if (!$aanvullen) {
-        foreach ($artikelen as $ean => $artikel) {
+        foreach (array_keys($systeem) as $ean) {
             $ean = (string) $ean;
             if (isset($geteld[$ean])) continue;
-            if (artikelKastlocatie($artikel, $locatie) !== $kast) continue;
+            $artikel = $artikelen[$ean] ?? null;
+            if ($artikel === null || magazijnOnbeperktOp($ean, $locatie, (string) $artikel['besteltype'])) continue;
             $nietAangetroffen[] = [
                 'ean' => $ean,
                 'naam' => $artikel['productnaam'],
-                'huidigeMax' => inventarisatieHuidigeMax($artikel, $locatie),
+                'huidigeMax' => $plekHier($ean)['max'] ?? 0,
                 'systeemVoorraad' => $systeem[$ean] ?? 0,
             ];
         }
@@ -235,14 +243,12 @@ function verwerkInventarisatie(
     try {
         $artikelen = artikelenMap();
 
-        // Aanvullen: welke producten stonden VÓÓR deze ronde al in deze kast?
-        // Vastleggen vóór stap 1, die gescande producten naar deze kast zet.
+        // Aanvullen: welke producten lagen VÓÓR deze ronde al in deze kast?
+        // Hun voorraad in deze kast telt als al geteld (zie verwerkTelling()).
         $aanvulEans = null;
         if ($aanvullen) {
             $aanvulEans = [];
-            foreach ($artikelen as $ean => $artikel) {
-                if (artikelKastlocatie($artikel, $locatie) === $kast) $aanvulEans[(string) $ean] = true;
-            }
+            foreach (getTellingArtikelen($locatie, $kast) as $r) $aanvulEans[(string) $r['ean']] = true;
         }
 
         $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
@@ -253,49 +259,36 @@ function verwerkInventarisatie(
             $gescand[$ean] = true;
         }
 
-        // Gescande producten met een andere vaste kast (v1.0.75): bijtellen
-        // en de vaste kast terugzetten, tenzij "verhuizen" is aangevinkt.
-        $verhuisSet = array_fill_keys(array_map('strval', $verhuizen), true);
-        $vasteKast = []; // ean -> oorspronkelijke kast + max/min
+        // 1. "Verhuizen naar deze kast": het product ligt voortaan alleen
+        //    hier. Deze kast wordt de vaste kast; de andere kasten op deze
+        //    locatie vervallen en hun voorraad komt hierheen, waarna de
+        //    telling hieronder bepaalt wat er echt ligt.
         $verhuisd = 0;
-        foreach (array_keys($gescand) as $ean) {
+        foreach (array_map('strval', $verhuizen) as $ean) {
+            if (!isset($gescand[$ean])) continue;
+            zetKastPlek($ean, $locatie, $kast, null, null);
+            maakVasteKast($ean, $locatie, $kast);
+            foreach (plekKastenVan($ean, $locatie) as $k) {
+                if ($k['kast'] !== '' && mb_strtolower($k['kast']) !== mb_strtolower($kast)) verwijderKastPlek($ean, $locatie, $k['kast'], $gebruikerNaam);
+            }
+            $verhuisd++;
+        }
+
+        // 2. Niet-aangetroffen producten die niet meer in deze kast horen:
+        //    de kast vervalt voor hen, vóór de telling. Hun voorraad gaat naar
+        //    hun andere (vaste) kast en wordt dus niet als tekort geboekt.
+        $weggehaald = 0;
+        foreach ($weghalen as $ean) {
             $ean = (string) $ean;
-            $artikel = $artikelen[$ean] ?? null;
-            if ($artikel === null) continue;
-            $huidig = artikelKastlocatie($artikel, $locatie);
-            if ($huidig === '' || $huidig === $kast) continue;
-            if (isset($verhuisSet[$ean])) { $verhuisd++; continue; }
-            $vasteKast[$ean] = [
-                'kast' => $huidig,
-                'max' => inventarisatieHuidigeMax($artikel, $locatie),
-                'min' => inventarisatieHuidigeMin($artikel, $locatie),
-            ];
-            $aanvulEans ??= [];
-            $aanvulEans[$ean] = true;
+            if (isset($gescand[$ean])) continue;
+            $voor = count(plekKastenVan($ean, $locatie));
+            verwijderKastPlek($ean, $locatie, $kast, $gebruikerNaam);
+            if (count(plekKastenVan($ean, $locatie)) < $voor) $weggehaald++;
         }
 
-        // 1. Kastlocatie van de gescande (bekende) producten alvast op deze
-        //    kast zetten, zodat verwerkTelling() ze niet als "hoort in een
-        //    andere kast" overslaat en ze aan de systeemkant meetelt. Voor
-        //    producten in $vasteKast wordt dat in stap 4 teruggedraaid.
-        {
-            foreach (array_keys($gescand) as $ean) {
-                inventarisatieZet((string) $ean, $locatie, null, $kast);
-            }
-            // 2. Niet-aangetroffen producten waarvan de kast weg moet --
-            //    vóór de telling, dan blijft hun voorraad ongemoeid.
-            $weggehaald = 0;
-            foreach ($weghalen as $ean) {
-                $ean = (string) $ean;
-                $artikel = $artikelen[$ean] ?? null;
-                if ($artikel === null || isset($gescand[$ean])) continue;
-                if (artikelKastlocatie($artikel, $locatie) !== $kast) continue;
-                inventarisatieZet($ean, $locatie, null, null);
-                $weggehaald++;
-            }
-        }
-
-        // 3. Voorraad boeken via de gewone kastcontrole-logica.
+        // 3. Tellen: vergelijkt met de voorraad van deze kast. Producten uit
+        //    een andere kast worden daar weggehaald en krijgen deze kast
+        //    erbij (zie verwerkTelling()).
         $telling = verwerkTelling($locatie, $gs1RawBlock, $gebruikerNaam, $omschrijvingen, $kast, $lotInvoer,
             $aanvullen ? 'Inventarisatie (aanvullen)' : 'Inventarisatie', $aanvulEans);
         if (empty($telling['success'])) {
@@ -304,32 +297,29 @@ function verwerkInventarisatie(
             return $telling;
         }
 
-        // 4. Max (en kast, ook voor net aangemaakte artikelen) vastleggen.
+        // 4. Min/max van deze kast vastleggen (ook voor net aangemaakte
+        //    artikelen). Standaard max = wat hier geteld is; een min alleen
+        //    als die is ingevuld.
         $maxGezet = [];
         foreach ($telling['regels'] as $regel) {
             if ((int) $regel['geteld'] <= 0) continue;
-            // Aanvullen: alleen wat nu gescand is krijgt een nieuwe max/min;
-            // de rest van de kast blijft ongemoeid.
+            // Aanvullen: alleen wat nu gescand is krijgt een nieuwe max/min.
             if ($aanvullen && (int) ($regel['bijgescand'] ?? 0) <= 0) continue;
             $ean = (string) $regel['ean'];
-            $vast = $vasteKast[$ean] ?? null;
-            // Ook in een andere kast: standaard max/min = huidig + gescand.
-            $standaardMax = $vast !== null ? $vast['max'] + (int) ($regel['bijgescand'] ?? 0) : (int) $regel['geteld'];
-            $max = array_key_exists($ean, $maxPerEan) ? max(0, (int) $maxPerEan[$ean]) : $standaardMax;
+            $max = array_key_exists($ean, $maxPerEan) ? max(0, (int) $maxPerEan[$ean]) : (int) $regel['geteld'];
             $min = array_key_exists($ean, $minPerEan) && $minPerEan[$ean] !== null && $minPerEan[$ean] !== ''
                 ? max(0, (int) $minPerEan[$ean]) : null;
-            if ($min === null && $vast !== null) $min = min($max, $vast['min'] + (int) ($regel['bijgescand'] ?? 0));
-            inventarisatieZet($ean, $locatie, $max, $vast !== null ? $vast['kast'] : $kast, $min);
-            $maxGezet[] = ['ean' => $ean, 'naam' => $regel['naam'], 'max' => $max, 'min' => $min, 'vasteKast' => $vast['kast'] ?? null];
+            if ($min !== null && $min > $max) throw new RuntimeException($regel['naam'] . ': de min mag niet hoger zijn dan de max');
+            $huidigeMin = 0;
+            foreach (plekKastenVan($ean, $locatie) as $k) if (mb_strtolower($k['kast']) === mb_strtolower($kast)) $huidigeMin = $k['min'];
+            zetKastPlek($ean, $locatie, $kast, $min ?? min($huidigeMin, $max), $max);
+            $maxGezet[] = ['ean' => $ean, 'naam' => $regel['naam'], 'max' => $max, 'min' => $min, 'vasteKast' => inventarisatieHuidigeKast(['ean' => $ean], $locatie)];
         }
-        // Vangnet: vaste kast terugzetten voor producten zonder regel.
-        foreach ($vasteKast as $ean => $vast) {
-            if (!in_array((string) $ean, array_column($maxGezet, 'ean'), true)) inventarisatieZet((string) $ean, $locatie, null, $vast['kast']);
-        }
+        $vasteKast = [];
 
         $details = 'Locatie ' . $locatie . ', kast ' . $kast . ($aanvullen ? ' (aanvullen)' : '')
             . ': ' . count($maxGezet) . ' product(en) max/kastlocatie gezet'
-            . ($vasteKast ? ', ' . count($vasteKast) . ' bijgeteld bij hun vaste kast' : '')
+            . (!empty($telling['verplaatst']) ? ', ' . count($telling['verplaatst']) . ' uit een andere kast hierheen verplaatst' : '')
             . ($verhuisd ? ', ' . $verhuisd . ' verhuisd naar deze kast' : '')
             . (!empty($weggehaald) ? ', ' . $weggehaald . ' kastlocatie(s) weggehaald' : '')
             . ', ' . $telling['verwerkt'] . ' voorraadcorrectie(s).';

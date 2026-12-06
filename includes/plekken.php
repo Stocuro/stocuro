@@ -6,17 +6,20 @@
  * Alle code leest en schrijft deze gegevens via de functies in dit
  * bestand. Alleen dit bestand weet hoe ze opgeslagen zijn.
  *
- * Opslag (stap 1b, migratie 057):
- *   - product_plek: één rij per product per locatie (ean, locatie_sleutel,
- *     kast_id, min_aantal, max_aantal);
+ * Opslag (stap 1b/1c, migraties 057-059):
+ *   - product_plek: per product per locatie één rij per kast (ean,
+ *     locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal). Eén kast
+ *     is de vaste kast; de min/max van de locatie is de optelsom;
  *   - kasten: elke kast is een rij (locatie_sleutel, naam), ook als er
  *     (nog) niets in ligt.
  * Een locatie heet hier bij zijn vaste sleutel (locatieSleutel(): 'ik',
  * 'hybok', 'kar', 'berging' of 'extra_<id>'), die een hernoeming overleeft.
  *
- * Overgangsfase: elke schrijfactie wordt daarnaast nog in de V1-opslag
- * bijgehouden (kolommen min_/max_/locatie_<slot> op artikelen en de tabel
- * artikel_locatie_extra), zodat terugdraaien naar v1.1.0 kan. Gelezen wordt
+ * Voorraad per kast: transactielog.kast_id (migratie 058).
+ *
+ * Overgangsfase: na elke schrijfactie wordt de V1-opslag nog bijgewerkt
+ * met de optelsom per locatie en de vaste kast (kolommen min_/max_/
+ * locatie_<slot> op artikelen en de tabel artikel_locatie_extra). Gelezen wordt
  * alleen nog uit product_plek. In stap 1e verdwijnt de V1-opslag.
  * tests/plekken_test.php controleert dat beide gelijk blijven.
  *
@@ -41,8 +44,11 @@ const PLEK_LEEG = ['min' => 0, 'max' => 0, 'kast' => ''];
 
 /**
  * Alle plekken, per request één keer geladen:
- * [ean][locatie_sleutel] => ['min' => int, 'max' => int, 'kast' => string].
- * $vernieuw = true leegt de cache (zetPlek() en plekHernoemKast() doen dat zelf).
+ * [ean][locatie_sleutel] => [
+ *   'min' => som, 'max' => som, 'kast' => naam vaste kast, 'kastId' => id vaste kast,
+ *   'kasten' => list<['kastId' => ?int, 'kast' => string, 'min' => int, 'max' => int, 'vast' => bool]>
+ * ]
+ * $vernieuw = true leegt de cache (alle schrijffuncties hier doen dat zelf).
  */
 function plekCache(bool $vernieuw = false): array {
     static $cache = null;
@@ -53,12 +59,20 @@ function plekCache(bool $vernieuw = false): array {
     if ($cache === null) {
         $cache = [];
         $rows = db()->query(
-            'SELECT p.ean, p.locatie_sleutel, p.min_aantal, p.max_aantal, p.kast_id, k.naam AS kast
-             FROM product_plek p LEFT JOIN kasten k ON k.id = p.kast_id'
+            'SELECT p.ean, p.locatie_sleutel, p.min_aantal, p.max_aantal, p.kast_id, p.is_vast, k.naam AS kast
+             FROM product_plek p LEFT JOIN kasten k ON k.id = p.kast_id
+             ORDER BY p.is_vast DESC, k.naam'
         )->fetchAll();
         foreach ($rows as $r) {
-            $cache[$r['ean']][$r['locatie_sleutel']] = ['min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'kast' => (string) ($r['kast'] ?? ''),
-                'kastId' => $r['kast_id'] !== null ? (int) $r['kast_id'] : null];
+            $e = &$cache[$r['ean']][$r['locatie_sleutel']];
+            $e ??= ['min' => 0, 'max' => 0, 'kast' => '', 'kastId' => null, 'kasten' => []];
+            $kast = ['kastId' => $r['kast_id'] !== null ? (int) $r['kast_id'] : null, 'kast' => (string) ($r['kast'] ?? ''),
+                'min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'vast' => (bool) $r['is_vast']];
+            $e['kasten'][] = $kast;
+            $e['min'] += $kast['min'];
+            $e['max'] += $kast['max'];
+            if ($kast['vast'] && $e['kastId'] === null && $e['kast'] === '') { $e['kast'] = $kast['kast']; $e['kastId'] = $kast['kastId']; }
+            unset($e);
         }
     }
     return $cache;
@@ -262,8 +276,9 @@ function plekAlleKastNamen(): array {
 
 /**
  * Hernoemt een kast op een locatie. Bestaat de nieuwe naam daar al, dan
- * worden de twee kasten samengevoegd. Geeft het aantal producten terug
- * dat in de kast lag. (Teldatums in kast_tellingen: zie hernoemKast().)
+ * worden de twee kasten samengevoegd: plekken (min/max opgeteld) en
+ * voorraad gaan mee. Geeft het aantal producten terug dat in de kast lag.
+ * (Teldatums in kast_tellingen: zie hernoemKast().)
  */
 function plekHernoemKast(string $locatie, string $oud, string $nieuw): int {
     $sleutel = plekSleutel($locatie);
@@ -274,23 +289,32 @@ function plekHernoemKast(string $locatie, string $oud, string $nieuw): int {
     $oudId = $zoek->fetchColumn();
     if ($oudId === false) return 0;
     $oudId = (int) $oudId;
-    $tel = $pdo->prepare('SELECT COUNT(*) FROM product_plek WHERE kast_id = :k');
-    $tel->execute([':k' => $oudId]);
-    $aantal = (int) $tel->fetchColumn();
+    $st = $pdo->prepare('SELECT DISTINCT ean FROM product_plek WHERE kast_id = :k');
+    $st->execute([':k' => $oudId]);
+    $eans = array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
 
     $zoek->execute([':s' => $sleutel, ':n' => $nieuw]);
     $nieuwId = $zoek->fetchColumn();
     if ($nieuwId !== false && (int) $nieuwId !== $oudId) {
-        // Samenvoegen.
-        $pdo->prepare('UPDATE product_plek SET kast_id = :nieuw WHERE kast_id = :oud')->execute([':nieuw' => (int) $nieuwId, ':oud' => $oudId]);
+        $nieuwId = (int) $nieuwId;
+        // Samenvoegen. Producten met een plek in beide kasten: optellen.
+        foreach ($pdo->query("SELECT o.id AS oid, n.id AS nid, o.min_aantal + n.min_aantal AS mi, o.max_aantal + n.max_aantal AS ma, GREATEST(o.is_vast, n.is_vast) AS v
+                              FROM product_plek o JOIN product_plek n ON n.ean = o.ean AND n.locatie_sleutel = o.locatie_sleutel AND n.kast_id = $nieuwId
+                              WHERE o.kast_id = $oudId")->fetchAll() as $r) {
+            $pdo->prepare('UPDATE product_plek SET min_aantal = :mi, max_aantal = :ma, is_vast = :v WHERE id = :id')
+                ->execute([':mi' => $r['mi'], ':ma' => $r['ma'], ':v' => $r['v'], ':id' => $r['nid']]);
+            $pdo->prepare('DELETE FROM product_plek WHERE id = :id')->execute([':id' => $r['oid']]);
+        }
+        $pdo->prepare('UPDATE product_plek SET kast_id = :nieuw WHERE kast_id = :oud')->execute([':nieuw' => $nieuwId, ':oud' => $oudId]);
+        // De voorraad ligt nu in de samengevoegde kast.
+        $pdo->prepare('UPDATE transactielog SET kast_id = :nieuw WHERE kast_id = :oud')->execute([':nieuw' => $nieuwId, ':oud' => $oudId]);
         $pdo->prepare('DELETE FROM kasten WHERE id = :id')->execute([':id' => $oudId]);
     } else {
         $pdo->prepare('UPDATE kasten SET naam = :n WHERE id = :id')->execute([':n' => $nieuw, ':id' => $oudId]);
     }
-
-    plekV1HernoemKast($locatie, $oud, $nieuw);
     plekCache(true);
-    return $aantal;
+    foreach ($eans as $ean) plekV1Schrijf($ean, $locatie);
+    return count($eans);
 }
 
 // ---------------------------------------------------------------------
@@ -331,6 +355,98 @@ function plekVoorraadPerKast(string $ean, string $locatie, bool $perLot = false,
 }
 
 /**
+ * De kasten van een product op een locatie, vaste kast eerst, met de
+ * voorraad per kast.
+ * @return list<array{kastId:?int, kast:string, min:int, max:int, vast:bool, voorraad:int}>
+ */
+function plekKastenVan(string $ean, string $locatie): array {
+    $sleutel = plekSleutel($locatie);
+    if ($sleutel === null) return [];
+    $voorraad = plekVoorraadPerKast($ean, $locatie);
+    $uit = [];
+    foreach (plekCache()[$ean][$sleutel]['kasten'] ?? [] as $k) {
+        $uit[] = $k + ['voorraad' => $voorraad[$k['kastId'] ?? 0] ?? 0];
+    }
+    return $uit;
+}
+
+/** In hoeveel kasten ligt een product op een locatie (zonder databasevraag). */
+function plekAantalKasten(string $ean, string $locatie): int {
+    $sleutel = plekSleutel($locatie);
+    return $sleutel === null ? 0 : count(plekCache()[$ean][$sleutel]['kasten'] ?? []);
+}
+
+/** Id van een bestaande kast op een locatie, of null. */
+function plekBestaandeKastId(string $locatie, string $kast): ?int {
+    $sleutel = plekSleutel($locatie);
+    if ($sleutel === null) return null;
+    $st = db()->prepare('SELECT id FROM kasten WHERE locatie_sleutel = :s AND naam = :n');
+    $st->execute([':s' => $sleutel, ':n' => $kast]);
+    $id = $st->fetchColumn();
+    return $id === false ? null : (int) $id;
+}
+
+/**
+ * Voorraad in één kast per product en lot (alleen regels die niet op 0 staan).
+ * @return list<array{ean:string, lot:?string, vervaldatum_sql:?string, huidig:int}>
+ */
+function plekKastVoorraadPerLot(string $locatie, string $kast): array {
+    $kastId = plekBestaandeKastId($locatie, $kast);
+    if ($kastId === null) return [];
+    $in = sqlInList(TRANSACTIETYPES_INKOMEND);
+    $uit = sqlInList(TRANSACTIETYPES_UITGAAND);
+    $st = db()->prepare(
+        "SELECT ean, lot, vervaldatum,
+                SUM(CASE WHEN transactietype IN ($in) THEN hoeveelheid ELSE 0 END)
+                - SUM(CASE WHEN transactietype IN ($uit) THEN hoeveelheid ELSE 0 END) AS huidig
+         FROM transactielog WHERE kast_id = :k AND locatie = :loc
+         GROUP BY ean, lot, vervaldatum HAVING huidig <> 0"
+    );
+    $st->execute([':k' => $kastId, ':loc' => $locatie]);
+    return array_map(fn($r) => ['ean' => (string) $r['ean'], 'lot' => $r['lot'], 'vervaldatum_sql' => $r['vervaldatum'], 'huidig' => (int) $r['huidig']], $st->fetchAll());
+}
+
+/**
+ * Verplaatst voorraad binnen een locatie van de ene kast naar de andere
+ * (per lot een "Verplaatsing uit" en een "Verplaatsing in" in één batch).
+ * $aantalPerLot: null = alle positieve voorraad; anders [lotsleutel => max
+ * aantal] met lotsleutel = lot . '|' . vervaldatum. Geeft het aantal stuks terug.
+ */
+function plekVerplaatsVoorraad(string $ean, string $locatie, ?int $vanKastId, ?int $naarKastId, string $opmerking, ?string $door = null, ?array $aantalPerLot = null): int {
+    if ($vanKastId === $naarKastId) return 0;
+    require_once __DIR__ . '/transacties.php';
+    $in = sqlInList(TRANSACTIETYPES_INKOMEND);
+    $uit = sqlInList(TRANSACTIETYPES_UITGAAND);
+    $st = db()->prepare(
+        "SELECT lot, vervaldatum, MAX(productnaam) AS naam, MAX(prijs_op_moment) AS prijs,
+                SUM(CASE WHEN transactietype IN ($in) THEN hoeveelheid ELSE 0 END)
+                - SUM(CASE WHEN transactietype IN ($uit) THEN hoeveelheid ELSE 0 END) AS huidig
+         FROM transactielog WHERE ean = :ean AND locatie = :loc AND kast_id <=> :kast
+         GROUP BY lot, vervaldatum HAVING huidig > 0"
+    );
+    $st->execute([':ean' => $ean, ':loc' => $locatie, ':kast' => $vanKastId]);
+    $rijen = $st->fetchAll();
+    if (!$rijen) return 0;
+    $naamSt = db()->prepare('SELECT productnaam, prijs FROM artikelen WHERE ean = :ean');
+    $naamSt->execute([':ean' => $ean]);
+    $artikel = $naamSt->fetch() ?: ['productnaam' => '', 'prijs' => 0];
+    $t = date('Y-m-d H:i:s');
+    $batch = nieuweBatchId();
+    $totaal = 0;
+    foreach ($rijen as $r) {
+        $aantal = (int) $r['huidig'];
+        if ($aantalPerLot !== null) $aantal = min($aantal, (int) ($aantalPerLot[$r['lot'] . '|' . $r['vervaldatum']] ?? 0));
+        if ($aantal <= 0) continue;
+        foreach ([['Verplaatsing uit', $vanKastId], ['Verplaatsing in', $naarKastId]] as [$type, $kast]) {
+            insertTransactieRegel($t, $ean, $r['lot'], $r['vervaldatum'], $locatie, $type, $aantal, (float) $artikel['prijs'],
+                null, null, $opmerking, null, (string) $artikel['productnaam'], $door, $batch, $kast);
+        }
+        $totaal += $aantal;
+    }
+    return $totaal;
+}
+
+/**
  * Over welke kast(en) wordt een boeking verdeeld?
  *   - Inkomend (ontvangst, verplaatsing in, telling: overschot): de vaste kast.
  *   - Uitgaand (verbruik, verplaatsing uit, retour, telling: tekort,
@@ -344,6 +460,7 @@ function plekVoorraadPerKast(string $ean, string $locatie, bool $perLot = false,
 function plekKastenVoorBoeking(string $ean, string $locatie, ?string $lot, ?string $vervaldatum, string $type, int $aantal): array {
     $vast = plekVasteKastId($ean, $locatie);
     $uitgaand = in_array($type, TRANSACTIETYPES_UITGAAND, true);
+    if (in_array($type, ['Ontvangst', 'Verplaatsing in'], true)) return plekVerdeelInkomend($ean, $locatie, $vast, $aantal);
     if (!$uitgaand && $type !== 'Correctie: negatieve voorraad') return [[$vast, $aantal]];
 
     $perKast = plekVoorraadPerKast($ean, $locatie, true, $lot, $vervaldatum);
@@ -377,6 +494,30 @@ function plekKastenVoorBoeking(string $ean, string $locatie, ?string $lot, ?stri
     return $verdeling;
 }
 
+/**
+ * Inkomende voorraad (ontvangst, bijvullen) over de kasten verdelen naar
+ * wat er per kast ontbreekt tot de max; eerst de vaste kast. Wat over is
+ * (of als er niets ontbreekt) gaat naar de vaste kast.
+ * @return list<array{0:?int, 1:int}>
+ */
+function plekVerdeelInkomend(string $ean, string $locatie, ?int $vast, int $aantal): array {
+    $kasten = plekKastenVan($ean, $locatie);
+    if (count($kasten) < 2) return [[$vast, $aantal]];
+    $verdeling = [];
+    $rest = $aantal;
+    foreach ($kasten as $k) { // vaste kast staat vooraan
+        $tekort = $k['max'] - max(0, $k['voorraad']);
+        if ($tekort <= 0 || $rest <= 0) continue;
+        $deel = min($rest, $tekort);
+        $verdeling[$k['kastId'] ?? 0] = $deel;
+        $rest -= $deel;
+    }
+    if ($rest > 0) $verdeling[$vast ?? 0] = ($verdeling[$vast ?? 0] ?? 0) + $rest;
+    $uit = [];
+    foreach ($verdeling as $kast => $n) $uit[] = [$kast ?: null, $n];
+    return $uit;
+}
+
 // ---------------------------------------------------------------------
 // Schrijven
 // ---------------------------------------------------------------------
@@ -392,28 +533,170 @@ function plekFout(string $ean, string $locatie, ?int $min, ?int $max): ?string {
 }
 
 /**
- * Schrijft min, max en/of vaste kast voor één product op één locatie.
- * $min/$max === null laat die ongemoeid; $kast === false laat de kast
- * ongemoeid, null/'' maakt hem leeg. Negatieve getallen worden 0.
- * Roep eerst plekFout() aan: de database weigert min > max (CHECK).
+ * Schrijft min, max en/of vaste kast voor één product op één locatie (het
+ * niveau van het bewerkformulier en de inventarisatie).
+ *   - $kast === false: vaste kast ongemoeid. Een kastnaam: die wordt de
+ *     vaste kast. Had het product die kast nog niet, dan verhuist de oude
+ *     vaste kast (met zijn voorraad) naar de nieuwe. null/'': de vaste kast
+ *     vervalt (de voorraad blijft op de locatie, zonder kast).
+ *   - $min/$max === null: ongemoeid. Ligt het product in meerdere kasten,
+ *     dan gaat het verschil naar de vaste kast (de andere kasten houden hun
+ *     eigen min/max; zie zetKastPlek() om een kast los te zetten).
+ * Negatieve getallen worden 0. Roep eerst plekFout() aan: de database
+ * weigert per kast een min boven de max.
  */
-function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null|false $kast): void {
+function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null|false $kast, ?string $door = null): void {
     $sleutel = plekSleutel($locatie);
     if ($sleutel === null) throw new RuntimeException('Onbekende locatie');
-    $huidig = plekCache()[$ean][$sleutel] ?? PLEK_LEEG;
-    $nieuwMin = $min !== null ? max(0, $min) : $huidig['min'];
-    $nieuwMax = $max !== null ? max(0, $max) : $huidig['max'];
-    $nieuweKast = $kast === false ? $huidig['kast'] : trim((string) $kast);
-    $kastId = $nieuweKast !== '' ? plekKastId($sleutel, $nieuweKast) : null;
+    $pdo = db();
 
-    db()->prepare(
-        'INSERT INTO product_plek (ean, locatie_sleutel, kast_id, min_aantal, max_aantal)
-         VALUES (:ean, :s, :kast, :min, :max)
-         ON DUPLICATE KEY UPDATE kast_id = VALUES(kast_id), min_aantal = VALUES(min_aantal), max_aantal = VALUES(max_aantal)'
-    )->execute([':ean' => $ean, ':s' => $sleutel, ':kast' => $kastId, ':min' => $nieuwMin, ':max' => $nieuwMax]);
+    if ($kast !== false) {
+        $naam = trim((string) $kast);
+        $huidig = plekCache()[$ean][$sleutel] ?? null;
+        $vasteRij = null;
+        foreach ($huidig['kasten'] ?? [] as $k) if ($k['vast']) { $vasteRij = $k; break; }
+        if ($naam === '') {
+            // Geen vaste kast meer: de vaste plek wordt "zonder kast".
+            if ($vasteRij !== null && $vasteRij['kastId'] !== null) {
+                plekVerplaatsVoorraad($ean, $locatie, $vasteRij['kastId'], null, "Kast \"{$vasteRij['kast']}\" vervallen", $door);
+                plekVoegSamen($ean, $sleutel, $vasteRij['kastId'], null);
+            }
+        } else {
+            $nieuwId = plekKastId($sleutel, $naam);
+            $heeftAl = false;
+            foreach ($huidig['kasten'] ?? [] as $k) if ($k['kastId'] === $nieuwId) $heeftAl = true;
+            if ($heeftAl) {
+                plekMaakVast($ean, $sleutel, $nieuwId);
+            } elseif ($vasteRij !== null) {
+                // Verhuizen: de vaste plek gaat met voorraad en al naar de nieuwe kast.
+                plekVerplaatsVoorraad($ean, $locatie, $vasteRij['kastId'], $nieuwId,
+                    'Kast gewijzigd: ' . ($vasteRij['kast'] !== '' ? $vasteRij['kast'] : 'zonder kast') . " → $naam", $door);
+                plekVoegSamen($ean, $sleutel, $vasteRij['kastId'], $nieuwId);
+            } else {
+                $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast) VALUES (:e, :s, :k, 1)')
+                    ->execute([':e' => $ean, ':s' => $sleutel, ':k' => $nieuwId]);
+            }
+        }
+        plekCache(true);
+    }
 
-    plekV1Zet($ean, $locatie, $min, $max, $kast);
+    if ($min !== null || $max !== null) {
+        $huidig = plekCache()[$ean][$sleutel] ?? null;
+        if ($huidig === null) {
+            $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal) VALUES (:e, :s, NULL, 1, :mi, :ma)')
+                ->execute([':e' => $ean, ':s' => $sleutel, ':mi' => max(0, (int) $min), ':ma' => max(0, (int) $max)]);
+        } else {
+            $vasteRij = null;
+            $overigMin = 0; $overigMax = 0;
+            foreach ($huidig['kasten'] as $k) {
+                if ($vasteRij === null && $k['vast']) { $vasteRij = $k; continue; }
+                $overigMin += $k['min']; $overigMax += $k['max'];
+            }
+            $vasteRij ??= $huidig['kasten'][0];
+            $nieuwMin = $min !== null ? max(0, max(0, $min) - $overigMin) : $vasteRij['min'];
+            $nieuwMax = $max !== null ? max(0, max(0, $max) - $overigMax) : $vasteRij['max'];
+            $pdo->prepare('UPDATE product_plek SET min_aantal = :mi, max_aantal = :ma WHERE ean = :e AND locatie_sleutel = :s AND kast_id <=> :k')
+                ->execute([':mi' => $nieuwMin, ':ma' => $nieuwMax, ':e' => $ean, ':s' => $sleutel, ':k' => $vasteRij['kastId']]);
+        }
+        plekCache(true);
+    }
+    plekV1Schrijf($ean, $locatie);
+}
+
+/**
+ * Min/max van één kast van een product zetten; maakt de plek aan als het
+ * product nog niet in die kast lag (geen vaste kast, tenzij het product op
+ * deze locatie nog nergens lag). null = ongemoeid.
+ */
+function zetKastPlek(string $ean, string $locatie, string $kast, ?int $min, ?int $max): void {
+    $sleutel = plekSleutel($locatie);
+    if ($sleutel === null) throw new RuntimeException('Onbekende locatie');
+    $kast = trim($kast);
+    if ($kast === '') throw new RuntimeException('Kies een kast');
+    $kastId = plekKastId($sleutel, $kast);
+    $pdo = db();
+    $bestaand = null;
+    foreach (plekCache()[$ean][$sleutel]['kasten'] ?? [] as $k) if ($k['kastId'] === $kastId) $bestaand = $k;
+    if ($bestaand === null) {
+        $eerste = empty(plekCache()[$ean][$sleutel]['kasten']);
+        $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal) VALUES (:e, :s, :k, :v, :mi, :ma)')
+            ->execute([':e' => $ean, ':s' => $sleutel, ':k' => $kastId, ':v' => $eerste ? 1 : 0, ':mi' => max(0, (int) $min), ':ma' => max(0, (int) $max)]);
+    } elseif ($min !== null || $max !== null) {
+        $pdo->prepare('UPDATE product_plek SET min_aantal = :mi, max_aantal = :ma WHERE ean = :e AND locatie_sleutel = :s AND kast_id = :k')
+            ->execute([':mi' => $min !== null ? max(0, $min) : $bestaand['min'], ':ma' => $max !== null ? max(0, $max) : $bestaand['max'],
+                ':e' => $ean, ':s' => $sleutel, ':k' => $kastId]);
+    }
     plekCache(true);
+    plekV1Schrijf($ean, $locatie);
+}
+
+/** Klopt min <= max voor één kast? Geeft een foutmelding of null. */
+function kastPlekFout(string $ean, string $locatie, string $kast, ?int $min, ?int $max): ?string {
+    $huidig = ['min' => 0, 'max' => 0];
+    foreach (plekKastenVan($ean, $locatie) as $k) if (mb_strtolower($k['kast']) === mb_strtolower(trim($kast))) $huidig = $k;
+    return minMaxFout($locatie . ' – ' . $kast, $min ?? $huidig['min'], $max ?? $huidig['max']);
+}
+
+/** Maak een kast de vaste kast van een product op een locatie (de plek moet bestaan). */
+function maakVasteKast(string $ean, string $locatie, string $kast): void {
+    $sleutel = plekSleutel($locatie);
+    $kastId = plekBestaandeKastId($locatie, $kast);
+    if ($sleutel === null || $kastId === null) throw new RuntimeException('Onbekende kast');
+    plekMaakVast($ean, $sleutel, $kastId);
+    plekCache(true);
+    plekV1Schrijf($ean, $locatie);
+}
+
+/**
+ * Haal een kast weg bij een product. Ligt er nog voorraad, dan gaat die
+ * naar de vaste kast (of, als dit de vaste kast was, naar de volgende
+ * kast; zonder andere kast blijft hij op de locatie zonder kast).
+ */
+function verwijderKastPlek(string $ean, string $locatie, string $kast, ?string $door = null): void {
+    $sleutel = plekSleutel($locatie);
+    $kastId = plekBestaandeKastId($locatie, $kast);
+    if ($sleutel === null || $kastId === null) return;
+    $kasten = plekCache()[$ean][$sleutel]['kasten'] ?? [];
+    $deze = null; $andere = [];
+    foreach ($kasten as $k) { if ($k['kastId'] === $kastId) $deze = $k; else $andere[] = $k; }
+    if ($deze === null) return;
+    $doel = null;
+    foreach ($andere as $k) if ($k['vast']) $doel = $k;
+    $doel ??= $andere[0] ?? null;
+    plekVerplaatsVoorraad($ean, $locatie, $kastId, $doel['kastId'] ?? null, "Kast \"$kast\" vervallen voor dit product", $door);
+    db()->prepare('DELETE FROM product_plek WHERE ean = :e AND locatie_sleutel = :s AND kast_id = :k')->execute([':e' => $ean, ':s' => $sleutel, ':k' => $kastId]);
+    if ($deze['vast'] && $doel !== null) plekMaakVast($ean, $sleutel, $doel['kastId']);
+    plekCache(true);
+    plekV1Schrijf($ean, $locatie);
+}
+
+/** is_vast op precies deze plek (kast_id, null = zonder kast). */
+function plekMaakVast(string $ean, string $sleutel, ?int $kastId): void {
+    db()->prepare('UPDATE product_plek SET is_vast = (kast_id <=> :k) WHERE ean = :e AND locatie_sleutel = :s')
+        ->execute([':k' => $kastId, ':e' => $ean, ':s' => $sleutel]);
+}
+
+/**
+ * Zet de plek van kast $van om naar kast $naar (null = zonder kast). Had
+ * het product al een plek in $naar, dan worden ze samengevoegd (min/max
+ * opgeteld, vast als een van beide vast was).
+ */
+function plekVoegSamen(string $ean, string $sleutel, ?int $van, ?int $naar): void {
+    $pdo = db();
+    $st = $pdo->prepare('SELECT id, min_aantal, max_aantal, is_vast FROM product_plek WHERE ean = :e AND locatie_sleutel = :s AND kast_id <=> :k');
+    $st->execute([':e' => $ean, ':s' => $sleutel, ':k' => $van]);
+    $bron = $st->fetch();
+    if (!$bron) return;
+    $st->execute([':e' => $ean, ':s' => $sleutel, ':k' => $naar]);
+    $doel = $st->fetch();
+    if ($doel) {
+        $pdo->prepare('UPDATE product_plek SET min_aantal = :mi, max_aantal = :ma, is_vast = :v WHERE id = :id')->execute([
+            ':mi' => (int) $bron['min_aantal'] + (int) $doel['min_aantal'], ':ma' => (int) $bron['max_aantal'] + (int) $doel['max_aantal'],
+            ':v' => max((int) $bron['is_vast'], (int) $doel['is_vast']), ':id' => $doel['id']]);
+        $pdo->prepare('DELETE FROM product_plek WHERE id = :id')->execute([':id' => $bron['id']]);
+    } else {
+        $pdo->prepare('UPDATE product_plek SET kast_id = :k WHERE id = :id')->execute([':k' => $naar, ':id' => $bron['id']]);
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -451,47 +734,28 @@ function plekVeldSleutel(string $soort, string $locatie): ?string {
 // V1-opslag, alleen nog bijgeschreven in de overgangsfase (weg in stap 1e)
 // ---------------------------------------------------------------------
 
-/** Schrijft dezelfde wijziging als zetPlek() in de V1-kolommen/artikel_locatie_extra. */
-function plekV1Zet(string $ean, string $locatie, ?int $min, ?int $max, string|null|false $kast): void {
+/**
+ * Zet de V1-opslag voor één product op één locatie gelijk aan de plekken:
+ * de optelsom van min en max en de naam van de vaste kast.
+ */
+function plekV1Schrijf(string $ean, string $locatie): void {
+    $p = plekVanEan($ean, $locatie);
+    $kast = $p['kast'] !== '' ? $p['kast'] : null;
     $slot = locatieSlotVoorNaam($locatie);
     if ($slot === null) {
         $id = locatieExtraIdVoorNaam($locatie);
         if ($id === null) return;
-        $st = db()->prepare('SELECT max_aantal, kastlocatie FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc');
-        $st->execute([':ean' => $ean, ':loc' => $id]);
-        $huidig = $st->fetch(PDO::FETCH_ASSOC) ?: ['max_aantal' => 0, 'kastlocatie' => null];
-        $nieuweKast = $kast === false ? (($huidig['kastlocatie'] ?? '') !== '' ? $huidig['kastlocatie'] : null) : (($kast ?? '') !== '' ? $kast : null);
+        $bestaat = db()->prepare('SELECT COUNT(*) FROM artikel_locatie_extra WHERE ean = :ean AND locatie_extra_id = :loc');
+        $bestaat->execute([':ean' => $ean, ':loc' => $id]);
+        if ((int) $bestaat->fetchColumn() === 0 && $p == PLEK_LEEG) return;
         db()->prepare(
             'INSERT INTO artikel_locatie_extra (ean, locatie_extra_id, min_aantal, max_aantal, kastlocatie)
-             VALUES (:ean, :loc, :min, :max, :kastlocatie)
-             ON DUPLICATE KEY UPDATE max_aantal = VALUES(max_aantal), kastlocatie = VALUES(kastlocatie)'
-             . ($min !== null ? ', min_aantal = VALUES(min_aantal)' : '')
-        )->execute([
-            ':ean' => $ean, ':loc' => $id, ':min' => max(0, (int) $min),
-            ':max' => max(0, $max ?? (int) $huidig['max_aantal']), ':kastlocatie' => $nieuweKast,
-        ]);
+             VALUES (:ean, :loc, :min, :max, :kast)
+             ON DUPLICATE KEY UPDATE min_aantal = VALUES(min_aantal), max_aantal = VALUES(max_aantal), kastlocatie = VALUES(kastlocatie)'
+        )->execute([':ean' => $ean, ':loc' => $id, ':min' => $p['min'], ':max' => $p['max'], ':kast' => $kast]);
         return;
     }
     if (!in_array($slot, PLEK_VASTE_SLOTS, true)) return;
-    $sets = [];
-    $params = [':ean' => $ean];
-    if ($max !== null) { $sets[] = 'max_' . $slot . ' = :max'; $params[':max'] = max(0, $max); }
-    if ($min !== null) { $sets[] = 'min_' . $slot . ' = :min'; $params[':min'] = max(0, $min); }
-    if ($kast !== false) { $sets[] = 'locatie_' . $slot . ' = :kast'; $params[':kast'] = ($kast ?? '') !== '' ? $kast : null; }
-    if (!$sets) return;
-    db()->prepare('UPDATE artikelen SET ' . implode(', ', $sets) . ' WHERE ean = :ean')->execute($params);
-}
-
-/** Kast hernoemen in de V1-kolommen/artikel_locatie_extra. */
-function plekV1HernoemKast(string $locatie, string $oud, string $nieuw): void {
-    $slot = locatieSlotVoorNaam($locatie);
-    if ($slot !== null) {
-        if (!in_array($slot, PLEK_VASTE_SLOTS, true)) return;
-        db()->prepare("UPDATE artikelen SET locatie_$slot = :nieuw WHERE locatie_$slot = :oud")->execute([':nieuw' => $nieuw, ':oud' => $oud]);
-        return;
-    }
-    $id = locatieExtraIdVoorNaam($locatie);
-    if ($id === null) return;
-    db()->prepare('UPDATE artikel_locatie_extra SET kastlocatie = :nieuw WHERE locatie_extra_id = :loc AND kastlocatie = :oud')
-        ->execute([':nieuw' => $nieuw, ':oud' => $oud, ':loc' => $id]);
+    db()->prepare("UPDATE artikelen SET min_$slot = :min, max_$slot = :max, locatie_$slot = :kast WHERE ean = :ean")
+        ->execute([':min' => $p['min'], ':max' => $p['max'], ':kast' => $kast, ':ean' => $ean]);
 }

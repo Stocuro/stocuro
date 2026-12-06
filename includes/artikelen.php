@@ -945,6 +945,8 @@ function getProductDetail(string $ean): array {
             'locatie' => $row['locatie'], 'huidig' => $row['huidig'], 'min' => $row['min'],
             'max' => $row['max'], 'status' => $row['voorraadStatus'],
             'kastlocatie' => $row['kastlocatie'], 'waarde' => $row['waarde'],
+            // V2 stap 1c: de kasten op deze locatie, met eigen voorraad en min/max.
+            'kasten' => plekKastenVan((string) $result['ean'], (string) $row['locatie']),
             // Kamer-min is optioneel (v1.0.43): de frontend toont een
             // kamer-min van 0 als "-", en vergelijkt het advies voor kamers
             // alleen op de max (het advies rekent daar geen min uit).

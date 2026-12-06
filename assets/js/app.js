@@ -456,6 +456,20 @@ const TRANSLATIONS = {
     tlPlankHint: 'Shelf count: scan everything on this shelf (one scan per item). Only the products you scan are compared; the rest of the cabinet is left alone. Is a product completely gone? Use Recount on the product page.',
     tlNogEenPlank: 'Another shelf',
     tlNaarTaken: 'To Tasks',
+    tlVerplaatstTitel: 'Moved here from another cabinet',
+    tlVerplaatstHint: 'These products were here, but Stocuro had them in another cabinet. They were counted and moved here from that cabinet; the product now has this cabinet as well.',
+    tlZonderKast: 'no cabinet',
+    lcOokElders: 'also in {n} other cabinet(s); total here {totaal}',
+    pkVast: 'fixed cabinet',
+    pkBeheren: 'Manage cabinets',
+    pkUitleg: 'A product can lie in several cabinets of this location, each with its own min and max. New stock goes first to the cabinet that is most short, otherwise to the fixed cabinet. If you remove a cabinet, its stock goes to the fixed cabinet.',
+    pkVoorraad: '{n} in stock',
+    pkOpslaan: 'Save',
+    pkMaakVast: 'Make fixed cabinet',
+    pkWegTitel: 'Remove cabinet for this product',
+    pkWegBevestig: 'Remove cabinet "{kast}" for this product? What Stocuro has in it goes to the fixed cabinet.',
+    pkNieuwPlaceholder: 'Add another cabinet…',
+    pkToevoegen: 'Add cabinet',
     managementCockpitTitle: '📊 Reporting',
     rtFilterAlles: 'All',
     rtFilterTelling: 'Count',
@@ -957,9 +971,9 @@ const TRANSLATIONS = {
     ivAanvullenUitleg: 'For a cabinet you do in parts. Products already in this cabinet: the scanned quantity is added to the current stock and max. Products of this cabinet you do not scan stay untouched. Products not yet in this cabinet are counted as usual.',
     ivAanvullenHint: 'Adding to an earlier inventory: for products already in this cabinet, "counted" = current stock + scanned now. Products of this cabinet that were not scanned stay untouched.',
     ivColHuidigeKast: 'Current cabinet',
-    ivAndereKast: 'also in {kast} (fixed cabinet): added',
+    ivAndereKast: 'also in {kast}: gets this cabinet as well',
     ivVerhuizen: 'move to this cabinet',
-    ivAndereKastHint: 'Some products are also in another cabinet. By default that cabinet stays the fixed cabinet and the scanned quantity is added to the existing stock, max and min. Tick "move to this cabinet" if the product will only be kept here from now on; its stock then becomes the counted quantity (the old cabinet counts as empty).',
+    ivAndereKastHint: 'Some products are also in another cabinet. By default they get this cabinet as well, with their own min and max; what is here is taken from the other cabinet. Tick "move to this cabinet" if the product will only be kept here from now on: the other cabinet is dropped and its stock comes here.',
     ivNieuweArtikelen: 'New products (created on save, max = counted)',
     ivNietAangetroffen: 'In this cabinet but not scanned',
     ivNietAangetroffenHint: 'Tick "remove cabinet" for products that belong elsewhere: their stock is left alone. Products that stay in this cabinet are treated as used up: their stock at this location is booked to 0.',
@@ -1938,6 +1952,20 @@ const TRANSLATIONS = {
     tlPlankHint: 'Plank tellen: scan alles wat op deze plank ligt (één scan per stuk). Alleen de producten die je scant worden vergeleken; de rest van de kast blijft ongemoeid. Is een product helemaal op? Gebruik dan Hertellen op de productpagina.',
     tlNogEenPlank: 'Nog een plank',
     tlNaarTaken: 'Naar Taken',
+    tlVerplaatstTitel: 'Uit een andere kast hierheen verplaatst',
+    tlVerplaatstHint: 'Deze producten lagen hier, maar volgens Stocuro in een andere kast. Ze zijn meegeteld en uit die kast hierheen verplaatst; het product heeft deze kast er nu bij.',
+    tlZonderKast: 'zonder kast',
+    lcOokElders: 'ook in {n} andere kast(en); totaal hier {totaal}',
+    pkVast: 'vaste kast',
+    pkBeheren: 'Kasten beheren',
+    pkUitleg: 'Een product kan in meerdere kasten van deze locatie liggen, elk met eigen min en max. Nieuwe voorraad gaat eerst naar de kast die het meest tekort heeft, anders naar de vaste kast. Haal je een kast weg, dan gaat de voorraad daaruit naar de vaste kast.',
+    pkVoorraad: '{n} op voorraad',
+    pkOpslaan: 'Opslaan',
+    pkMaakVast: 'Maak vaste kast',
+    pkWegTitel: 'Kast weghalen bij dit product',
+    pkWegBevestig: 'Kast "{kast}" weghalen bij dit product? Wat er volgens Stocuro in ligt, gaat naar de vaste kast.',
+    pkNieuwPlaceholder: 'Andere kast toevoegen…',
+    pkToevoegen: 'Kast toevoegen',
     managementCockpitTitle: '📊 Rapportage',
     rtFilterAlles: 'Alles',
     rtFilterTelling: 'Telling',
@@ -2419,9 +2447,9 @@ const TRANSLATIONS = {
     ivAanvullenUitleg: 'Voor een kast die je in delen doet. Producten die al in deze kast staan: het gescande aantal komt bij de huidige voorraad en max. Producten van deze kast die je niet scant, blijven ongemoeid. Producten die nog niet in deze kast staan, worden gewoon geteld.',
     ivAanvullenHint: 'Aanvullen op een eerdere inventarisatie: bij producten die al in deze kast stonden is "geteld" = huidige voorraad + nu gescand. Niet-gescande producten van deze kast blijven ongemoeid.',
     ivColHuidigeKast: 'Huidige kast',
-    ivAndereKast: 'ligt ook in {kast} (vaste kast): wordt bijgeteld',
+    ivAndereKast: 'ligt ook in {kast}: krijgt deze kast erbij',
     ivVerhuizen: 'verhuizen naar deze kast',
-    ivAndereKastHint: 'Sommige producten liggen ook in een andere kast. Standaard blijft die kast de vaste kast en komt het gescande aantal bij de bestaande voorraad, max en min. Vink "verhuizen naar deze kast" aan als het product voortaan alleen hier ligt; de voorraad wordt dan het getelde aantal (de oude kast telt als leeg).',
+    ivAndereKastHint: 'Sommige producten liggen ook in een andere kast. Standaard krijgen ze deze kast erbij, met een eigen min en max; wat hier ligt wordt uit de andere kast gehaald. Vink "verhuizen naar deze kast" aan als het product voortaan alleen hier ligt: de andere kast vervalt en zijn voorraad komt hierheen.',
     ivNieuweArtikelen: 'Nieuwe producten (worden bij opslaan aangemaakt, max = geteld)',
     ivNietAangetroffen: 'Staat in deze kast maar niet gescand',
     ivNietAangetroffenHint: 'Vink "kast weghalen" aan voor producten die ergens anders horen: hun voorraad blijft dan ongemoeid. Producten die in deze kast blijven, gelden als op: hun voorraad op deze locatie wordt naar 0 geboekt.',
@@ -5207,6 +5235,16 @@ function renderTellingResultaat(locatie, kastlocatie, result, plank) {
     html += '</table>';
   }
 
+  // V2 stap 1c: producten die hier lagen maar volgens Stocuro in een andere
+  // kast: meegeteld en uit die kast hierheen verplaatst.
+  if (result.verplaatst && result.verplaatst.length) {
+    html += '<div class="section-title" style="margin-top:1rem;">' + t('tlVerplaatstTitel') + '</div>';
+    html += '<p class="form-hint">' + t('tlVerplaatstHint') + '</p><div class="bv-paklijst">';
+    result.verplaatst.forEach(function (r) {
+      html += tkRij(r.ean, r.naam, '<div class="bv-route"><span>📦 ' + escapeHtml(r.vanKast || t('tlZonderKast')) + '</span><span class="bv-route-pijl">→</span><span>📍 ' + escapeHtml(kastlocatie || '') + '</span></div>', '<strong class="tk-aantal">' + r.aantal + '×</strong>');
+    });
+    html += '</div>';
+  }
   if (result.fouten && result.fouten.length) {
     html += '<div class="section-title" style="margin-top:1rem;">' + t('tlUnreadable') + '</div><pre>' + escapeHtml(result.fouten.join('\n')) + '</pre>';
   }
@@ -5220,6 +5258,7 @@ function renderTellingResultaat(locatie, kastlocatie, result, plank) {
   wire('backBtn', goBack);
   wire('tlNogPlank', function () { showTelling(locatie, kastlocatie, true); });
   wire('tlNaarTaken', function () { showTaken('laborant'); });
+  vulFotoPlekken(document.getElementById('content'), '.tk-foto');
 }
 
 // -----------------------------------------------------------------
@@ -5357,6 +5396,8 @@ function renderInventarisatieControle(voorbeeld) {
       }
       // Aanvullen / andere kast: "huidig + gescand = totaal" laten zien.
       const geteldCel = r.opgeteld ? Math.max(0, r.systeemVoorraad) + ' + ' + r.bijgescand + ' = <b>' + r.geteld + '</b>' : String(r.geteld);
+      // (v1.1.3) Producten uit een andere kast worden niet meer bijgeteld:
+      // deze kast krijgt eigen min/max; "verhuizen" verandert de getallen niet.
       html += '<tr><td>' + escapeHtml(r.naam) + '</td><td>' + r.systeemVoorraad + '</td><td class="iv-geteld" data-ean="' + escapeAttr(r.ean) + '">' + geteldCel + '</td><td>' + r.huidigeMax + '</td>'
         + '<td><input type="number" min="0" step="1" class="iv-max" data-ean="' + escapeAttr(r.ean) + '" value="' + standaardMax + '" style="width:5rem;"></td>'
         // Nieuwe min standaard = nieuwe max; volgt de max tot de min zelf
@@ -5414,7 +5455,7 @@ function renderInventarisatieControle(voorbeeld) {
       const r = voorbeeld.regels.find(function (x) { return x.ean === ean; });
       if (!r) return;
       const cel = document.querySelector('.iv-geteld[data-ean="' + ean + '"]');
-      if (cel) cel.innerHTML = cb.checked ? String(r.bijgescand) : Math.max(0, r.systeemVoorraad) + ' + ' + r.bijgescand + ' = <b>' + r.geteld + '</b>';
+      if (cel) cel.innerHTML = (cb.checked || !r.opgeteld) ? String(r.bijgescand) : Math.max(0, r.systeemVoorraad) + ' + ' + r.bijgescand + ' = <b>' + r.geteld + '</b>';
       const maxInp = document.querySelector('.iv-max[data-ean="' + ean + '"]');
       if (maxInp) {
         maxInp.value = cb.checked ? r.bijgescand : r.huidigeMax + r.bijgescand;
@@ -5747,6 +5788,20 @@ function renderProductDetail(data) {
       // Hertellen (v1.0.79); niet voor een door Logistiek beheerd magazijn.
       + (magHertellen() ? '<td>' + ((item.isBerging && window.CURRENT_USER && window.CURRENT_USER.logistiekMagazijn && String(data.besteltype || '').indexOf('Automatisch') !== -1) ? '' : hertelKnopHtml(data.ean, item.locatie)) + '</td>' : '')
       + '</tr>';
+    // V2 stap 1c: per kast voorraad en min/max (als het product in meer
+    // dan één kast ligt), plus kasten beheren.
+    const kasten = item.kasten || [];
+    const kolommen = 8 + (magHertellen() ? 1 : 0);
+    if (kasten.length > 1) {
+      kasten.forEach(function (k) {
+        html += '<tr class="pk-subrij"><td></td><td><span class="kastlocatie-badge">' + escapeHtml(k.kast || t('tlZonderKast')) + '</span>' + (k.vast ? ' <span class="bt-badge">' + t('pkVast') + '</span>' : '') + '</td>'
+          + '<td>' + k.voorraad + '</td><td>' + (k.min || '-') + '</td><td>' + k.max + '</td><td colspan="' + (kolommen - 5) + '"></td></tr>';
+      });
+    }
+    if (magProductBewerken()) {
+      html += '<tr class="pk-subrij"><td></td><td colspan="' + (kolommen - 1) + '"><a class="pk-beheer-link" data-locatie="' + escapeAttr(item.locatie) + '">🗄️ ' + t('pkBeheren') + '</a>'
+        + '<div class="pk-paneel" data-locatie="' + escapeAttr(item.locatie) + '" style="display:none"></div></td></tr>';
+    }
   });
   html += '</table>';
 
@@ -5899,6 +5954,7 @@ function renderProductDetail(data) {
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
   wireHertelKnoppen(document.getElementById('content')); // v1.0.79
+  wireKastenBeheer(data);
   document.querySelectorAll('.pd-order-link').forEach(function (row) {
     row.addEventListener('click', function () { showOrderDetail(this.getAttribute('data-id')); });
   });
@@ -6019,6 +6075,70 @@ function renderProductDetail(data) {
  * idPrefix voorkomt DOM-id-botsingen tussen de drie kamers (ik/hybok/berging)
  * op hetzelfde scherm.
  */
+// -----------------------------------------------------------------
+// Kasten van een product op een locatie beheren (V2 stap 1c, v1.1.3):
+// extra kast toevoegen met eigen min/max, min/max per kast aanpassen,
+// vaste kast kiezen, kast weghalen (voorraad gaat naar de vaste kast).
+// -----------------------------------------------------------------
+function wireKastenBeheer(data) {
+  document.querySelectorAll('.pk-beheer-link').forEach(function (a) {
+    a.addEventListener('click', function () {
+      const locatie = this.getAttribute('data-locatie');
+      const paneel = document.querySelector('.pk-paneel[data-locatie="' + CSS.escape(locatie) + '"]');
+      if (!paneel) return;
+      if (paneel.style.display !== 'none') { paneel.style.display = 'none'; return; }
+      const item = (data.voorraad_per_locatie || []).find(function (v) { return v.locatie === locatie; }) || { kasten: [] };
+      paneel.style.display = '';
+      tekenKastenPaneel(paneel, data.ean, locatie, item.kasten || []);
+    });
+  });
+}
+
+function tekenKastenPaneel(paneel, ean, locatie, kasten) {
+  let html = '<p class="form-hint" style="margin:0.5rem 0">' + escapeHtml(t('pkUitleg')) + '</p><div class="pk-kasten">';
+  kasten.forEach(function (k) {
+    if (!k.kast) return;
+    html += '<div class="pk-kast" data-kast="' + escapeAttr(k.kast) + '"><div class="pk-kast-naam">' + escapeHtml(k.kast)
+      + (k.vast ? ' <span class="bt-badge">' + t('pkVast') + '</span>' : '') + '<div class="muted" style="font-size:12px">' + escapeHtml(tf('pkVoorraad', { n: k.voorraad })) + '</div></div>'
+      + '<label>Min <input type="number" min="0" class="pk-min" value="' + k.min + '"></label>'
+      + '<label>Max <input type="number" min="0" class="pk-max" value="' + k.max + '"></label>'
+      + '<button type="button" class="action-btn pk-opslaan">' + t('pkOpslaan') + '</button>'
+      + (k.vast ? '' : '<button type="button" class="action-btn pk-vast">' + t('pkMaakVast') + '</button>')
+      + '<button type="button" class="action-btn pk-weg" title="' + escapeAttr(t('pkWegTitel')) + '">✕</button></div>';
+  });
+  html += '</div><div class="pk-nieuw"><input type="text" class="pk-nieuw-naam" maxlength="100" placeholder="' + escapeAttr(t('pkNieuwPlaceholder')) + '" list="pkKastLijst">'
+    + '<datalist id="pkKastLijst"></datalist>'
+    + '<label>Min <input type="number" min="0" class="pk-nieuw-min" value="0"></label><label>Max <input type="number" min="0" class="pk-nieuw-max" value="0"></label>'
+    + '<button type="button" class="edit-save pk-toevoegen">+ ' + t('pkToevoegen') + '</button></div><div class="pk-fout login-error" style="display:none"></div>';
+  paneel.innerHTML = html;
+  // Bestaande kasten op deze locatie als suggestie.
+  StocuroRun.withSuccessHandler(function (namen) {
+    const dl = paneel.querySelector('#pkKastLijst');
+    if (dl) dl.innerHTML = (namen || []).map(function (n) { return '<option value="' + escapeAttr(n) + '">'; }).join('');
+  }).getInventarisatieKastlocaties(locatie);
+
+  const stuur = function (body) {
+    const fout = paneel.querySelector('.pk-fout');
+    fout.style.display = 'none';
+    apiPost('api/plekken.php', Object.assign({ ean: ean, locatie: locatie }, body), function (res) {
+      if (!res || res.success === false || res.error) { fout.textContent = (res && res.error) || t('somethingWrong'); fout.style.display = 'block'; return; }
+      showProductDetail(ean); // voorraad, min/max en status opnieuw tonen
+    }, function (err) { fout.textContent = (err && err.error) || t('somethingWrong'); fout.style.display = 'block'; });
+  };
+  paneel.querySelectorAll('.pk-kast').forEach(function (rij) {
+    const kast = rij.getAttribute('data-kast');
+    rij.querySelector('.pk-opslaan').addEventListener('click', function () { stuur({ actie: 'bijwerken', kast: kast, min: rij.querySelector('.pk-min').value, max: rij.querySelector('.pk-max').value }); });
+    const vast = rij.querySelector('.pk-vast');
+    if (vast) vast.addEventListener('click', function () { stuur({ actie: 'vast', kast: kast }); });
+    rij.querySelector('.pk-weg').addEventListener('click', function () { if (confirm(tf('pkWegBevestig', { kast: kast }))) stuur({ actie: 'verwijderen', kast: kast }); });
+  });
+  paneel.querySelector('.pk-toevoegen').addEventListener('click', function () {
+    const naam = paneel.querySelector('.pk-nieuw-naam').value.trim();
+    if (!naam) return;
+    stuur({ actie: 'toevoegen', kast: naam, min: paneel.querySelector('.pk-nieuw-min').value, max: paneel.querySelector('.pk-nieuw-max').value });
+  });
+}
+
 function kastlocatieVeldHtml(idPrefix, veldKey, huidigeWaarde, suggesties) {
   const lijst = suggesties || [];
   const isNieuw = !!huidigeWaarde && lijst.indexOf(huidigeWaarde) === -1;
@@ -7186,7 +7306,11 @@ function renderBijvullen(voorraad, locRows) {
       const status = n >= r.bijvullenHoeveel ? 'klaar' : (n > 0 ? 'deels' : '');
       if (status === 'klaar') klaar++;
       const vanaf = bergingNaam ? locatieMetKastlocatieLabel(bergingNaam, bergingKastlocatiePerEan[r.ean]) : '-';
-      const naar = locatieMetKastlocatieLabel(loc, r.kastlocatie);
+      // V2 stap 1c: ligt het product in meerdere kasten, dan per kast wat erbij moet.
+      const kastTekorten = (r.kasten || []).filter(function (k) { return k.max - Math.max(0, k.voorraad) > 0; });
+      const naar = kastTekorten.length > 1
+        ? loc + ': ' + kastTekorten.map(function (k) { return (k.kast || t('tlZonderKast')) + ' +' + (k.max - Math.max(0, k.voorraad)); }).join(', ')
+        : locatieMetKastlocatieLabel(loc, kastTekorten.length === 1 ? kastTekorten[0].kast : r.kastlocatie);
       h += '<div class="bv-item ' + status + '">'
         + '<span class="list-thumb-placeholder bv-foto" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml((r.naam || '?').trim().charAt(0).toUpperCase()) + '</span>'
         + '<div class="bv-item-info"><a class="product-link bv-item-naam" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>'
@@ -13061,7 +13185,8 @@ function kastProductenTabelHtml(lijst) {
       ? ' ' + statusBadgeHtml(p.status === 'Niet leverbaar' ? t('statusNietLeverbaar') : t('statusNietMeerInGebruik')) : '';
     html += '<tr><td>' + listThumbHtml(p.foto, p.naam) + '<a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a>' + statusBadge + '</td>'
       + '<td>' + escapeHtml(p.categorie || '-') + '</td><td>' + besteltypeBadgeHtml(p.besteltype) + '</td><td>' + escapeHtml(p.producent || '-') + '</td>'
-      + '<td><strong>' + p.huidig + '</strong></td><td>' + p.min + '</td><td>' + p.max + '</td>'
+      + '<td><strong>' + p.huidig + '</strong>' + (p.aantalKasten > 1 ? '<div class="muted" style="font-size:12px">' + escapeHtml(tf('lcOokElders', { n: p.aantalKasten - 1, totaal: p.huidigLocatie })) + '</div>' : '') + '</td>'
+      + '<td>' + p.min + '</td><td>' + p.max + (p.aantalKasten > 1 && p.vasteKast ? ' <span class="bt-badge">' + t('pkVast') + '</span>' : '') + '</td>'
       + '<td>' + (p.voorraadStatus ? statusBadgeHtml(p.voorraadStatus) : '-') + '</td></tr>';
   });
   return html + '</table>';

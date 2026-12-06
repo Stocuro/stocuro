@@ -269,6 +269,9 @@ function getVoorraadTabel(): array {
             'prijs' => $row['prijs'],
             'waarde' => $row['waarde'],
             'kastlocatie' => $row['kastlocatie'],
+            // V2 stap 1c: ligt het product hier in meerdere kasten, dan per
+            // kast voorraad en min/max (o.a. voor de paklijst van Bijvullen).
+            'kasten' => plekAantalKasten((string) $ean, (string) $loc) > 1 ? plekKastenVan((string) $ean, (string) $loc) : [],
             'besteltype' => $row['besteltype'],
             'orderStatus' => $row['orderStatus'],
             'eenhedenPerDoos' => $row['eenhedenPerDoos'],

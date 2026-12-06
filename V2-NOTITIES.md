@@ -173,6 +173,8 @@ Elke stap wordt bewaakt met twee tests (map `tests/`):
   transactie die wordt teruggedraaid.
 - `tests/kast_voorraad_test.php`: kastkeuze bij boeken en voorraad per
   locatie = optelsom van de kasten.
+- `tests/meerdere_kasten_test.php`: een product in meerdere kasten (tellen
+  per kast, meetellen en verplaatsen, verhuizen, weghalen, hernoemen).
 - `tests/plekken_sync.php` (overgangsfase 1b–1d): de nieuwe tabel
   `product_plek` moet gelijk blijven aan de V1-kolommen.
 
@@ -181,7 +183,7 @@ Elke stap wordt bewaakt met twee tests (map `tests/`):
 | 1a | Toegangslaag `includes/plekken.php`: alle code leest en schrijft min/max/kast per locatie via één bestand; opslag nog V1 | nee | **klaar (v1.1.0)** |
 | 1b | Echte tabellen onder de toegangslaag: `product_plek` (product, locatiesleutel, kast, min, max, met databaseregel min ≤ max) en `kasten` met elke kast als rij. Migratie 057 zet de V1-gegevens over; de oude kolommen worden nog bijgeschreven zodat terugdraaien kan (`tests/plekken_sync.php` bewaakt dat). Een aparte tabel `locaties` volgt in 1c | nauwelijks: een kast blijft bestaan als hij leeg raakt, tot je hem verwijdert | **klaar (v1.1.1)** |
 | 1c-1 | Elke boeking hoort bij een kast (`transactielog.kast_id`, migratie 058; historie naar de huidige vaste kast). Stocuro kiest de kast: inkomend de vaste kast, uitgaand de kast waar het lot ligt (vaste kast eerst, zo nodig verdeeld), correctie de kast die negatief staat. Voorraad per locatie = optelsom van de kasten (`tests/kast_voorraad_test.php`) | nee | **klaar (v1.1.2)** |
-| 1c-2 | Voorraad per kast: `transactielog.kast_id`; verbruik, telling en verplaatsing boeken op een kast (standaard de vaste kast); een product kan in meerdere kasten liggen met eigen min/max; schermen tonen voorraad per kast | ja | |
+| 1c-2 | Meerdere kasten per product per locatie, elk met eigen min/max (migratie 059, `is_vast` voor de vaste kast; locatie = optelsom). Tellen en inventariseren vergelijken met de voorraad van die kast; een product uit een andere kast telt mee en wordt daar weggehaald ("meetellen en verplaatsen"). Ontvangst/bijvullen gaat naar de kast met het meeste tekort. Vaste kast wijzigen of een kast weghalen neemt de voorraad mee. Productpagina: kasten per locatie + Kasten beheren; Beheer → Locaties en Bijvullen per kast (`tests/meerdere_kasten_test.php`) | ja | **klaar (v1.1.3)** |
 | 1d | Noodbak terug als kast in de Container met vlag "noodvoorraad" (verbruik pakt die als laatste); Regenboogkar-laden als onderverdeling | ja | |
 | 1e | Opruimen: oude kolommen `min_/max_/locatie_<slot>`, `artikel_locatie_extra` en `locaties_extra` weg; formulier-sleutels `min_ik` e.d. vervangen | nee | |
 

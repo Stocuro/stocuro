@@ -20,5 +20,5 @@ $loop = function ($p, $q, string $pad) use (&$loop, &$verschillen) {
 };
 $loop($x, $y, '');
 if (!$verschillen) { echo "GELIJK: geen verschillen\n"; exit(0); }
-echo count($verschillen) . " verschil(len):\n" . implode("\n", array_slice($verschillen, 0, 60)) . "\n";
+echo count($verschillen) . " verschil(len):\n" . implode("\n", array_slice($verschillen, 0, (int) ($argv[3] ?? 60))) . "\n";
 exit(1);

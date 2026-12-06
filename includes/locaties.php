@@ -259,7 +259,7 @@ function kastToevoegen(string $locatieNaam, string $naam, ?string $gebruikerNaam
 function kastVerwijderen(string $locatieNaam, string $naam, ?string $gebruikerNaam = null): array {
     $sleutel = locatieSleutel($locatieNaam);
     if (!plekLocatieHeeftKasten($locatieNaam) || $sleutel === null) return ['success' => false, 'error' => 'Onbekende locatie'];
-    if (plekEansInKast($locatieNaam, $naam)) {
+    if (plekEansInKast($locatieNaam, $naam) || plekKastVoorraadPerLot($locatieNaam, $naam)) {
         return ['success' => false, 'error' => 'Deze kast bevat nog producten. Geef die eerst een andere kast, of hernoem de kast.'];
     }
     db()->prepare('DELETE FROM kasten WHERE locatie_sleutel = :s AND naam = :n')->execute([':s' => $sleutel, ':n' => $naam]);
@@ -273,7 +273,14 @@ function kastVerwijderen(string $locatieNaam, string $naam, ?string $gebruikerNa
  * voor het uitklappen van een kast onder Beheer -> Locaties.
  */
 function kastProducten(string $locatieNaam, string $kast): array {
+    // V2 stap 1c: voorraad en min/max van deze kast; de status volgt de
+    // hele locatie (zoals op de voorraadlijsten).
     $eans = array_flip(plekEansInKast($locatieNaam, $kast));
+    $inKast = [];
+    foreach (plekKastVoorraadPerLot($locatieNaam, $kast) as $r) {
+        $inKast[$r['ean']] = ($inKast[$r['ean']] ?? 0) + $r['huidig'];
+        $eans[$r['ean']] = true;
+    }
     if (!$eans) return [];
 
     $voorraad = [];
@@ -286,13 +293,19 @@ function kastProducten(string $locatieNaam, string $kast): array {
         $ean = (string) $ean;
         $a = $artikelen[$ean] ?? null;
         if ($a === null) continue;
-        [$min, $max] = artikelMinMax($a, $locatieNaam);
+        $min = 0; $max = 0; $vast = false; $aantalKasten = 0;
+        foreach (plekKastenVan($ean, $locatieNaam) as $k) {
+            $aantalKasten++;
+            if (mb_strtolower($k['kast']) === mb_strtolower($kast)) { $min = $k['min']; $max = $k['max']; $vast = $k['vast']; }
+        }
         $rijen[] = [
             'ean' => $ean, 'naam' => $a['productnaam'], 'categorie' => $a['categorie'] ?? '',
             'producent' => $a['producent'] ?? '', 'status' => $a['status'] ?? 'Actief',
             'besteltype' => $a['besteltype'] ?? '',
             'foto' => !empty($a['foto_data']) ? 'data:' . ($a['foto_mime'] ?: 'image/jpeg') . ';base64,' . base64_encode($a['foto_data']) : null,
-            'huidig' => (int) ($voorraad[$ean]['huidig'] ?? 0), 'min' => $min, 'max' => $max,
+            'huidig' => (int) ($inKast[$ean] ?? 0), 'min' => $min, 'max' => $max,
+            'vasteKast' => $vast, 'aantalKasten' => $aantalKasten,
+            'huidigLocatie' => (int) ($voorraad[$ean]['huidig'] ?? 0),
             'voorraadStatus' => $voorraad[$ean]['voorraadStatus'] ?? '',
         ];
     }

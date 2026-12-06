@@ -60,40 +60,47 @@ require_once __DIR__ . '/gs1_parser.php';
  * anders in dezelfde locatie ligt.
  */
 function getTellingArtikelen(string $locatie, ?string $kastlocatie = null): array {
-    $artikelen = ($kastlocatie !== null && $kastlocatie !== '') ? artikelenMap() : null;
+    $artikelen = artikelenMap();
     $result = [];
+    if ($kastlocatie !== null && $kastlocatie !== '') {
+        // V2 stap 1c: de voorraad van deze ene kast (niet van de hele
+        // locatie), plus producten die hier een plek hebben maar op 0 staan.
+        $perEan = [];
+        foreach (plekEansInKast($locatie, $kastlocatie) as $ean) $perEan[$ean] = 0;
+        foreach (plekKastVoorraadPerLot($locatie, $kastlocatie) as $r) $perEan[$r['ean']] = ($perEan[$r['ean']] ?? 0) + $r['huidig'];
+        foreach ($perEan as $ean => $aantal) {
+            $ean = (string) $ean;
+            if (!isset($artikelen[$ean])) continue;
+            $result[] = ['ean' => $ean, 'naam' => $artikelen[$ean]['productnaam'], 'systeemAantal' => $aantal];
+        }
+        return sorteerArtikelRijen($result, $artikelen);
+    }
     foreach (voorraadStatus() as $row) {
         if ($row['locatie'] !== $locatie) continue;
-        if ($artikelen !== null) {
-            $artikel = $artikelen[$row['ean']] ?? null;
-            if ($artikel === null || artikelKastlocatie($artikel, $locatie) !== $kastlocatie) continue;
-        }
         $result[] = ['ean' => $row['ean'], 'naam' => $row['naam'], 'systeemAantal' => $row['huidig']];
     }
-    return sorteerArtikelRijen($result, $artikelen);
+    return sorteerArtikelRijen($result, null);
 }
 
 /**
- * Systeemvoorraad per
- * ean+lot+vervaldatum voor één locatie -- hetzelfde brondata als
- * voorraadLot() (voorraad.php), alleen gefilterd op deze locatie. Nodig
- * omdat verwerkTelling() hieronder tekorten/overschotten voortaan PER LOT
- * boekt in plaats van alleen op EAN-niveau (zie toelichting daar).
- *
- * Zelfde optionele, strikte kastlocatie-filter als
- * getTellingArtikelen() hierboven -- zie die toelichting.
+ * Systeemvoorraad per ean+lot+vervaldatum voor één locatie, of (met
+ * $kastlocatie) voor één kast. Nodig omdat verwerkTelling() tekorten/
+ * overschotten per lot boekt.
  */
 function getTellingLotArtikelen(string $locatie, ?string $kastlocatie = null): array {
-    $artikelen = ($kastlocatie !== null && $kastlocatie !== '') ? artikelenMap() : null;
+    if ($kastlocatie !== null && $kastlocatie !== '') {
+        $result = [];
+        foreach (plekKastVoorraadPerLot($locatie, $kastlocatie) as $r) {
+            // Magazijn beheerd door Logistiek (migratie 048): niet ons om te tellen.
+            if (magazijnOnbeperktOp($r['ean'], $locatie)) continue;
+            $result[] = $r + ['locatie' => $locatie];
+        }
+        return $result;
+    }
     $result = [];
     foreach (voorraadLot() as $r) {
         if ($r['locatie'] !== $locatie) continue;
-        // Magazijn beheerd door Logistiek (migratie 048): niet ons om te tellen.
         if (magazijnOnbeperktOp((string) $r['ean'], $locatie)) continue;
-        if ($artikelen !== null) {
-            $artikel = $artikelen[$r['ean']] ?? null;
-            if ($artikel === null || artikelKastlocatie($artikel, $locatie) !== $kastlocatie) continue;
-        }
         $result[] = $r;
     }
     return $result;
@@ -197,25 +204,23 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     $aangemaakt = maakArtikelenVoorOnbekendeRegels($split['onbekend'], $omschrijvingen, $gebruikerNaam);
     $split['bekend'] = array_merge($split['bekend'], $aangemaakt['nieuwBekend']);
 
-    // Bij een kast-scoped sessie, gescande regels die bij
-    // een ANDERE geregistreerde kastlocatie horen eruit filteren vóórdat
-    // $geteld/$geteldPerLot hieronder gebouwd worden -- zie de toelichting
-    // bij $kastlocatie in de docblock hierboven.
+    // V2 stap 1c (besloten 6 december 2026): bij het tellen van een kast
+    // telt alles mee wat er ligt. Een product dat hier (nog) geen plek had,
+    // wordt uit de andere kast(en) hierheen verplaatst (zie hieronder) en
+    // krijgt deze kast als extra plek.
     $verkeerdeKast = [];
+    $nieuwInKast = [];
+    $kastId = null;
     if ($kastlocatie !== null) {
-        $artikelenVoorKastcheck = artikelenMap();
-        $bekendInDezeKast = [];
+        $kastSleutel = plekSleutel($locatie);
+        if ($kastSleutel === null) throw new RuntimeException('Onbekende locatie');
+        $kastId = plekKastId($kastSleutel, $kastlocatie);
         foreach ($split['bekend'] as $item) {
-            $ean = $item['artikel']['ean'];
-            $volledigArtikel = $artikelenVoorKastcheck[$ean] ?? null;
-            $werkelijkeKast = $volledigArtikel !== null ? artikelKastlocatie($volledigArtikel, $locatie) : '';
-            if ($werkelijkeKast === '' || $werkelijkeKast === $kastlocatie) {
-                $bekendInDezeKast[] = $item;
-            } else {
-                $verkeerdeKast[] = ['line' => $item['line'], 'ean' => $ean, 'naam' => $item['artikel']['naam'], 'werkelijkeKast' => $werkelijkeKast];
-            }
+            $ean = (string) $item['artikel']['ean'];
+            $heeftPlek = false;
+            foreach (plekCache()[$ean][$kastSleutel]['kasten'] ?? [] as $k) if ($k['kastId'] === $kastId) $heeftPlek = true;
+            if (!$heeftPlek) $nieuwInKast[$ean] = true;
         }
-        $split['bekend'] = $bekendInDezeKast;
     }
 
     // Magazijn beheerd door Logistiek (migratie 048): Automatisch-producten
@@ -281,6 +286,37 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
 
     loggeOnbekendeScans($split['onbekend'], $omschrijvingen, $locatie, 'Telling', $gebruikerNaam);
     $fouten = array_column($aangemaakt['nogOnbekend'], 'line');
+
+    // Gevonden in deze kast maar volgens Stocuro elders: zoveel als hier
+    // geteld is (per lot) uit de andere kast(en) van deze locatie hierheen
+    // verplaatsen, vaste kast eerst. Wat dan nog ontbreekt wordt hieronder
+    // een gewoon overschot.
+    $verplaatst = [];
+    if ($kastId !== null && $nieuwInKast) {
+        $artikelenNamen = artikelenMap();
+        foreach ($geteldPerLot as $g) {
+            $ean = (string) $g['ean'];
+            if (!isset($nieuwInKast[$ean])) continue;
+            $lotSleutel = $g['lot'] . '|' . $g['vervaldatumSql'];
+            $nodig = (int) $g['aantal'] - (plekVoorraadPerKast($ean, $locatie, true, $g['lot'], $g['vervaldatumSql'])[$kastId] ?? 0);
+            foreach (plekKastenVan($ean, $locatie) as $k) {
+                if ($nodig <= 0) break;
+                if ($k['kastId'] === $kastId) continue;
+                $n = plekVerplaatsVoorraad($ean, $locatie, $k['kastId'], $kastId,
+                    "Gevonden bij telling van kast $kastlocatie (lag volgens Stocuro in " . ($k['kast'] !== '' ? $k['kast'] : 'geen kast') . ')',
+                    $gebruikerNaam, [$lotSleutel => $nodig]);
+                if ($n > 0) {
+                    $verplaatst[] = ['ean' => $ean, 'naam' => $artikelenNamen[$ean]['productnaam'] ?? $ean, 'aantal' => $n, 'vanKast' => $k['kast']];
+                    $nodig -= $n;
+                }
+            }
+            // Voorraad zonder kast op deze locatie telt ook als "elders".
+            if ($nodig > 0) {
+                $n = plekVerplaatsVoorraad($ean, $locatie, null, $kastId, "Gevonden bij telling van kast $kastlocatie", $gebruikerNaam, [$lotSleutel => $nodig]);
+                if ($n > 0) $verplaatst[] = ['ean' => $ean, 'naam' => $artikelenNamen[$ean]['productnaam'] ?? $ean, 'aantal' => $n, 'vanKast' => ''];
+            }
+        }
+    }
 
     $systeem = [];
     foreach (getTellingArtikelen($locatie, $kastlocatie) as $r) $systeem[$r['ean']] = $r['systeemAantal'];
@@ -392,7 +428,8 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
             $tijdstempel, $ean, $lot, $vervaldatumSql, $locatie, $type, abs($diff),
             (float) $artikel['prijs'], null, null, $opmerking,
             $diff > 0 ? ($geteldPerLot[$sleutel]['gs1Raw'] ?? null) : null,
-            $artikel['productnaam'], $gebruikerNaam, $batchId
+            $artikel['productnaam'], $gebruikerNaam, $batchId,
+            $kastId ?? false // kasttelling: precies deze kast; anders kiest Stocuro
         );
         $verwerkt++;
     }
@@ -413,6 +450,11 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         zetKastLaatstGeteld($locatie, $kastlocatie, $tijdstempel);
     }
 
+    // Nieuw in deze kast en hier aangetroffen: deze kast wordt een (extra) plek.
+    foreach (array_keys($nieuwInKast) as $ean) {
+        if (($geteld[$ean] ?? $geteld[(string) $ean] ?? 0) > 0 && isset($artikelen[(string) $ean])) zetKastPlek((string) $ean, $locatie, $kastlocatie, null, null);
+    }
+
     // Controlelog: bij een plank alleen wat gescand is, anders alles wat
     // vergeleken is (ook producten zonder verschil).
     // Bij aanvullen alleen wat in deze ronde bijgescand is.
@@ -422,7 +464,7 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
 
     return [
         'success' => true, 'verwerkt' => $verwerkt, 'fouten' => $fouten, 'regels' => $regels, 'alleenGescand' => $alleenGescand,
-        'kastlocatie' => $kastlocatie, 'verkeerdeKast' => $verkeerdeKast,
+        'kastlocatie' => $kastlocatie, 'verkeerdeKast' => $verkeerdeKast, 'verplaatst' => $verplaatst,
         'logistiekBeheerd' => array_values($logistiekBeheerd),
     ];
 }
