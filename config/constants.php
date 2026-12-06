@@ -22,7 +22,7 @@ declare(strict_types=1);
 // Features zijn de ontwikkelgeschiedenis van vóór deze release. Vanaf nu
 // zijn nieuwe versies kleine, doorlopende aanpassingen (patch/minor-bumps
 // op 1.0.0), zie README.md.
-const APP_VERSION = '1.0.83';
+const APP_VERSION = '1.0.84';
 
 // 'Correctie: negatieve voorraad' (migratie
 // 043_negatieve_voorraad_correctie_type.sql) telt hier mee zodat het
@@ -40,6 +40,12 @@ const ORDER_STATUS_OPEN = ['In bestelling', 'Gedeeltelijk ontvangen'];
 // includes/taken.php) voor die taak weer als "verlopen" in de takenlijst
 // verschijnt.
 const TELLING_INTERVAL_MAANDEN = 3;
+
+// Dagelijkse steekproef op Taken (v1.0.84): zoveel producten per dag
+// natellen, en een product komt pas weer in aanmerking als het minstens
+// zoveel dagen niet gecontroleerd is. Zie includes/taken.php::getSteekproef().
+const STEEKPROEF_PER_DAG = 5;
+const STEEKPROEF_MIN_DAGEN = 30;
 
 // -----------------------------------------------------------------------
 // Min/Max Advies (zie includes/minmax.php): instelbare knoppen

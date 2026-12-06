@@ -127,6 +127,7 @@ function verwerkHertelling(string $ean, string $locatie, string $gs1RawBlock, st
                 $l['verschil'] > 0 ? $l['gs1Raw'] : null, $r['naam'], $gebruikerNaam, $batchId);
             $verwerkt++;
         }
+        logControle([$ean], $locatie, $gebruikerNaam, 'hertelling', $tijdstempel);
         logAudit($gebruikerNaam, 'Hertelling', 'artikel', $ean,
             "Locatie $locatie: systeem {$r['systeemTotaal']}, geteld {$r['geteldTotaal']}, $verwerkt correctie(s)");
         $pdo->commit();

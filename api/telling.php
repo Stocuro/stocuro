@@ -49,7 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Personeelspas (verplicht op het gedeelde scanaccount), zie includes/scanaccount.php.
     $gs1Raw = pasScanrondeToe($user, $gs1Raw, $body);
 
-    apiTry(fn() => verwerkTelling($locatie, $gs1Raw, $user['naam'], $body['omschrijvingen'] ?? [], $kastlocatie, $body['lot_invoer'] ?? []));
+    // v1.0.84: alleen_gescand = één plank tellen (zie verwerkTelling()).
+    $alleenGescand = !empty($body['alleen_gescand']);
+    apiTry(fn() => verwerkTelling($locatie, $gs1Raw, $user['naam'], $body['omschrijvingen'] ?? [], $kastlocatie, $body['lot_invoer'] ?? [],
+        $alleenGescand ? 'Planktelling' : 'Kastcontrole', null, $alleenGescand));
 } else {
     $locatie = (string) ($_GET['locatie'] ?? '');
     if ($locatie === '') {

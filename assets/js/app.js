@@ -418,6 +418,44 @@ const TRANSLATIONS = {
     bvVoortgang: '{klaar} of {n} products complete · {stuks} of {totaal} items scanned',
     bvMagazijnLeegKop: 'Short, but {berging} has none in stock',
     bvTekortVan: 'short {n}',
+    tkToonMeer: 'Show {n} more ({rest} left)',
+    tkNooitGeteld: 'never counted',
+    tkVandaag: 'today',
+    tkGisteren: 'yesterday',
+    tkDagenGeleden: '{n} days ago',
+    tkMaandenGeleden: '{n} months ago',
+    tkKpiSteekproef: 'spot check today',
+    tkKpiVervallen: 'lots past expiry',
+    tkKpiBinnenkort: 'expire within 30 days',
+    tkSteekproefTitel: "Today's spot check",
+    tkSteekproefHint: 'Instead of counting whole cabinets: recount a few products every day. Stocuro picks what has gone longest without a check, is picked often or is worth a lot. Tap Count, scan what is there, done. Everyone sees the same list; what was counted today gets a tick.',
+    tkSteekproefLeeg: 'Nothing to check: everything in stock was counted in the last {n} days.',
+    tkSteekproefKlaar: 'Done for today, great! Time left? There are a few more below.',
+    tkSteekproefVoortgang: '{n} of {m} done',
+    tkRedenNooit: 'never checked',
+    tkRedenDagen: 'not checked for {n} days',
+    tkRedenHandelingen: 'picked {n}× since',
+    tkRedenWaarde: '€{n} value',
+    tkVolgensStocuro: 'Stocuro says {n} items',
+    tkGedaanDoor: '{wie} {tijd}',
+    tkTellen: 'Count',
+    tkKastenTitel: 'Count a cabinet or shelf (when you have time)',
+    tkKastenHint: 'Not required. Pick a cabinet and count all of it, or just one shelf: then only the products you scan are compared and the rest of the cabinet is left alone.',
+    tkKastSub: '{n} products · counted: {wanneer}',
+    tkPlank: 'Shelf',
+    tkHeleKast: 'Whole cabinet',
+    tkVervallenOp: 'expired on {datum}',
+    tkBinnenkortTitel: 'Expiring soon: use first',
+    tkBinnenkortHint: 'Expires within 30 days. Put these at the front, or move them to where they will be used sooner.',
+    tkBinnenkortGeen: 'Nothing expires within 30 days.',
+    tkKpiOnbekend: 'unknown barcodes',
+    tkKpiBatch: 'without lot/expiry',
+    tkKpiOnvolledig: 'incomplete products',
+    tkKeerGezienN: 'scanned {n}×',
+    hmTaakSteekproef: 'Spot check: still to count',
+    tlPlankHint: 'Shelf count: scan everything on this shelf (one scan per item). Only the products you scan are compared; the rest of the cabinet is left alone. Is a product completely gone? Use Recount on the product page.',
+    tlNogEenPlank: 'Another shelf',
+    tlNaarTaken: 'To Tasks',
     managementCockpitTitle: '📊 Reporting',
     rtFilterAlles: 'All',
     rtFilterTelling: 'Count',
@@ -439,7 +477,7 @@ const TRANSLATIONS = {
     hmKpiVervalt: 'Expires ≤ 30 days',
     hmKpiVervaltSub: 'lots, {n} of which already expired',
     hmKpiTaken: 'Open tasks',
-    hmKpiTakenSub: 'cabinet counts, expired, unknown',
+    hmKpiTakenSub: 'spot check, expired, unknown',
     hmNogDagen: '{n} d left',
     hmStuk: '{n} pcs',
     hmTaakKastcontrole: 'Cabinet counts due',
@@ -882,7 +920,7 @@ const TRANSLATIONS = {
     tkHerTellenStart: 'Start count',
     tkHerTellenGeen: 'No active locations to choose from.',
     tkHerTellenKastLabel: 'Cabinet',
-    tkPastExpiry: 'Past expiry date',
+    tkPastExpiry: 'Past expiry: write off',
     tkPastExpiryHint: 'Still in stock but past their expiry date. Use 🗑️ Write Off Expired to remove them from stock.',
     tkNothingExpired: 'Nothing past its expiry date.',
     tkGoWriteOff: 'Go to Write Off Expired',
@@ -1862,6 +1900,44 @@ const TRANSLATIONS = {
     bvVoortgang: '{klaar} van {n} producten compleet · {stuks} van {totaal} stuks gescand',
     bvMagazijnLeegKop: 'Tekort, maar {berging} heeft dit niet op voorraad',
     bvTekortVan: 'tekort {n}',
+    tkToonMeer: 'Toon {n} meer ({rest} over)',
+    tkNooitGeteld: 'nog nooit geteld',
+    tkVandaag: 'vandaag',
+    tkGisteren: 'gisteren',
+    tkDagenGeleden: '{n} dagen geleden',
+    tkMaandenGeleden: '{n} maanden geleden',
+    tkKpiSteekproef: 'steekproef vandaag',
+    tkKpiVervallen: 'partijen over datum',
+    tkKpiBinnenkort: 'vervalt binnen 30 dagen',
+    tkSteekproefTitel: 'Steekproef van vandaag',
+    tkSteekproefHint: 'In plaats van hele kasten tellen: elke dag een paar producten natellen. Stocuro kiest wat het langst niet gecontroleerd is, vaak gepakt wordt of veel waard is. Tik op Tellen, scan wat er ligt, klaar. Iedereen ziet dezelfde lijst; wat vandaag geteld is krijgt een vinkje.',
+    tkSteekproefLeeg: 'Niets te controleren: alles met voorraad is in de laatste {n} dagen geteld.',
+    tkSteekproefKlaar: 'Klaar voor vandaag, top! Tijd over? Hieronder staan er nog een paar.',
+    tkSteekproefVoortgang: '{n} van {m} gedaan',
+    tkRedenNooit: 'nooit gecontroleerd',
+    tkRedenDagen: '{n} dagen niet gecontroleerd',
+    tkRedenHandelingen: '{n}× gepakt sindsdien',
+    tkRedenWaarde: '€{n} waarde',
+    tkVolgensStocuro: 'volgens Stocuro {n} stuks',
+    tkGedaanDoor: '{wie} {tijd}',
+    tkTellen: 'Tellen',
+    tkKastenTitel: 'Kast of plank tellen (als je tijd hebt)',
+    tkKastenHint: 'Geen verplichting. Kies een kast en tel de hele kast, of alleen één plank: dan worden alleen de producten die je scant vergeleken en blijft de rest van de kast ongemoeid.',
+    tkKastSub: '{n} producten · geteld: {wanneer}',
+    tkPlank: 'Plank',
+    tkHeleKast: 'Hele kast',
+    tkVervallenOp: 'vervallen op {datum}',
+    tkBinnenkortTitel: 'Binnenkort vervallen: eerst gebruiken',
+    tkBinnenkortHint: 'Vervalt binnen 30 dagen. Leg deze vooraan, of verplaats ze naar waar ze eerder gebruikt worden.',
+    tkBinnenkortGeen: 'Niets dat binnen 30 dagen vervalt.',
+    tkKpiOnbekend: 'onbekende barcodes',
+    tkKpiBatch: 'zonder lot/vervaldatum',
+    tkKpiOnvolledig: 'onvolledige producten',
+    tkKeerGezienN: '{n}× gescand',
+    hmTaakSteekproef: 'Steekproef: nog te tellen',
+    tlPlankHint: 'Plank tellen: scan alles wat op deze plank ligt (één scan per stuk). Alleen de producten die je scant worden vergeleken; de rest van de kast blijft ongemoeid. Is een product helemaal op? Gebruik dan Hertellen op de productpagina.',
+    tlNogEenPlank: 'Nog een plank',
+    tlNaarTaken: 'Naar Taken',
     managementCockpitTitle: '📊 Rapportage',
     rtFilterAlles: 'Alles',
     rtFilterTelling: 'Telling',
@@ -1883,7 +1959,7 @@ const TRANSLATIONS = {
     hmKpiVervalt: 'Vervalt ≤ 30 dagen',
     hmKpiVervaltSub: 'loten, waarvan {n} al over de datum',
     hmKpiTaken: 'Open taken',
-    hmKpiTakenSub: 'kastcontroles, vervallen, onbekend',
+    hmKpiTakenSub: 'steekproef, vervallen, onbekend',
     hmNogDagen: 'nog {n} d',
     hmStuk: '{n} st.',
     hmTaakKastcontrole: 'Kastcontroles verschuldigd',
@@ -2306,7 +2382,7 @@ const TRANSLATIONS = {
     tkHerTellenStart: 'Telling starten',
     tkHerTellenGeen: 'Geen actieve locaties om uit te kiezen.',
     tkHerTellenKastLabel: 'Kast',
-    tkPastExpiry: 'Over de vervaldatum',
+    tkPastExpiry: 'Over de vervaldatum: afboeken',
     tkPastExpiryHint: 'Nog op voorraad maar over de vervaldatum. Gebruik 🗑️ Vervallen Afschrijven om ze uit voorraad te verwijderen.',
     tkNothingExpired: 'Niets over de vervaldatum.',
     tkGoWriteOff: 'Naar Vervallen Afschrijven',
@@ -4142,7 +4218,7 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
       // productgegevens horen bij Datakwaliteit, niet bij de taken van vandaag).
       const plus = function (n, tekst, icoon, telt) { if (n > 0) { if (telt !== false) totaal += n; regels.push([icoon, tekst, n, telt !== false]); } };
       if (takenLaborant) {
-        plus(takenLaborant.kastcontrole.length, t('hmTaakKastcontrole'), '🗄️');
+        plus(takenLaborant.steekproefOpen || 0, t('hmTaakSteekproef'), '🔍');
         plus(takenLaborant.vervallen.length, t('hmTaakVervallen'), '⛔');
       }
       if (takenBeheerder) {
@@ -4709,421 +4785,306 @@ function rtOpenBewerk(idx) {
 // render-inhoud van beide is hier samengevoegd onder één back-knop.
 // =================================================================
 let takenWeergave = null;
+// v1.0.84: na een hertelling vanuit de steekproef terug naar Taken (i.p.v. de productpagina).
+let hertelTerugNaar = null;
 
-function showTaken() {
+function showTaken(voorkeur) {
   setRoute('taken');
   currentPage = 'taken';
   const heeftBeheerder = heeftScherm('taken-beheerder');
   const heeftLaborant = heeftScherm('taken-laborant');
-  takenWeergave = heeftLaborant ? 'laborant' : 'beheerder';
+  if (voorkeur && ((voorkeur === 'laborant' && heeftLaborant) || (voorkeur === 'beheerder' && heeftBeheerder))) takenWeergave = voorkeur;
+  else if (!takenWeergave || (takenWeergave === 'laborant' && !heeftLaborant) || (takenWeergave === 'beheerder' && !heeftBeheerder)) takenWeergave = heeftLaborant ? 'laborant' : 'beheerder';
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
-
-  // Naast de kastcontrole-taken die
-  // hieronder al binnenkomen (alleen locaties die AAN DE BEURT zijn),
-  // ook meteen de volledige locatielijst ophalen -- nodig voor de
-  // vrijwillige "opnieuw voorraadtelling uitvoeren"-keuze in
-  // takenLaborantHtml() hieronder, waar ELKE actieve locatie (niet alleen
-  // de verlopen) selecteerbaar moet zijn.
-  fetchLocaties(function (locRows) {
-    StocuroRun.withSuccessHandler(function (laborantData) {
-      if (heeftBeheerder) {
-        StocuroRun.withSuccessHandler(function (beheerderData) {
-          renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder, locRows);
-        }).getTakenBeheerder();
-      } else {
-        renderTaken(laborantData, null, heeftLaborant, heeftBeheerder, locRows);
-      }
-    }).getTakenLaborant();
-  });
+  let lab = null, beh = null, open = (heeftLaborant ? 1 : 0) + (heeftBeheerder ? 1 : 0);
+  const klaar = function () { if (--open === 0) renderTaken(lab, beh, heeftLaborant, heeftBeheerder); };
+  if (heeftLaborant) StocuroRun.withSuccessHandler(function (d) { lab = d; klaar(); }).withFailureHandler(function (e) { lab = { error: (e && e.error) || t('somethingWrong') }; klaar(); }).getTakenLaborant();
+  if (heeftBeheerder) StocuroRun.withSuccessHandler(function (d) { beh = d; klaar(); }).withFailureHandler(function (e) { beh = { error: (e && e.error) || t('somethingWrong') }; klaar(); }).getTakenBeheerder();
+  if (!open) renderTaken(null, null, false, false);
 }
+// Oude losse routes wijzen naar dezelfde pagina.
+function showTakenLaborant() { showTaken('laborant'); }
+function showTakenBeheerder() { showTaken('beheerder'); }
 
-// "Voorraadtellingen verschuldigd": per kast binnen een locatie (een
-// kastnaam is alleen uniek binnen zijn locatie). Elke locatie heeft
-// kasten, ook de kar; een locatie zonder kasten krijgt een knop naar
-// Inventarisatie. Zie getKastcontroleTaken() in includes/taken.php.
-function kastcontroleTabelHtml(data) {
-  let html = '<p class="form-hint">' + tf('tkCountsHint', { n: (window.TELLING_INTERVAL_MAANDEN || 3) }) + '</p>';
-  if (data.kastcontrole.length === 0) return html + '<p class="empty">' + t('tkNothingDue') + '</p>';
-  html += '<table><tr><th>' + t('colLocation') + '</th><th>' + t('tkHerTellenKastLabel') + '</th><th>' + t('colLastCounted') + '</th><th></th></tr>';
-  data.kastcontrole.forEach(function (item) {
-    // Locatie zonder kasten: eerst inrichten via Inventarisatie (die staat
-    // op Beheerder-taken; zonder die rechten alleen de melding).
-    if (item.geenKasten) {
-      html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td colspan="2"><span class="form-hint">' + t('tkNogGeenKasten') + '</span></td><td>'
-        + (heeftScherm('taken-beheerder') ? '<button class="action-btn taak-inventarisatie-btn" data-locatie="' + escapeAttr(item.locatie) + '">' + t('tkNaarInventarisatie') + '</button>' : '')
-        + '</td></tr>';
-      return;
-    }
-    const last = item.laatstGeteld ? String(item.laatstGeteld).substring(0, 10) : t('neverLabel');
-    html += '<tr><td>' + escapeHtml(item.locatie) + '</td><td>' + escapeHtml(item.kastlocatie) + '</td><td>' + escapeHtml(last) + '</td>'
-      + '<td><button class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(item.locatie) + '" data-kast="' + escapeAttr(item.kastlocatie) + '">' + t('tkStartCount') + '</button></td></tr>';
-  });
-  return html + '</table>';
+// ---------- bouwstenen ----------
+function tkKaart(id, icoon, titel, aantal, hint, inhoud, extraKop) {
+  return '<section class="tk-kaart" id="' + id + '"><div class="tk-kaart-kop"><span class="tk-kaart-icoon">' + icoon + '</span>'
+    // Titels uit oudere vertalingen beginnen soms al met een emoji: niet dubbel tonen.
+    + '<span class="tk-kaart-titel">' + escapeHtml(String(titel).replace(/^[^\p{L}\p{N}]+/u, '')) + '</span>'
+    + (aantal !== null && aantal !== undefined ? '<span class="tk-teller' + (aantal ? '' : ' nul') + '">' + aantal + '</span>' : '')
+    + (extraKop || '') + '</div>'
+    + (hint ? '<p class="tk-hint">' + hint + '</p>' : '') + inhoud + '</section>';
 }
-
-function takenLaborantHtml(data, locRows) {
-  let html = '<div class="section-title">' + t('tkCountsDue') + '</div>';
-  html += kastcontroleTabelHtml(data);
-
-  // "ik wil ook de optie 'opnieuw
-  // voorraadtelling uitvoeren', en dat je aldaar de kast kan selecteren
-  // die je wenst te controleren -- dit kunnen alle kasten zijn, en alle
-  // locaties. Het is geen taak als het niet nodig is, maar de laborant
-  // moet dit op een rustig moment wel kunnen selecteren." Bewust GEEN
-  // taak: telt niet mee in data.totaal, geen badge, staat hier gewoon
-  // altijd -- de lijst hierboven toont alleen locaties die AAN DE BEURT
-  // zijn (kastcontroleTaakVoorLocatie() in includes/taken.php), deze
-  // sectie laat ELKE actieve locatie kiezen (locRows, zie fetchLocaties()
-  // in showTaken()), ongeacht of die al verlopen is.
-  //
-  // "dat je aldaar de kast kan
-  // selecteren ... het is niet heel waarschijnlijk dat ik de hele berging
-  // in 1 keer ga scannen -- dus per kast per locatie." Naast de
-  // locatiekeuze hieronder komt er nu ook een TWEEDE, dynamisch geladen
-  // keuze (#herTellenKastPaneel, gevuld door laadHerTellenKastPaneel() via
-  // getKastlocatiesVoorLocatie()) met de kasten binnen die ene locatie,
-  // plus een "Hele locatie"-optie voor wie toch alles in één keer wil
-  // doen. Hergebruikt showTelling(locatie, kastlocatie) -- geen apart
-  // scherm nodig, alleen de bestaande Tellen-flow met een optionele
-  // kastlocatie-scope (zie includes/telling.php::verwerkTelling()).
-  const alleLocaties = actieveLocatieNamen(locRows || []);
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkHerTellenTitel') + '</div>';
-  html += '<p class="form-hint">' + t('tkHerTellenHint') + '</p>';
-  if (alleLocaties.length === 0) {
-    html += '<p class="empty">' + t('tkHerTellenGeen') + '</p>';
-  } else {
-    html += '<div class="form-group"><label>' + t('colLocation') + '</label>' + keuzeknoppenHtml('herTellenLocatie', alleLocaties, alleLocaties[0]) + '</div>';
-    html += '<div class="form-group"><label>' + t('tkHerTellenKastLabel') + '</label><div id="herTellenKastPaneel"><p class="form-hint">' + t('loading') + '</p></div></div>';
-    html += '<div class="edit-actions"><button class="action-btn" id="herTellenBtn">' + t('tkHerTellenStart') + '</button></div>';
-  }
-
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkPastExpiry') + '</div>';
-  html += '<p class="form-hint">' + t('tkPastExpiryHint') + '</p>';
-  if (data.vervallen.length === 0) {
-    html += '<p class="empty">' + t('tkNothingExpired') + '</p>';
-  } else {
-    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th><th>' + t('colExpiryDate') + '</th></tr>';
-    data.vervallen.forEach(function (item) {
-      html += '<tr class="critical"><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.lot || '-') + '</td>'
-        + '<td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td><td>' + escapeHtml(String(item.vervaldatum)) + '</td></tr>';
-    });
-    html += '</table>';
-    html += '<div class="edit-actions"><button class="edit-save" id="takenGaScannenBtn">' + t('tkGoWriteOff') + '</button></div>';
-  }
-
-  return html;
+function tkKpi(waarde, label, doel, toon) {
+  return '<button type="button" class="bv-kpi tk-kpi' + (toon ? ' ' + toon : '') + '" data-doel="' + escapeAttr(doel) + '"><span class="bv-kpi-waarde">' + waarde + '</span><span class="bv-kpi-label">' + escapeHtml(label) + '</span></button>';
 }
+function tkFoto(ean, naam) {
+  return '<span class="list-thumb-placeholder tk-foto" data-ean="' + escapeAttr(ean) + '">' + escapeHtml((naam || '?').trim().charAt(0).toUpperCase()) + '</span>';
+}
+function tkRij(ean, naam, regels, rechts, klasse) {
+  return '<div class="bv-item tk-rij ' + (klasse || '') + '">' + (ean ? tkFoto(ean, naam) : '<span class="list-thumb-placeholder">?</span>')
+    + '<div class="bv-item-info">' + (ean ? '<a class="product-link bv-item-naam" data-ean="' + escapeAttr(ean) + '">' + escapeHtml(naam || ean) + '</a>' : '<span class="bv-item-naam">' + escapeHtml(naam) + '</span>')
+    + regels + '</div><div class="bv-item-aantal">' + (rechts || '') + '</div></div>';
+}
+// Lijst met "toon meer": de eerste n zichtbaar, de rest achter een knop.
+function tkLijst(rijen, n, id) {
+  if (!rijen.length) return '';
+  let h = '<div class="bv-paklijst" id="' + id + '">';
+  rijen.forEach(function (r, i) { h += i < n ? r : r.replace('class="bv-item tk-rij ', 'class="bv-item tk-rij tk-verborgen '); });
+  h += '</div>';
+  if (rijen.length > n) h += '<button type="button" class="action-btn tk-meer" data-lijst="' + id + '" data-stap="' + n + '">' + escapeHtml(tf('tkToonMeer', { n: Math.min(n, rijen.length - n), rest: rijen.length - n })) + '</button>';
+  return h;
+}
+function tkDatum(d) {
+  if (!d) return '';
+  const p = String(d).substring(0, 10).split('-');
+  return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : String(d);
+}
+function tkGeleden(d) {
+  if (!d) return t('tkNooitGeteld');
+  const dagen = Math.round((new Date(new Date().toDateString()) - new Date(String(d).substring(0, 10))) / 86400000);
+  if (dagen <= 0) return t('tkVandaag');
+  if (dagen === 1) return t('tkGisteren');
+  if (dagen < 60) return tf('tkDagenGeleden', { n: dagen });
+  return tf('tkMaandenGeleden', { n: Math.round(dagen / 30) });
+}
+function tkLeeg(tekst) { return '<div class="tk-leeg">✅ ' + escapeHtml(tekst) + '</div>'; }
 
-function takenBeheerderHtml(data) {
-  // Inventarisatie: geen afgeleide taak maar een hulpmiddel dat je zelf
-  // start, daarom een vaste kaart bovenaan -- zie includes/inventarisatie.php.
-  let html = '<div class="section-title">' + t('ivTitel') + '</div>';
-  html += '<p class="form-hint">' + t('ivKaartHint') + '</p>';
-  html += '<div class="edit-actions"><button class="edit-save" id="inventarisatieStartBtn">' + t('ivStart') + '</button></div>';
+// ---------- Laborant ----------
+function takenLaborantHtml(d) {
+  const sp = d.steekproef || { items: [], perDag: 5 };
+  const perDag = sp.perDag || 5;
+  const vandaag = sp.items.slice(0, perDag);
+  const gedaan = vandaag.filter(function (i) { return i.klaar; }).length;
+  let html = '<div class="bv-kpis">'
+    + tkKpi(vandaag.length ? gedaan + '/' + vandaag.length : '—', t('tkKpiSteekproef'), 'tkSteekproef', vandaag.length && gedaan === vandaag.length ? 'goed' : '')
+    + tkKpi(d.vervallen.length, t('tkKpiVervallen'), 'tkVervallen', d.vervallen.length ? 'kritiek' : 'goed')
+    + tkKpi((d.binnenkort || []).length, t('tkKpiBinnenkort'), 'tkBinnenkort', (d.binnenkort || []).length ? 'let' : 'goed')
+    + '</div>';
 
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkOnbekend') + '</div>';
-  html += '<p class="form-hint">' + t('tkOnbekendHint') + '</p>';
-  if (!data.onbekendeScans || data.onbekendeScans.length === 0) {
-    html += '<p class="empty">' + t('tkOnbekendGeen') + '</p>';
+  // 1. Steekproef
+  let sInhoud = '';
+  if (!sp.items.length) {
+    sInhoud = tkLeeg(tf('tkSteekproefLeeg', { n: sp.minDagen || 30 }));
   } else {
-    html += '<table><tr><th>' + t('colEan') + '</th><th>' + t('onbOmschrijvingen') + '</th><th>' + t('colLocation') + '</th><th>' + t('tkKeerGezien') + '</th></tr>';
-    data.onbekendeScans.forEach(function (item) {
-      html += '<tr><td><code>' + escapeHtml(item.ean) + '</code></td><td>' + escapeHtml(item.omschrijvingen.join('; ') || '-') + '</td>'
-        + '<td>' + escapeHtml(item.locaties.join(', ') || '-') + '</td><td>' + item.aantalKeerGezien + '</td></tr>';
-    });
-    html += '</table>';
-    html += '<div class="edit-actions"><button class="edit-save" id="takenGaOnbekendBtn">' + t('tkGoOnbekend') + '</button></div>';
-  }
-
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkOnvolledig') + '</div>';
-  html += '<p class="form-hint">' + t('tkOnvolledigHint') + '</p>';
-  if (!data.onvolledigeProducten || data.onvolledigeProducten.length === 0) {
-    html += '<p class="empty">' + t('tkOnvolledigGeen') + '</p>';
-  } else {
-    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('tkOntbrekendeVelden') + '</th><th></th></tr>';
-    data.onvolledigeProducten.forEach(function (item) {
-      const badges = item.ontbrekend.map(function (veld) {
-        return '<span class="kastlocatie-badge" style="margin-right:4px;">' + escapeHtml(t('tkVeld_' + veld)) + '</span>';
+    const pct = vandaag.length ? Math.round(100 * gedaan / vandaag.length) : 0;
+    sInhoud += '<div class="bv-voortgang"><div class="bv-voortgang-tekst">' + escapeHtml(gedaan === vandaag.length ? t('tkSteekproefKlaar') : tf('tkSteekproefVoortgang', { n: gedaan, m: vandaag.length })) + '</div>'
+      + '<div class="bv-balk"><div class="bv-balk-vul" style="width:' + pct + '%"></div></div></div>';
+    const rijen = sp.items.map(function (i) {
+      const redenen = (i.redenen || []).map(function (r) {
+        if (r[0] === 'nooit') return '<span class="tk-reden">' + escapeHtml(t('tkRedenNooit')) + '</span>';
+        if (r[0] === 'dagen') return '<span class="tk-reden">' + escapeHtml(tf('tkRedenDagen', { n: r[1] })) + '</span>';
+        if (r[0] === 'handelingen') return '<span class="tk-reden">' + escapeHtml(tf('tkRedenHandelingen', { n: r[1] })) + '</span>';
+        if (r[0] === 'waarde') return '<span class="tk-reden">' + escapeHtml(tf('tkRedenWaarde', { n: r[1] })) + '</span>';
+        return '';
       }).join('');
-      html += '<tr><td>' + escapeHtml(item.naam) + '</td><td>' + badges + '</td>'
-        + '<td><button class="action-btn taak-product-btn" data-ean="' + escapeAttr(item.ean) + '">' + t('pdEdit') + '</button></td></tr>';
+      const regels = '<div class="bv-route"><span>📍 ' + escapeHtml(i.locatie + (i.kastlocatie ? ': ' + i.kastlocatie : '')) + '</span></div>'
+        + '<div class="bv-item-sub">' + escapeHtml(tf('tkVolgensStocuro', { n: i.systeemGisteren })) + ' ' + redenen + '</div>';
+      const rechts = i.klaar
+        ? '<span class="bv-vink">✓</span><div class="bv-item-sub">' + escapeHtml(tf('tkGedaanDoor', { wie: i.klaarDoor || '', tijd: String(i.klaarOm || '').substring(11, 16) })) + '</div>'
+        : '<button type="button" class="edit-save tk-tel-btn" data-ean="' + escapeAttr(i.ean) + '" data-locatie="' + escapeAttr(i.locatie) + '">🔁 ' + t('tkTellen') + '</button>';
+      return tkRij(i.ean, i.naam, regels, rechts, i.klaar ? 'klaar' : '');
     });
-    html += '</table>';
+    sInhoud += tkLijst(rijen, perDag, 'tkSteekproefLijst');
   }
+  html += tkKaart('tkSteekproef', '🔍', t('tkSteekproefTitel'), null, t('tkSteekproefHint'), sInhoud);
 
-  // Dit stond eerder bij Laborant-taken,
-  // maar is een databeheerkwestie (ooit ontvangen zonder batch-/vervaldatum-
-  // code te scannen), geen fysiek vloerwerk -- daarom hier. "Afronden" is
-  // geen knop naar een ander scherm (lot/vervaldatum zijn bewust niet los
-  // te bewerken, zie bewerkTransactieRegel() in includes/transacties.php);
-  // de aanwijzing staat in de hint-tekst: transactie verwijderen + opnieuw
-  // scannen (via Recente Transacties).
-  const ontbrekendeBatch = data.ontbrekendeBatch || [];
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkOntbrekendeBatch') + '</div>';
-  html += '<p class="form-hint">' + t('tkOntbrekendeBatchHint') + '</p>';
-  if (ontbrekendeBatch.length === 0) {
-    html += '<p class="empty">' + t('tkOntbrekendeBatchGeen') + '</p>';
-  } else {
-    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th></tr>';
-    ontbrekendeBatch.forEach(function (item) {
-      html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td></tr>';
-    });
-    html += '</table>';
+  // 2. Kast of plank tellen (vrijwillig)
+  const locs = (d.kasten || []).filter(function (l) { return l.kasten.length || heeftScherm('taken-beheerder'); });
+  let kInhoud = '';
+  if (!locs.length) kInhoud = '<p class="form-hint">' + t('tkGeenKastenHier') + '</p>';
+  else {
+    const eerste = (locs.find(function (l) { return l.kasten.length; }) || locs[0]).locatie;
+    kInhoud += keuzeknoppenHtml('tkKastLocatie', locs.map(function (l) { return l.locatie; }), eerste);
+    kInhoud += '<div id="tkKastenLijst" style="margin-top:0.75rem;"></div>';
   }
+  html += tkKaart('tkKasten', '🗄️', t('tkKastenTitel'), null, t('tkKastenHint'), kInhoud);
+
+  // 3. Over de vervaldatum
+  let vInhoud = '';
+  if (!d.vervallen.length) vInhoud = tkLeeg(t('tkNothingExpired'));
+  else {
+    vInhoud = tkLijst(d.vervallen.map(function (v) {
+      return tkRij(v.ean, v.productnaam, '<div class="bv-item-sub">' + escapeHtml([v.locatie, v.lot ? t('colLot') + ' ' + v.lot : '', tf('tkVervallenOp', { datum: tkDatum(v.vervaldatum) })].filter(Boolean).join(' · ')) + '</div>',
+        '<strong class="tk-aantal kritiek">' + v.huidig + '×</strong>', 'waarschuwing');
+    }), 8, 'tkVervallenLijst');
+    vInhoud += '<div class="edit-actions"><button class="edit-save" id="takenGaScannenBtn">' + t('tkGoWriteOff') + '</button></div>';
+  }
+  html += tkKaart('tkVervallen', '⛔', t('tkPastExpiry'), d.vervallen.length, t('tkPastExpiryHint'), vInhoud);
+
+  // 4. Binnenkort vervallen
+  const bk = d.binnenkort || [];
+  let bInhoud = !bk.length ? tkLeeg(t('tkBinnenkortGeen')) : tkLijst(bk.map(function (v) {
+    return tkRij(v.ean, v.productnaam, '<div class="bv-item-sub">' + escapeHtml([v.locatie, v.lot ? t('colLot') + ' ' + v.lot : '', tkDatum(v.vervaldatum)].filter(Boolean).join(' · ')) + '</div>',
+      '<span class="tk-dagen' + (v.dagen <= 7 ? ' kort' : '') + '">' + escapeHtml(v.dagen === 0 ? t('tkVandaag') : tf('hmNogDagen', { n: v.dagen })) + '</span><div class="bv-item-sub">' + v.huidig + '×</div>');
+  }), 8, 'tkBinnenkortLijst');
+  html += tkKaart('tkBinnenkort', '⏳', t('tkBinnenkortTitel'), bk.length, t('tkBinnenkortHint'), bInhoud);
   return html;
 }
 
-function renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder, locRows) {
+function tkKastenLijstHtml(loc) {
+  if (!loc) return '';
+  if (!loc.kasten.length) {
+    return '<p class="form-hint">' + t('tkNogGeenKasten') + '</p>'
+      + (heeftScherm('taken-beheerder') ? '<button class="action-btn taak-inventarisatie-btn" data-locatie="' + escapeAttr(loc.locatie) + '">' + t('tkNaarInventarisatie') + '</button>' : '');
+  }
+  const maandGrens = (window.TELLING_INTERVAL_MAANDEN || 3) * 30;
+  return '<div class="tk-kasten">' + loc.kasten.map(function (k) {
+    const dagen = k.laatstGeteld ? Math.round((new Date() - new Date(String(k.laatstGeteld).replace(' ', 'T'))) / 86400000) : null;
+    const toon = dagen === null ? 'nooit' : (dagen > maandGrens ? 'oud' : 'recent');
+    return '<div class="tk-kast ' + toon + '"><div class="tk-kast-info"><div class="tk-kast-naam">' + escapeHtml(k.naam) + '</div>'
+      + '<div class="bv-item-sub">' + escapeHtml(tf('tkKastSub', { n: k.producten, wanneer: tkGeleden(k.laatstGeteld) })) + '</div></div>'
+      + '<div class="tk-kast-knoppen"><button type="button" class="action-btn tk-plank-btn" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">📏 ' + t('tkPlank') + '</button>'
+      + '<button type="button" class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">🗄️ ' + t('tkHeleKast') + '</button></div></div>';
+  }).join('') + '</div>';
+}
+
+// ---------- Beheerder ----------
+function takenBeheerderHtml(d) {
+  const onb = d.onbekendeScans || [], onv = d.onvolledigeProducten || [], batch = d.ontbrekendeBatch || [];
+  let html = '<div class="bv-kpis">'
+    + tkKpi(onb.length, t('tkKpiOnbekend'), 'tkOnbekend', onb.length ? 'let' : 'goed')
+    + tkKpi(batch.length, t('tkKpiBatch'), 'tkBatch', batch.length ? 'let' : 'goed')
+    + tkKpi(onv.length, t('tkKpiOnvolledig'), 'tkOnvolledig', '')
+    + '</div>';
+
+  html += tkKaart('tkInventarisatie', '📦', t('ivTitel'), null, t('ivKaartHint'),
+    '<div class="edit-actions" style="margin-top:0"><button class="edit-save" id="inventarisatieStartBtn">' + t('ivStart') + '</button></div>');
+
+  let oInhoud = !onb.length ? tkLeeg(t('tkOnbekendGeen')) : tkLijst(onb.map(function (item) {
+    return tkRij(null, (item.omschrijvingen || []).join('; ') || t('slOnbekendTitel'),
+      '<div class="bv-item-sub"><code>' + escapeHtml(item.ean) + '</code>' + ((item.locaties || []).length ? ' · ' + escapeHtml(item.locaties.join(', ')) : '') + '</div>',
+      '<span class="tk-reden">' + escapeHtml(tf('tkKeerGezienN', { n: item.aantalKeerGezien })) + '</span>');
+  }), 8, 'tkOnbekendLijst');
+  if (onb.length) oInhoud += '<div class="edit-actions"><button class="edit-save" id="takenGaOnbekendBtn">' + t('tkGoOnbekend') + '</button></div>';
+  html += tkKaart('tkOnbekend', '❓', t('tkOnbekend'), onb.length, t('tkOnbekendHint'), oInhoud);
+
+  html += tkKaart('tkBatch', '🏷️', t('tkOntbrekendeBatch'), batch.length, t('tkOntbrekendeBatchHint'),
+    !batch.length ? tkLeeg(t('tkOntbrekendeBatchGeen')) : tkLijst(batch.map(function (item) {
+      return tkRij(item.ean, item.productnaam, '<div class="bv-item-sub">' + escapeHtml(item.locatie) + '</div>', '<strong class="tk-aantal">' + item.huidig + '×</strong>');
+    }), 8, 'tkBatchLijst'));
+
+  // Onvolledige productgegevens: filter per ontbrekend veld.
+  let vInhoud = '';
+  if (!onv.length) vInhoud = tkLeeg(t('tkOnvolledigGeen'));
+  else {
+    const perVeld = {};
+    onv.forEach(function (i) { i.ontbrekend.forEach(function (v) { perVeld[v] = (perVeld[v] || 0) + 1; }); });
+    vInhoud += '<div class="rt-filters tk-veld-filters"><button type="button" class="filter-btn active" data-veld="">' + escapeHtml(t('rtFilterAlles')) + ' (' + onv.length + ')</button>'
+      + Object.keys(perVeld).sort(function (a, b) { return perVeld[b] - perVeld[a]; }).map(function (v) {
+        return '<button type="button" class="filter-btn" data-veld="' + escapeAttr(v) + '">' + escapeHtml(t('tkVeld_' + v)) + ' (' + perVeld[v] + ')</button>';
+      }).join('') + '</div><div id="tkOnvolledigInhoud"></div>';
+  }
+  html += tkKaart('tkOnvolledig', '📝', t('tkOnvolledig'), onv.length, t('tkOnvolledigHint'), vInhoud);
+  return html;
+}
+
+function tkOnvolledigLijst(onv, veld) {
+  const lijst = veld ? onv.filter(function (i) { return i.ontbrekend.indexOf(veld) !== -1; }) : onv;
+  return tkLijst(lijst.map(function (item) {
+    const badges = item.ontbrekend.map(function (v) { return '<span class="tk-reden' + (v === veld ? ' actief' : '') + '">' + escapeHtml(t('tkVeld_' + v)) + '</span>'; }).join('');
+    return tkRij(item.ean, item.naam, '<div class="bv-item-sub">' + badges + '</div>',
+      magProductBewerken() ? '<button class="action-btn taak-product-btn" data-ean="' + escapeAttr(item.ean) + '">' + t('pdEdit') + '</button>' : '');
+  }), 15, 'tkOnvolledigLijst');
+}
+
+// ---------- pagina ----------
+function renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder) {
   const fout = (laborantData && laborantData.error) || (beheerderData && beheerderData.error);
   if (fout) {
-    document.getElementById('content').innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('errorLabel') + ': ' + fout + '</h2>';
+    document.getElementById('content').innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('errorLabel') + ': ' + escapeHtml(fout) + '</h2>';
     wire('backBtn', goBack);
     return;
   }
-
+  const content = document.getElementById('content');
   let html = '<h2>' + t('tkTitle') + '</h2>';
   if (heeftLaborant && heeftBeheerder) {
-    html += '<div class="vt-filters">'
-      + '<button class="filter-btn tk-weergave-btn' + (takenWeergave === 'laborant' ? ' active' : '') + '" data-weergave="laborant">' + t('tasksLab') + '</button>'
-      + '<button class="filter-btn tk-weergave-btn' + (takenWeergave === 'beheerder' ? ' active' : '') + '" data-weergave="beheerder">' + t('tasksAdmin') + '</button>'
+    const nLab = laborantData ? laborantData.totaal : 0;
+    const nBeh = beheerderData ? (beheerderData.onbekendeScans || []).length + (beheerderData.ontbrekendeBatch || []).length : 0;
+    html += '<div class="rt-filters">'
+      + '<button class="filter-btn tk-weergave-btn' + (takenWeergave === 'laborant' ? ' active' : '') + '" data-weergave="laborant">' + t('tasksLab') + (nLab ? ' <span class="bv-teller">' + nLab + '</span>' : '') + '</button>'
+      + '<button class="filter-btn tk-weergave-btn' + (takenWeergave === 'beheerder' ? ' active' : '') + '" data-weergave="beheerder">' + t('tasksAdmin') + (nBeh ? ' <span class="bv-teller">' + nBeh + '</span>' : '') + '</button>'
       + '</div>';
   }
-  if (heeftLaborant) html += '<div id="tkLaborant"' + (takenWeergave === 'laborant' ? '' : ' style="display:none;"') + '>' + takenLaborantHtml(laborantData, locRows) + '</div>';
+  if (heeftLaborant) html += '<div id="tkLaborant"' + (takenWeergave === 'laborant' ? '' : ' style="display:none;"') + '>' + takenLaborantHtml(laborantData) + '</div>';
   if (heeftBeheerder) html += '<div id="tkBeheerder"' + (takenWeergave === 'beheerder' ? '' : ' style="display:none;"') + '>' + takenBeheerderHtml(beheerderData) + '</div>';
+  content.innerHTML = html;
 
-  document.getElementById('content').innerHTML = html;
-  wire('backBtn', goBack);
-
-  document.querySelectorAll('.tk-weergave-btn').forEach(function (btn) {
+  content.querySelectorAll('.tk-weergave-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       takenWeergave = this.getAttribute('data-weergave');
-      const lab = document.getElementById('tkLaborant');
-      const beh = document.getElementById('tkBeheerder');
+      const lab = document.getElementById('tkLaborant'), beh = document.getElementById('tkBeheerder');
       if (lab) lab.style.display = takenWeergave === 'laborant' ? '' : 'none';
       if (beh) beh.style.display = takenWeergave === 'beheerder' ? '' : 'none';
-      document.querySelectorAll('.tk-weergave-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-weergave') === takenWeergave); });
+      content.querySelectorAll('.tk-weergave-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-weergave') === takenWeergave); });
     });
   });
+  // KPI-tegels scrollen naar hun kaart.
+  content.querySelectorAll('.tk-kpi').forEach(function (b) {
+    b.addEventListener('click', function () { const el = document.getElementById(this.getAttribute('data-doel')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  });
 
-  const gaScannenBtn = document.getElementById('takenGaScannenBtn');
-  if (gaScannenBtn) gaScannenBtn.addEventListener('click', showVervalAfboeken);
-  const gaOnbekendBtn = document.getElementById('takenGaOnbekendBtn');
-  if (gaOnbekendBtn) gaOnbekendBtn.addEventListener('click', showOnbekendeProducten);
+  // Kasten per locatie.
+  const tekenKasten = function (naam) {
+    const el = document.getElementById('tkKastenLijst');
+    if (!el || !laborantData) return;
+    el.innerHTML = tkKastenLijstHtml((laborantData.kasten || []).find(function (l) { return l.locatie === naam; }));
+    bindTakenKnoppen(el);
+  };
+  if (document.getElementById('tkKastLocatie')) {
+    bindKeuzeknoppen('tkKastLocatie', tekenKasten);
+    tekenKasten(document.getElementById('tkKastLocatie').value);
+  }
+  // Onvolledig: filter per veld.
+  const onvEl = document.getElementById('tkOnvolledigInhoud');
+  if (onvEl && beheerderData) {
+    const zet = function (veld) { onvEl.innerHTML = tkOnvolledigLijst(beheerderData.onvolledigeProducten || [], veld); bindTakenKnoppen(onvEl); };
+    content.querySelectorAll('.tk-veld-filters .filter-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        content.querySelectorAll('.tk-veld-filters .filter-btn').forEach(function (x) { x.classList.remove('active'); });
+        this.classList.add('active');
+        zet(this.getAttribute('data-veld'));
+      });
+    });
+    zet('');
+  }
+  wire('takenGaScannenBtn', showVervalAfboeken);
+  wire('takenGaOnbekendBtn', showOnbekendeProducten);
   wire('inventarisatieStartBtn', function () { showInventarisatie(); });
-  document.querySelectorAll('.taak-tellen-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () { showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast') || null); });
+  bindTakenKnoppen(content);
+}
+
+// Knoppen binnen (een deel van) de Takenpagina koppelen; veilig om opnieuw
+// aan te roepen op net getekende stukken (data-tk-gebonden).
+function bindTakenKnoppen(root) {
+  const eenmaal = function (sel, fn) {
+    root.querySelectorAll(sel).forEach(function (el) {
+      if (el.getAttribute('data-tk-gebonden')) return;
+      el.setAttribute('data-tk-gebonden', '1');
+      el.addEventListener('click', fn);
+    });
+  };
+  eenmaal('.tk-tel-btn', function () { hertelTerugNaar = function () { showTaken('laborant'); }; showHertelling(this.getAttribute('data-ean'), this.getAttribute('data-locatie')); });
+  eenmaal('.taak-tellen-btn', function () { showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast'), false); });
+  eenmaal('.tk-plank-btn', function () { showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast'), true); });
+  eenmaal('.taak-inventarisatie-btn', function () { showInventarisatie(this.getAttribute('data-locatie')); });
+  eenmaal('.taak-product-btn', function () { showProductEdit(this.getAttribute('data-ean')); });
+  eenmaal('.tk-meer', function () {
+    const lijst = document.getElementById(this.getAttribute('data-lijst'));
+    const stap = parseInt(this.getAttribute('data-stap'), 10) || 10;
+    if (!lijst) return;
+    const verborgen = Array.from(lijst.querySelectorAll('.tk-verborgen'));
+    verborgen.slice(0, stap).forEach(function (r) { r.classList.remove('tk-verborgen'); });
+    const rest = verborgen.length - stap;
+    if (rest <= 0) this.remove(); else this.textContent = tf('tkToonMeer', { n: Math.min(stap, rest), rest: rest });
   });
-  document.querySelectorAll('.taak-inventarisatie-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () { showInventarisatie(this.getAttribute('data-locatie')); });
-  });
-  document.querySelectorAll('.taak-product-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () { showProductEdit(this.getAttribute('data-ean')); });
-  });
-  document.querySelectorAll('.product-link').forEach(function (el) {
+  root.querySelectorAll('a.product-link').forEach(function (el) {
+    if (el.getAttribute('data-tk-gebonden')) return;
+    el.setAttribute('data-tk-gebonden', '1');
+    if (!heeftScherm('product-search')) { el.classList.remove('product-link'); return; }
     el.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); });
   });
-
-  // Vrijwillige "opnieuw voorraadtelling uitvoeren"-actie, zie
-  // takenLaborantHtml() hierboven -- alleen aanwezig als er
-  // actieve locaties zijn om uit te kiezen. Kiezen van een locatie ververst
-  // meteen de bijbehorende kastenlijst (laadHerTellenKastPaneel()); Start
-  // stuurt beide gekozen waarden door aan showTelling().
-  bindKeuzeknoppen('herTellenLocatie', function (gekozenLocatie) {
-    laadHerTellenKastPaneel(gekozenLocatie);
-  });
-  const herTellenLocatieInput = document.getElementById('herTellenLocatie');
-  if (herTellenLocatieInput && herTellenLocatieInput.value) {
-    laadHerTellenKastPaneel(herTellenLocatieInput.value);
-  }
-  const herTellenBtn = document.getElementById('herTellenBtn');
-  if (herTellenBtn) {
-    herTellenBtn.addEventListener('click', function () {
-      const gekozenLocatie = document.getElementById('herTellenLocatie').value;
-      const kastInput = document.getElementById('herTellenKast');
-      const gekozenKast = kastInput ? kastInput.value : '';
-      if (gekozenLocatie && gekozenKast) showTelling(gekozenLocatie, gekozenKast);
-    });
-  }
-}
-
-/**
- * Ververst #herTellenKastPaneel met de
- * kasten binnen ÉÉN gekozen locatie (getKastlocatiesVoorLocatie(), zie
- * kastlocatiesVoorLocatie() in includes/locaties.php), plus een altijd
- * aanwezige "Hele locatie"-optie (lege waarde -- betekent voor
- * showTelling()/verwerkTelling() een niet-kast-scoped, volledige telling).
- * Los gehouden van keuzeknoppenHtml()/bindKeuzeknoppen() omdat de lege
- * "hele locatie"-optie een vertaalde label nodig heeft i.p.v. de kale
- * waarde zelf als label (wat keuzeknoppenHtml() altijd doet).
- */
-function laadHerTellenKastPaneel(locatie) {
-  const paneel = document.getElementById('herTellenKastPaneel');
-  if (!paneel) return;
-  paneel.innerHTML = '<p class="form-hint">' + t('loading') + '</p>';
-  StocuroRun.withSuccessHandler(function (kasten) {
-    const p = document.getElementById('herTellenKastPaneel');
-    if (!p) return; // van pagina gewisseld terwijl dit nog laadde
-    p.innerHTML = herTellenKastKnoppenHtml(kasten || []);
-    bindHerTellenKastKnoppen();
-  }).withFailureHandler(function () {
-    const p = document.getElementById('herTellenKastPaneel');
-    if (p) p.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>';
-  }).getKastlocatiesVoorLocatie(locatie, 'kastlocaties');
-}
-
-function herTellenKastKnoppenHtml(kasten) {
-  // Altijd per kast tellen (elke locatie heeft kasten) -- geen "Hele
-  // locatie"-optie meer; de eerste kast staat standaard geselecteerd.
-  if (kasten.length === 0) {
-    return '<input type="hidden" id="herTellenKast" value=""><p class="form-hint">' + t('tkGeenKastenHier') + '</p>';
-  }
-  let html = '<input type="hidden" id="herTellenKast" value="' + escapeAttr(kasten[0]) + '">';
-  html += '<div class="keuzeknoppen" id="herTellenKastKnoppen">';
-  kasten.forEach(function (k, i) {
-    html += '<button type="button" class="keuzeknop' + (i === 0 ? ' active' : '') + '" data-waarde="' + escapeAttr(k) + '">' + escapeHtml(k) + '</button>';
-  });
-  html += '</div>';
-  return html;
-}
-
-function bindHerTellenKastKnoppen() {
-  const container = document.getElementById('herTellenKastKnoppen');
-  if (!container) return;
-  container.querySelectorAll('.keuzeknop').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      container.querySelectorAll('.keuzeknop').forEach(function (b) { b.classList.remove('active'); });
-      this.classList.add('active');
-      const kastInput = document.getElementById('herTellenKast');
-      if (kastInput) kastInput.value = this.getAttribute('data-waarde');
-    });
-  });
-}
-
-function showTakenLaborant() {
-  setRoute('taken-laborant');
-  currentPage = 'taken-laborant';
-  document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
-  StocuroRun.withSuccessHandler(renderTakenLaborant).getTakenLaborant();
-}
-
-function renderTakenLaborant(data) {
-  if (data.error) {
-    document.getElementById('content').innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('errorLabel') + ': ' + data.error + '</h2>';
-    wire('backBtn', goBack);
-    return;
-  }
-
-  let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tasksLab') + '</h2>';
-
-  html += '<div class="section-title">' + t('tkCountsDue') + '</div>';
-  html += kastcontroleTabelHtml(data);
-
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkPastExpiry') + '</div>';
-  html += '<p class="form-hint">' + t('tkPastExpiryHint') + '</p>';
-  if (data.vervallen.length === 0) {
-    html += '<p class="empty">' + t('tkNothingExpired') + '</p>';
-  } else {
-    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLot') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th><th>' + t('colExpiryDate') + '</th></tr>';
-    data.vervallen.forEach(function (item) {
-      html += '<tr class="critical"><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.lot || '-') + '</td>'
-        + '<td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td><td>' + escapeHtml(String(item.vervaldatum)) + '</td></tr>';
-    });
-    html += '</table>';
-    html += '<div class="edit-actions"><button class="edit-save" id="takenGaScannenBtn">' + t('tkGoWriteOff') + '</button></div>';
-  }
-
-  // : voorraad die is ontvangen zonder dat
-  // ooit een batch-/vervaldatumcode is meegescand (bv. alleen de GTIN van
-  // een doos gescand). "Afronden" is hier geen knop naar een ander scherm
-  // (lot/vervaldatum zijn bewust niet los te bewerken, zie
-  // bewerkTransactieRegel() in includes/transacties.php) -- de aanwijzing
-  // staat in de hint-tekst: transactie verwijderen + opnieuw scannen.
-  const ontbrekendeBatch = data.ontbrekendeBatch || [];
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkOntbrekendeBatch') + '</div>';
-  html += '<p class="form-hint">' + t('tkOntbrekendeBatchHint') + '</p>';
-  if (ontbrekendeBatch.length === 0) {
-    html += '<p class="empty">' + t('tkOntbrekendeBatchGeen') + '</p>';
-  } else {
-    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colLocation') + '</th><th>' + t('colQty') + '</th></tr>';
-    ontbrekendeBatch.forEach(function (item) {
-      html += '<tr><td><a class="product-link" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(item.productnaam || item.ean) + '</a></td><td>' + escapeHtml(item.locatie) + '</td><td>' + item.huidig + '</td></tr>';
-    });
-    html += '</table>';
-  }
-
-  document.getElementById('content').innerHTML = html;
-  wire('backBtn', goBack);
-  const gaScannenBtn = document.getElementById('takenGaScannenBtn');
-  if (gaScannenBtn) gaScannenBtn.addEventListener('click', showVervalAfboeken);
-  document.querySelectorAll('.taak-tellen-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast') || null);
-    });
-  });
-  document.querySelectorAll('.product-link').forEach(function (el) {
-    el.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); });
-  });
-}
-
-function showTakenBeheerder() {
-  setRoute('taken-beheerder');
-  currentPage = 'taken-beheerder';
-  document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
-  StocuroRun.withSuccessHandler(renderTakenBeheerder).getTakenBeheerder();
-}
-
-function renderTakenBeheerder(data) {
-  if (data.error) {
-    document.getElementById('content').innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('errorLabel') + ': ' + data.error + '</h2>';
-    wire('backBtn', goBack);
-    return;
-  }
-
-  let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tasksAdmin') + '</h2>';
-
-  // Barcodes die tijdens een scan niet
-  // herkend werden, met de omschrijving van de scanner erbij -- afronden
-  // gebeurt op het Admin-scherm "Onbekende Producten".
-  html += '<div class="section-title">' + t('tkOnbekend') + '</div>';
-  html += '<p class="form-hint">' + t('tkOnbekendHint') + '</p>';
-  if (!data.onbekendeScans || data.onbekendeScans.length === 0) {
-    html += '<p class="empty">' + t('tkOnbekendGeen') + '</p>';
-  } else {
-    html += '<table><tr><th>' + t('colEan') + '</th><th>' + t('onbOmschrijvingen') + '</th><th>' + t('colLocation') + '</th><th>' + t('tkKeerGezien') + '</th></tr>';
-    data.onbekendeScans.forEach(function (item) {
-      html += '<tr><td><code>' + escapeHtml(item.ean) + '</code></td><td>' + escapeHtml(item.omschrijvingen.join('; ') || '-') + '</td>'
-        + '<td>' + escapeHtml(item.locaties.join(', ') || '-') + '</td><td>' + item.aantalKeerGezien + '</td></tr>';
-    });
-    html += '</table>';
-    html += '<div class="edit-actions"><button class="edit-save" id="takenGaOnbekendBtn">' + t('tkGoOnbekend') + '</button></div>';
-  }
-
-  // : welke producten missen essentiële informatie?
-  html += '<div class="section-title" style="margin-top:1.5rem;">' + t('tkOnvolledig') + '</div>';
-  html += '<p class="form-hint">' + t('tkOnvolledigHint') + '</p>';
-  if (!data.onvolledigeProducten || data.onvolledigeProducten.length === 0) {
-    html += '<p class="empty">' + t('tkOnvolledigGeen') + '</p>';
-  } else {
-    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('tkOntbrekendeVelden') + '</th><th></th></tr>';
-    data.onvolledigeProducten.forEach(function (item) {
-      const badges = item.ontbrekend.map(function (veld) {
-        return '<span class="kastlocatie-badge" style="margin-right:4px;">' + escapeHtml(t('tkVeld_' + veld)) + '</span>';
-      }).join('');
-      html += '<tr><td>' + escapeHtml(item.naam) + '</td><td>' + badges + '</td>'
-        + '<td><button class="action-btn taak-product-btn" data-ean="' + escapeAttr(item.ean) + '">' + t('pdEdit') + '</button></td></tr>';
-    });
-    html += '</table>';
-  }
-
-  document.getElementById('content').innerHTML = html;
-  wire('backBtn', goBack);
-  const gaOnbekendBtn = document.getElementById('takenGaOnbekendBtn');
-  if (gaOnbekendBtn) gaOnbekendBtn.addEventListener('click', showOnbekendeProducten);
-  document.querySelectorAll('.taak-product-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      showProductEdit(this.getAttribute('data-ean'));
-    });
-  });
+  vulFotoPlekken(root, '.tk-foto');
 }
 
 // -----------------------------------------------------------------
@@ -5133,24 +5094,28 @@ function renderTakenBeheerder(data) {
 // systeemaantal per product wordt server-side bepaald en geboekt, zie
 // includes/telling.php.
 // -----------------------------------------------------------------
-function showTelling(locatie, kastlocatie) {
+// plank (v1.0.84): alleen de gescande producten vergelijken, zie
+// verwerkTelling() $alleenGescand in includes/telling.php.
+function showTelling(locatie, kastlocatie, plank) {
   if (!kastlocatie) { showTaken(); return; } // altijd per kast tellen
   setRoute('telling', locatie);
   currentPage = 'telling';
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
-  renderTellingForm(locatie, kastlocatie || null);
+  renderTellingForm(locatie, kastlocatie || null, !!plank);
 }
 
-function renderTellingForm(locatie, kastlocatie) {
+function renderTellingForm(locatie, kastlocatie, plank) {
   // Titel/subtitel tonen de gekozen kast erbij als deze
   // telling met opzet tot één kast beperkt is (kastlocatie !== null) --
   // zie verwerkTelling() in includes/telling.php voor de matching-logica.
-  const titelSuffix = kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie);
+  const titelSuffix = (kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie)) + (plank ? ' – ' + escapeHtml(t('tkPlank')) : '');
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tlTitle') + titelSuffix + '</h2>';
-  if (kastlocatie) {
-    html += '<p class="form-hint">' + tf('tlKastHint', { kast: kastlocatie }) + '</p>';
+  if (plank) {
+    html += '<div class="bv-melding" style="margin-bottom:1rem">📏 ' + escapeHtml(t('tlPlankHint')) + '</div>';
+  } else {
+    if (kastlocatie) html += '<p class="form-hint">' + tf('tlKastHint', { kast: kastlocatie }) + '</p>';
+    html += '<p class="form-hint">' + t('tlHint') + '</p>';
   }
-  html += '<p class="form-hint">' + t('tlHint') + '</p>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
   html += stapHtml(1, t('tlScansLabel'), scanVakHtml('tellingGs1', 'tellingGs1Hint', 'tellingLijst'));
   html += '<div id="onbekendPaneel"></div>';
@@ -5178,6 +5143,7 @@ function renderTellingForm(locatie, kastlocatie) {
       omschrijvingen: omschrijvingen || {},
       kastlocatie: kastlocatie || '',
       lot_invoer: lotInvoer || {},
+      alleen_gescand: !!plank,
     }, function (result) {
       if (result.onbekend) {
         btn.disabled = false;
@@ -5193,7 +5159,13 @@ function renderTellingForm(locatie, kastlocatie) {
         });
         return;
       }
-      renderTellingResultaat(locatie, kastlocatie, result);
+      if (result.success === false) {
+        btn.disabled = false;
+        errorEl.textContent = result.error || t('somethingWrong');
+        errorEl.style.display = 'block';
+        return;
+      }
+      renderTellingResultaat(locatie, kastlocatie, result, plank);
     }, function (err) {
       btn.disabled = false;
       errorEl.textContent = err.error || t('somethingWrong');
@@ -5203,8 +5175,8 @@ function renderTellingForm(locatie, kastlocatie) {
   btn.addEventListener('click', function () { doSubmit({}, {}, {}); });
 }
 
-function renderTellingResultaat(locatie, kastlocatie, result) {
-  const titelSuffix = kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie);
+function renderTellingResultaat(locatie, kastlocatie, result, plank) {
+  const titelSuffix = (kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie)) + (plank ? ' – ' + escapeHtml(t('tkPlank')) : '');
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tlTitle') + titelSuffix + '</h2>';
   html += '<p class="form-hint">' + tf('tlProcessed', { n: result.verwerkt }) + (result.fouten.length ? tf('tlAndErrors', { n: result.fouten.length }) : '') + '.</p>';
 
@@ -5241,9 +5213,13 @@ function renderTellingResultaat(locatie, kastlocatie, result) {
   if (result.logistiekBeheerd && result.logistiekBeheerd.length) {
     html += '<p class="form-hint">' + escapeHtml(tf('lgBeheerd', { namen: result.logistiekBeheerd.map(function (r) { return r.naam; }).join(', ') })) + '</p>';
   }
+  html += '<div class="edit-actions">' + (plank ? '<button class="edit-save" id="tlNogPlank">📏 ' + t('tlNogEenPlank') + '</button>' : '')
+    + '<button class="edit-cancel" id="tlNaarTaken">' + t('tlNaarTaken') + '</button></div>';
 
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
+  wire('tlNogPlank', function () { showTelling(locatie, kastlocatie, true); });
+  wire('tlNaarTaken', function () { showTaken('laborant'); });
 }
 
 // -----------------------------------------------------------------
@@ -8003,6 +7979,7 @@ function wireHertelKnoppen(container) {
     b.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
+      hertelTerugNaar = null; // vanaf product/houdbaarheid: daarna naar de productpagina
       showHertelling(this.getAttribute('data-ean'), this.getAttribute('data-locatie'));
     });
   });
@@ -8100,7 +8077,7 @@ function renderHertelUitkomst(r, gs1, nietsGevonden, lotInvoer) {
     apiPost('api/hertelling.php', { actie: 'verwerk', ean: r.ean, locatie: r.locatie, gs1_raw: gs1, niets_gevonden: nietsGevonden, lot_invoer: lotInvoer }, function (res) {
       if (res.lotOntbrekend || !res.success) { btn.disabled = false; alert(res.error || t('somethingWrong')); return; }
       alert(res.verwerkt ? tf('htOpgeslagen', { n: res.verwerkt }) : t('htOpgeslagenGeen'));
-      showProductDetail(r.ean);
+      if (hertelTerugNaar) { const terug = hertelTerugNaar; hertelTerugNaar = null; terug(); } else showProductDetail(r.ean);
     }, function (err) { btn.disabled = false; alert((err && err.error) || t('somethingWrong')); });
   });
 }

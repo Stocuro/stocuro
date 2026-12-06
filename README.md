@@ -60,6 +60,22 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.0.84 — Tasks reworked: a daily spot check instead of overdue cabinet counts.**
+  Counting every cabinet every 3 months turned out not to be feasible. Lab
+  tasks now show: a daily spot check of 5 products (the same list for
+  everyone, chosen from data up to yesterday: longest unchecked, picked most
+  often since, highest value, with a small daily rotation; products checked
+  in the last 30 days are skipped), each with a Count button that opens
+  Recount and returns to Tasks, ticked off with who and when; "count a
+  cabinet or shelf when you have time" per location, with when each cabinet
+  was last fully counted; past expiry (write off) and expiring within 30
+  days (use first). New shelf count: only the scanned products are compared,
+  the rest of the cabinet is left alone and the cabinet does not count as
+  fully counted. New table `controle_log` (migration 056, back-filled from
+  earlier counts) records every check, also when nothing differed. Admin
+  tasks in the same card style, with a filter per missing field for
+  incomplete products. The home screen counts open spot-check items instead
+  of overdue cabinets.
 - **v1.0.83 — Refill in the same style as Use and Receive.** Key figures at the
   top (products, items to pick, locations short), notes as calm info boxes,
   then three numbered steps: 1) choose the location (buttons show how many

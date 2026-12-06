@@ -781,3 +781,41 @@ a.product-link.bv-item-naam:hover { color: #667eea; text-decoration: underline; 
 .bv-item.waarschuwing { background: #fffaf0; }
 .bv-tekort { display: inline-block; font-size: 13px; font-weight: 600; color: #8a5300; background: #fdecd3; border-radius: 999px; padding: 2px 10px; }
 @media (max-width: 700px) { .bv-item { grid-template-columns: 44px 1fr; } .bv-item-aantal { grid-column: 2; text-align: left; } }
+
+/* Taken (v1.0.84): kaarten met steekproef, kasten, vervallen; hergebruikt
+   de rijen van Bijvullen (.bv-item) */
+.tk-kaart { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 1rem 1.25rem; margin-bottom: 1rem; scroll-margin-top: 1rem; }
+.tk-kaart-kop { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.35rem; }
+.tk-kaart-icoon { font-size: 20px; }
+.tk-kaart-titel { font-weight: 700; font-size: 17px; color: #2b2f3a; }
+.tk-teller { min-width: 24px; padding: 0 8px; border-radius: 999px; background: #fdecd3; color: #8a5300; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+.tk-teller.nul { background: #e3f5ea; color: #137a3d; }
+.tk-hint { color: #8a8fa3; font-size: 13px; line-height: 1.45; margin: 0 0 0.75rem; }
+.tk-leeg { background: #f0faf4; color: #137a3d; border-radius: 8px; padding: 0.7rem 0.9rem; font-size: 14px; }
+.tk-kpi { border: none; text-align: left; cursor: pointer; font: inherit; transition: transform 0.15s, box-shadow 0.15s; border-left: 4px solid #d9dceb; }
+.tk-kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.1); }
+.tk-kpi.goed { border-left-color: #22a35a; }
+.tk-kpi.let { border-left-color: #f0a030; }
+.tk-kpi.kritiek { border-left-color: #dc2626; }
+.tk-reden { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #eef0fc; color: #3b4bb0; margin: 3px 4px 0 0; }
+.tk-reden.actief { background: #667eea; color: white; }
+.tk-rij .edit-save { padding: 0.5rem 1rem; white-space: nowrap; }
+.tk-rij.tk-verborgen { display: none; }
+.tk-meer { margin-top: 0.6rem; }
+.tk-aantal { display: inline-block; font-size: 16px; color: #3b4050; background: #f4f5fa; border-radius: 999px; padding: 2px 10px; }
+.tk-aantal.kritiek { color: #9b1c1c; background: #fdeaea; }
+.tk-dagen { display: inline-block; font-size: 13px; font-weight: 600; color: #8a5300; background: #fdecd3; border-radius: 999px; padding: 2px 10px; }
+.tk-dagen.kort { color: #9b1c1c; background: #fdeaea; }
+.bv-item.waarschuwing.tk-rij { background: #fff7f7; }
+.tk-kasten { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 0.6rem; }
+.tk-kast { display: flex; align-items: center; gap: 0.75rem; border: 1px solid #e6e8f2; border-left: 4px solid #d9dceb; border-radius: 10px; padding: 0.6rem 0.75rem; }
+.tk-kast.recent { border-left-color: #22a35a; }
+.tk-kast.oud { border-left-color: #f0a030; }
+.tk-kast-info { flex: 1; min-width: 0; }
+.tk-kast-naam { font-weight: 600; font-size: 14px; color: #2b2f3a; }
+.tk-kast-knoppen { display: flex; gap: 0.35rem; flex: none; }
+.tk-kast-knoppen .action-btn { padding: 0.4rem 0.7rem; font-size: 13px; white-space: nowrap; }
+.tk-weergave-btn .bv-teller { margin-left: 6px; }
+.filter-btn.active .bv-teller { background: rgba(255,255,255,0.25); color: white; }
+.rt-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+.rt-filters .filter-btn { margin: 0; }

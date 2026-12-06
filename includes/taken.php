@@ -17,14 +17,10 @@
  * 'taken-laborant'), elk met zijn eigen getTaken*()-functie hieronder --
  * geen enkele plek roept nog beide categorieën samen op.
  *
- * 1. Kastcontrole (LABORANT): elke KAST binnen een actieve locatie hoort
- *    periodiek (om de TELLING_INTERVAL_MAANDEN maanden, config/
- *    constants.php) fysiek geteld te worden. Een kastnaam is alleen uniek
- *    binnen zijn locatie, dus de taak is per locatie + kast (kast_tellingen,
- *    migratie 046). Elke locatie heeft kasten, ook de kar (migratie 047);
- *    een locatie die nog GEEN kasten heeft verschijnt als taak met
- *    geenKasten = true (kasten aanmaken via Inventarisatie). Een oudere
- *    telling van de hele locatie telt nog mee voor al haar kasten.
+ * 1. Steekproef (LABORANT, v1.0.84): elke dag een paar producten natellen
+ *    (Hertellen), zie getSteekproef(). Vervangt "elke kast elke 3
+ *    maanden": hele kasten tellen bleek niet haalbaar. Een kast of plank
+ *    tellen kan nog steeds, vrijwillig (getKastenOverzicht()).
  * 2. Vervallen voorraad (LABORANT): lots die al over de vervaldatum zijn
  *    EN nog voorraad hebben (afgeleid uit transactielog, dezelfde
  *    optelling als voorraadLot() in voorraad.php) -- een seintje om die
@@ -60,55 +56,141 @@ require_once __DIR__ . '/voorraad.php';
 require_once __DIR__ . '/onbekende_scans.php';
 require_once __DIR__ . '/compleetheid.php';
 
-function kastcontroleTaakVoorLocatie(string $naam, ?string $laatstGeteld, ?string $kastlocatie = null): array {
-    $volgende = $laatstGeteld
-        ? (new DateTime($laatstGeteld))->modify('+' . TELLING_INTERVAL_MAANDEN . ' months')
-        : null;
-    $verlopen = $volgende === null || $volgende <= new DateTime('today');
+/**
+ * v1.0.84: dagelijkse steekproef i.p.v. "elke kast elke 3 maanden".
+ * Hele kasten tellen is in de praktijk niet haalbaar; een paar producten
+ * per dag natellen (cycle counting) wel. Stocuro kiest elke dag dezelfde
+ * lijst voor iedereen, op basis van gegevens van vóór vandaag (zodat de
+ * lijst gedurende de dag niet verspringt):
+ *   - producten met voorraad op een actieve locatie (niet: Magazijn-
+ *     voorraad die Logistiek beheert);
+ *   - niet gecontroleerd in de laatste STEEKPROEF_MIN_DAGEN dagen;
+ *   - punten voor: dagen sinds de laatste controle (nooit = 400), hoe vaak
+ *     het sindsdien gepakt/verplaatst is (meer handelingen = meer kans op
+ *     een gemiste scan) en de waarde die er ligt; plus een kleine, per dag
+ *     wisselende toevalsfactor zodat gelijke kandidaten rouleren.
+ * Een product dat vandaag (her)geteld is, blijft in de lijst staan met
+ * een vinkje (klaar), zodat je voortgang ziet.
+ * Gecontroleerd = een rij in controle_log (migratie 056): hertelling,
+ * kast- of planktelling, inventarisatie.
+ */
+function getSteekproef(int $aantal = 15): array {
+    $pdo = db();
+    $actief = [];
+    foreach (getLocatieInstellingen() as $r) if ($r['actief']) $actief[$r['naam']] = true;
+    foreach (getLocatiesExtra() as $r) if ($r['actief']) $actief[$r['naam']] = true;
+    $artikelen = artikelenMap();
+
+    $in = sqlInList(TRANSACTIETYPES_INKOMEND);
+    $uit = sqlInList(TRANSACTIETYPES_UITGAAND);
+    // Voorraad aan het eind van gisteren.
+    $voorraad = $pdo->query(
+        "SELECT ean, locatie,
+                SUM(CASE WHEN transactietype IN ($in) THEN hoeveelheid ELSE 0 END)
+                - SUM(CASE WHEN transactietype IN ($uit) THEN hoeveelheid ELSE 0 END) AS huidig
+         FROM transactielog WHERE tijdstempel < CURDATE()
+         GROUP BY ean, locatie HAVING huidig > 0"
+    )->fetchAll();
+
+    $laatste = [];
+    foreach ($pdo->query("SELECT ean, locatie, MAX(tijdstempel) AS t FROM controle_log WHERE tijdstempel < CURDATE() GROUP BY ean, locatie") as $r) {
+        $laatste[(string) $r['ean'] . '|' . $r['locatie']] = $r['t'];
+    }
+    $vandaag = [];
+    foreach ($pdo->query("SELECT ean, locatie, tijdstempel, gebruiker_naam FROM controle_log WHERE tijdstempel >= CURDATE() ORDER BY tijdstempel") as $r) {
+        $vandaag[(string) $r['ean'] . '|' . $r['locatie']] = ['om' => $r['tijdstempel'], 'door' => $r['gebruiker_naam']];
+    }
+    // Handelingen (verbruik, verplaatsing, retour, afboeken) in het laatste jaar.
+    $handelingen = [];
+    $stmt = $pdo->query(
+        "SELECT ean, locatie, tijdstempel FROM transactielog
+         WHERE tijdstempel < CURDATE() AND tijdstempel >= CURDATE() - INTERVAL 365 DAY
+           AND transactietype IN ('Verbruik', 'Verplaatsing uit', 'Verplaatsing in', 'Retournering', 'Vervallen')"
+    );
+    foreach ($stmt as $r) $handelingen[(string) $r['ean'] . '|' . $r['locatie']][] = $r['tijdstempel'];
+
+    $vandaagDatum = new DateTime('today');
+    $grens = (clone $vandaagDatum)->modify('-' . STEEKPROEF_MIN_DAGEN . ' days')->format('Y-m-d H:i:s');
+    $kandidaten = [];
+    foreach ($voorraad as $v) {
+        $ean = (string) $v['ean'];
+        $loc = $v['locatie'];
+        $artikel = $artikelen[$ean] ?? null;
+        if ($artikel === null || !isset($actief[$loc])) continue;
+        if (magazijnOnbeperktOp($ean, $loc, (string) $artikel['besteltype'])) continue;
+        $sleutel = $ean . '|' . $loc;
+        $lc = $laatste[$sleutel] ?? null;
+        if ($lc !== null && $lc >= $grens) continue;
+        $dagen = $lc === null ? null : (int) (new DateTime(substr($lc, 0, 10)))->diff($vandaagDatum)->days;
+        $sinds = array_filter($handelingen[$sleutel] ?? [], fn($t) => $lc === null || $t > $lc);
+        $nHandelingen = count($sinds);
+        $waarde = (int) $v['huidig'] * (float) $artikel['prijs'];
+        $score = ($dagen === null ? 400 : min(365, $dagen))
+            + 8 * min(20, $nHandelingen)
+            + min(60, $waarde / 25)
+            + (crc32($sleutel . '|' . $vandaagDatum->format('Y-m-d')) % 1000) / 50;
+        $redenen = [];
+        $redenen[] = $dagen === null ? ['nooit', null] : ['dagen', $dagen];
+        if ($nHandelingen >= 3) $redenen[] = ['handelingen', $nHandelingen];
+        if ($waarde >= 500) $redenen[] = ['waarde', (int) round($waarde)];
+        $kandidaten[] = [
+            'ean' => $ean, 'naam' => $artikel['productnaam'], 'locatie' => $loc,
+            'kastlocatie' => artikelKastlocatie($artikel, $loc),
+            'systeemGisteren' => (int) $v['huidig'],
+            'laatstGecontroleerd' => $lc, 'dagen' => $dagen,
+            'handelingen' => $nHandelingen, 'waarde' => round($waarde, 2),
+            'redenen' => $redenen, 'score' => $score,
+            'klaar' => isset($vandaag[$sleutel]),
+            'klaarOm' => $vandaag[$sleutel]['om'] ?? null,
+            'klaarDoor' => $vandaag[$sleutel]['door'] ?? null,
+        ];
+    }
+    usort($kandidaten, fn($a, $b) => $b['score'] <=> $a['score']);
+    $gekozen = array_slice($kandidaten, 0, $aantal);
+    // Binnen elk blok van STEEKPROEF_PER_DAG op locatie + kast, zodat je
+    // in één keer langsloopt.
+    $blokken = array_chunk($gekozen, STEEKPROEF_PER_DAG);
+    foreach ($blokken as &$blok) {
+        usort($blok, fn($a, $b) => strcmp($a['locatie'], $b['locatie']) ?: strnatcasecmp($a['kastlocatie'], $b['kastlocatie']) ?: strcmp($a['naam'], $b['naam']));
+    }
+    unset($blok);
     return [
-        'locatie' => $naam,
-        'kastlocatie' => $kastlocatie,
-        'laatstGeteld' => $laatstGeteld,
-        'volgendeTelling' => $volgende ? $volgende->format('Y-m-d') : null,
-        'verlopen' => $verlopen,
+        'items' => array_merge(...($blokken ?: [[]])),
+        'perDag' => STEEKPROEF_PER_DAG,
+        'minDagen' => STEEKPROEF_MIN_DAGEN,
+        'kandidaten' => count($kandidaten),
     ];
 }
 
 /**
- * Alleen kasten (of kastloze locaties) die aan de beurt zijn
- * (verlopen == true). Laatst geteld van een kast = de recentste van zijn
- * eigen kast-telling en een telling van de hele locatie.
+ * Kasten per actieve locatie met wanneer ze voor het laatst (helemaal)
+ * geteld zijn en hoeveel producten er hun vaste plek hebben. Geen taak,
+ * alleen een overzicht om op een rustig moment een kast of plank te
+ * kiezen (v1.0.84).
  */
-function getKastcontroleTaken(): array {
+function getKastenOverzicht(): array {
     $kastTellingen = kastLaatstGeteldMap();
-    $taken = [];
+    $artikelen = artikelenMap();
     $locaties = [];
     foreach (getLocatieInstellingen() as $r) if ($r['actief']) $locaties[] = $r;
     foreach (getLocatiesExtra() as $r) if ($r['actief']) $locaties[] = $r;
-
+    $uit = [];
     foreach ($locaties as $r) {
-        $locatieGeteld = $r['laatst_geteld_op'] ?? null;
-        $kasten = kastlocatiesVoorLocatie($r['naam']);
-        if (!$kasten) {
-            // Nog geen kasten: eerst inrichten via Inventarisatie -- altijd
-            // tonen, los van het telinterval.
-            $taken[] = ['locatie' => $r['naam'], 'kastlocatie' => null, 'geenKasten' => true,
-                'laatstGeteld' => null, 'volgendeTelling' => null, 'verlopen' => true];
-            continue;
+        $naam = $r['naam'];
+        $sleutel = locatieSleutel($naam);
+        $perKast = [];
+        foreach ($artikelen as $a) {
+            $k = artikelKastlocatie($a, $naam);
+            if ($k !== '') $perKast[$k] = ($perKast[$k] ?? 0) + 1;
         }
-        $sleutel = locatieSleutel($r['naam']);
-        foreach ($kasten as $kast) {
-            $kastGeteld = $kastTellingen[$sleutel][$kast] ?? null;
-            $laatst = max((string) $locatieGeteld, (string) $kastGeteld) ?: null;
-            $taken[] = kastcontroleTaakVoorLocatie($r['naam'], $laatst, (string) $kast);
+        $kasten = [];
+        foreach (kastlocatiesVoorLocatie($naam) as $kast) {
+            $laatst = max((string) ($r['laatst_geteld_op'] ?? ''), (string) ($kastTellingen[$sleutel][$kast] ?? '')) ?: null;
+            $kasten[] = ['naam' => (string) $kast, 'laatstGeteld' => $laatst, 'producten' => $perKast[$kast] ?? 0];
         }
+        $uit[] = ['locatie' => $naam, 'kasten' => $kasten];
     }
-    $taken = array_values(array_filter($taken, fn($t) => $t['verlopen']));
-    // Langst-niet-geteld (of nog nooit geteld, laatstGeteld === null) eerst,
-    // daarna op locatie en kast.
-    usort($taken, fn($a, $b) => ($a['laatstGeteld'] ?? '') <=> ($b['laatstGeteld'] ?? '')
-        ?: strcmp($a['locatie'], $b['locatie']) ?: strnatcasecmp((string) $a['kastlocatie'], (string) $b['kastlocatie']));
-    return $taken;
+    return $uit;
 }
 
 /**
@@ -196,14 +278,27 @@ function getOntbrekendeBatchTaken(): array {
     return $result;
 }
 
-/** Laborant-dashboard: fysiek vloerwerk (tellen, vervallen voorraad afboeken). */
+/** Laborant-dashboard: fysiek vloerwerk (steekproef, kasten, vervallen voorraad). */
 function getTakenLaborant(): array {
-    $kastcontrole = getKastcontroleTaken();
+    $steekproef = getSteekproef();
     $vervallen = getVervallenProductenTaken();
+    // Binnenkort vervallen (≤ 30 dagen): eerst gebruiken.
+    $binnenkort = [];
+    foreach (voorraadLot() as $l) {
+        if ((int) $l['huidig'] <= 0 || $l['daysLeft'] === null || $l['daysLeft'] < 0 || $l['daysLeft'] > 30) continue;
+        $binnenkort[] = ['ean' => $l['ean'], 'productnaam' => $l['product'], 'lot' => $l['lot'], 'vervaldatum' => $l['vervaldatum_sql'],
+            'locatie' => $l['locatie'], 'huidig' => (int) $l['huidig'], 'dagen' => (int) $l['daysLeft']];
+    }
+    usort($binnenkort, fn($a, $b) => $a['dagen'] <=> $b['dagen']);
+    $vandaag = array_slice($steekproef['items'], 0, STEEKPROEF_PER_DAG);
+    $steekproefOpen = count(array_filter($vandaag, fn($i) => !$i['klaar']));
     return [
-        'kastcontrole' => $kastcontrole,
+        'steekproef' => $steekproef,
+        'steekproefOpen' => $steekproefOpen,
+        'kasten' => getKastenOverzicht(),
         'vervallen' => $vervallen,
-        'totaal' => count($kastcontrole) + count($vervallen),
+        'binnenkort' => $binnenkort,
+        'totaal' => $steekproefOpen + count($vervallen),
     ];
 }
 

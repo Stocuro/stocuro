@@ -100,6 +100,18 @@ function getTellingLotArtikelen(string $locatie, ?string $kastlocatie = null): a
 }
 
 /** Zelfde sleutel-opbouw voor zowel systeem- als geteld-lotgroepen hieronder -- moet identiek zijn om overeenkomende lots te matchen. */
+/**
+ * v1.0.84: leg vast dat deze producten op deze locatie zojuist fysiek
+ * gecontroleerd zijn (ook als er geen verschil was en er dus niets in de
+ * transactielog komt). Bron voor de dagelijkse steekproef op Taken.
+ */
+function logControle(array $eans, string $locatie, string $gebruikerNaam, string $bron, ?string $tijdstempel = null): void {
+    $eans = array_values(array_unique(array_map('strval', $eans)));
+    if (!$eans) return;
+    $stmt = db()->prepare('INSERT INTO controle_log (ean, locatie, tijdstempel, gebruiker_naam, bron) VALUES (?, ?, ?, ?, ?)');
+    foreach ($eans as $ean) $stmt->execute([$ean, $locatie, $tijdstempel ?? date('Y-m-d H:i:s'), $gebruikerNaam, $bron]);
+}
+
 function tellingLotSleutel(string $ean, ?string $lot, ?string $vervaldatumSql): string {
     return $ean . '|' . ($lot ?? '') . '|' . ($vervaldatumSql ?? '');
 }
@@ -156,8 +168,15 @@ function tellingLotSleutel(string $ean, ?string $lot, ?string $vervaldatumSql): 
  * de kast blijven ongemoeid (verschil 0). Producten die nog niet in deze
  * kast stonden worden gewoon geteld (voorraad = gescand). Elke regel krijgt
  * dan ook 'bijgescand' (alleen het nu gescande aantal).
+ *
+ * $alleenGescand (v1.0.84, "plank tellen"): alleen de producten die in
+ * deze ronde gescand zijn worden vergeleken met de systeemvoorraad; de
+ * rest van de kast/locatie blijft ongemoeid en de kast telt niet als
+ * geheel geteld. Zo kan een laborant één plank tellen zonder dat alles
+ * wat er niet op die plank ligt als tekort geboekt wordt. Een product dat
+ * helemaal op is, wordt zo niet gevonden -- daarvoor is Hertellen.
  */
-function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = [], string $opmerkingBron = 'Kastcontrole', ?array $aanvulEans = null): array {
+function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = [], string $opmerkingBron = 'Kastcontrole', ?array $aanvulEans = null, bool $alleenGescand = false): array {
     if (!in_array($locatie, actieveLocatieNamen(), true)) {
         throw new RuntimeException('Onbekende of inactieve locatie');
     }
@@ -279,6 +298,12 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         $systeemPerLot[$sleutel] = ['ean' => $r['ean'], 'lot' => $r['lot'], 'vervaldatumSql' => $r['vervaldatum_sql'], 'aantal' => $r['huidig']];
     }
 
+    // Plank tellen: alleen de gescande producten vergelijken.
+    if ($alleenGescand) {
+        $systeem = array_filter($systeem, fn($ean) => isset($geteld[$ean]) || isset($geteld[(string) $ean]), ARRAY_FILTER_USE_KEY);
+        $systeemPerLot = array_filter($systeemPerLot, fn($s) => isset($geteld[$s['ean']]) || isset($geteld[(string) $s['ean']]));
+    }
+
     // Aanvullen (zie $aanvulEans in de docblock): bestaande voorraad van
     // producten die al in deze kast stonden telt als al geteld.
     $bijgescand = $geteld;
@@ -377,7 +402,9 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     // een kast-telling is per definitie maar een deel van de locatie, dus
     // mag de periodieke Kastcontrole-taak (includes/taken.php) daardoor
     // niet verdwijnen.
-    if ($kastlocatie === null) {
+    if ($alleenGescand) {
+        // Een plank is geen hele kast: de kast blijft "niet geteld".
+    } elseif ($kastlocatie === null) {
         zetLaatstGeteld($locatie, $tijdstempel);
     } else {
         // Wél: deze ene kast is nu geteld (migratie 046) -- de taak
@@ -386,8 +413,15 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         zetKastLaatstGeteld($locatie, $kastlocatie, $tijdstempel);
     }
 
+    // Controlelog: bij een plank alleen wat gescand is, anders alles wat
+    // vergeleken is (ook producten zonder verschil).
+    // Bij aanvullen alleen wat in deze ronde bijgescand is.
+    $gecontroleerd = $aanvulEans !== null ? array_filter($regels, fn($r) => ($r['bijgescand'] ?? 0) > 0) : $regels;
+    logControle(array_map(fn($r) => $r['ean'], $gecontroleerd), $locatie, $gebruikerNaam,
+        $alleenGescand ? 'plank' : strtolower($opmerkingBron), $tijdstempel);
+
     return [
-        'success' => true, 'verwerkt' => $verwerkt, 'fouten' => $fouten, 'regels' => $regels,
+        'success' => true, 'verwerkt' => $verwerkt, 'fouten' => $fouten, 'regels' => $regels, 'alleenGescand' => $alleenGescand,
         'kastlocatie' => $kastlocatie, 'verkeerdeKast' => $verkeerdeKast,
         'logistiekBeheerd' => array_values($logistiekBeheerd),
     ];
