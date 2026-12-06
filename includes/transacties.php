@@ -484,22 +484,35 @@ function nieuweBatchId(): string {
 function insertTransactieRegel(
     string $tijdstempel, string $ean, ?string $lot, ?string $vervaldatumSql, string $locatie,
     string $type, int $hoeveelheid, ?float $prijsOpMoment, ?string $specialist, ?string $procedureType,
-    ?string $opmerking, ?string $gs1Raw, string $productnaam, ?string $aangemaaktDoor = null, ?string $batchId = null
+    ?string $opmerking, ?string $gs1Raw, string $productnaam, ?string $aangemaaktDoor = null, ?string $batchId = null,
+    int|false|null $kastId = false
 ): int {
-    db()->prepare(
+    // V2 stap 1c: elke boeking hoort bij een kast. false = Stocuro kiest
+    // (vaste kast bij inkomend, de kast waar het lot ligt bij uitgaand; zie
+    // plekKastenVoorBoeking()). Een uitgaande boeking kan zo over twee
+    // kasten verdeeld worden: dan worden het twee regels in dezelfde batch.
+    $verdeling = $kastId === false
+        ? plekKastenVoorBoeking($ean, $locatie, $lot, $vervaldatumSql, $type, $hoeveelheid)
+        : [[$kastId, $hoeveelheid]];
+    $stmt = db()->prepare(
         'INSERT INTO transactielog
-            (tijdstempel, batch_id, ean, lot, vervaldatum, locatie, transactietype, hoeveelheid, prijs_op_moment, specialist, procedure_type, aangemaakt_door, opmerking, gs1_raw, productnaam)
-         VALUES (:tijdstempel, :batch_id, :ean, :lot, :vervaldatum, :locatie, :type, :hoeveelheid, :prijs, :specialist, :procedure, :door, :opmerking, :gs1raw, :naam)'
-    )->execute([
-        ':tijdstempel' => $tijdstempel, ':batch_id' => $batchId, ':ean' => $ean, ':lot' => $lot, ':vervaldatum' => $vervaldatumSql,
-        ':locatie' => $locatie, ':type' => $type, ':hoeveelheid' => $hoeveelheid, ':prijs' => $prijsOpMoment,
-        ':specialist' => $specialist, ':procedure' => $procedureType, ':door' => $aangemaaktDoor, ':opmerking' => $opmerking,
-        ':gs1raw' => $gs1Raw, ':naam' => $productnaam,
-    ]);
-    // Het teruggegeven id wordt gebruikt om (bij Verbruik/
-    // Retournering) de koppeling met een eenmalige-bestelling-item vast te
-    // leggen -- zie koppelScanAanEenmaligeBestellingItems() hieronder.
-    return (int) db()->lastInsertId();
+            (tijdstempel, batch_id, ean, lot, vervaldatum, locatie, kast_id, transactietype, hoeveelheid, prijs_op_moment, specialist, procedure_type, aangemaakt_door, opmerking, gs1_raw, productnaam)
+         VALUES (:tijdstempel, :batch_id, :ean, :lot, :vervaldatum, :locatie, :kast, :type, :hoeveelheid, :prijs, :specialist, :procedure, :door, :opmerking, :gs1raw, :naam)'
+    );
+    $eersteId = 0;
+    foreach ($verdeling as [$kast, $aantal]) {
+        $stmt->execute([
+            ':tijdstempel' => $tijdstempel, ':batch_id' => $batchId, ':ean' => $ean, ':lot' => $lot, ':vervaldatum' => $vervaldatumSql,
+            ':locatie' => $locatie, ':kast' => $kast, ':type' => $type, ':hoeveelheid' => $aantal, ':prijs' => $prijsOpMoment,
+            ':specialist' => $specialist, ':procedure' => $procedureType, ':door' => $aangemaaktDoor, ':opmerking' => $opmerking,
+            ':gs1raw' => $gs1Raw, ':naam' => $productnaam,
+        ]);
+        // Het teruggegeven id wordt gebruikt om (bij Verbruik/
+        // Retournering) de koppeling met een eenmalige-bestelling-item vast te
+        // leggen -- zie koppelScanAanEenmaligeBestellingItems() hieronder.
+        if ($eersteId === 0) $eersteId = (int) db()->lastInsertId();
+    }
+    return $eersteId;
 }
 
 /**
@@ -1190,13 +1203,19 @@ function bewerkTransactieRegel(int $id, array $updates, string $gebruikerNaam): 
     $procedureType = array_key_exists('procedure_type', $updates) ? ($updates['procedure_type'] !== '' ? $updates['procedure_type'] : null) : $regel['procedure_type'];
     $opmerking = array_key_exists('opmerking', $updates) ? ($updates['opmerking'] !== '' ? $updates['opmerking'] : null) : $regel['opmerking'];
 
+    // Andere locatie: ook een kast op die locatie (V2 stap 1c).
+    $kastId = $regel['kast_id'] ?? null;
+    if ($locatie !== $regel['locatie']) {
+        $kastId = plekKastenVoorBoeking((string) $regel['ean'], $locatie, $regel['lot'], $regel['vervaldatum'], (string) $regel['transactietype'], $hoeveelheid)[0][0];
+    }
+
     db()->prepare(
         'UPDATE transactielog
-         SET hoeveelheid = :hoeveelheid, locatie = :locatie, specialist = :specialist,
+         SET hoeveelheid = :hoeveelheid, locatie = :locatie, kast_id = :kast, specialist = :specialist,
              procedure_type = :procedure, opmerking = :opmerking, bewerkt_op = NOW(), bewerkt_door = :bewerker
          WHERE id = :id'
     )->execute([
-        ':hoeveelheid' => $hoeveelheid, ':locatie' => $locatie, ':specialist' => $specialist,
+        ':hoeveelheid' => $hoeveelheid, ':locatie' => $locatie, ':kast' => $kastId, ':specialist' => $specialist,
         ':procedure' => $procedureType, ':opmerking' => $opmerking, ':bewerker' => $gebruikerNaam, ':id' => $id,
     ]);
 

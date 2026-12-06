@@ -53,11 +53,12 @@ function plekCache(bool $vernieuw = false): array {
     if ($cache === null) {
         $cache = [];
         $rows = db()->query(
-            'SELECT p.ean, p.locatie_sleutel, p.min_aantal, p.max_aantal, k.naam AS kast
+            'SELECT p.ean, p.locatie_sleutel, p.min_aantal, p.max_aantal, p.kast_id, k.naam AS kast
              FROM product_plek p LEFT JOIN kasten k ON k.id = p.kast_id'
         )->fetchAll();
         foreach ($rows as $r) {
-            $cache[$r['ean']][$r['locatie_sleutel']] = ['min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'kast' => (string) ($r['kast'] ?? '')];
+            $cache[$r['ean']][$r['locatie_sleutel']] = ['min' => (int) $r['min_aantal'], 'max' => (int) $r['max_aantal'], 'kast' => (string) ($r['kast'] ?? ''),
+                'kastId' => $r['kast_id'] !== null ? (int) $r['kast_id'] : null];
         }
     }
     return $cache;
@@ -100,7 +101,8 @@ function plekKastId(string $sleutel, string $kast): int {
 function plekVan(array $artikel, string $locatie): array {
     $sleutel = plekSleutel($locatie);
     if ($sleutel === null) return PLEK_LEEG;
-    return plekCache()[$artikel['ean']][$sleutel] ?? PLEK_LEEG;
+    $p = plekCache()[$artikel['ean']][$sleutel] ?? null;
+    return $p === null ? PLEK_LEEG : ['min' => $p['min'], 'max' => $p['max'], 'kast' => $p['kast']];
 }
 
 /** Zelfde als plekVan(), op ean. */
@@ -145,7 +147,7 @@ function plekkenExtraVan(string $ean): array {
     $uit = [];
     foreach (plekCache()[$ean] ?? [] as $sleutel => $p) {
         $naam = str_starts_with((string) $sleutel, 'extra_') ? plekExtraLocatieNaam((string) $sleutel) : null;
-        if ($naam !== null) $uit[$naam] = $p;
+        if ($naam !== null) $uit[$naam] = ['min' => $p['min'], 'max' => $p['max'], 'kast' => $p['kast']];
     }
     return $uit;
 }
@@ -185,6 +187,7 @@ function getArtikelLocatieExtraOverzicht(string $ean): array {
     foreach (getLocatiesExtra() as $loc) {
         if (!$loc['actief']) continue;
         $p = plekCache()[$ean]['extra_' . $loc['id']] ?? null;
+        if ($p !== null) unset($p['kastId']);
         $result[] = [
             'locatie_extra_id' => (int) $loc['id'],
             'locatie_naam' => $loc['naam'],
@@ -288,6 +291,90 @@ function plekHernoemKast(string $locatie, string $oud, string $nieuw): int {
     plekV1HernoemKast($locatie, $oud, $nieuw);
     plekCache(true);
     return $aantal;
+}
+
+// ---------------------------------------------------------------------
+// Voorraad per kast (stap 1c, migratie 058: transactielog.kast_id)
+// ---------------------------------------------------------------------
+
+/** Id van de vaste kast van een product op een locatie, of null. */
+function plekVasteKastId(string $ean, string $locatie): ?int {
+    $sleutel = plekSleutel($locatie);
+    return $sleutel === null ? null : (plekCache()[$ean][$sleutel]['kastId'] ?? null);
+}
+
+/**
+ * Voorraad van één product op één locatie per kast: [kast_id => aantal],
+ * met 0 als sleutel voor boekingen zonder kast. $perLot: alleen dit lot
+ * (en deze vervaldatum).
+ * @return array<int, int>
+ */
+function plekVoorraadPerKast(string $ean, string $locatie, bool $perLot = false, ?string $lot = null, ?string $vervaldatum = null): array {
+    $in = sqlInList(TRANSACTIETYPES_INKOMEND);
+    $uit = sqlInList(TRANSACTIETYPES_UITGAAND);
+    $waar = 'ean = :ean AND locatie = :loc';
+    $params = [':ean' => $ean, ':loc' => $locatie];
+    if ($perLot) {
+        $waar .= ' AND lot <=> :lot AND vervaldatum <=> :verval';
+        $params += [':lot' => $lot, ':verval' => $vervaldatum];
+    }
+    $st = db()->prepare(
+        "SELECT COALESCE(kast_id, 0) AS kast,
+                SUM(CASE WHEN transactietype IN ($in) THEN hoeveelheid ELSE 0 END)
+                - SUM(CASE WHEN transactietype IN ($uit) THEN hoeveelheid ELSE 0 END) AS huidig
+         FROM transactielog WHERE $waar GROUP BY COALESCE(kast_id, 0)"
+    );
+    $st->execute($params);
+    $uitkomst = [];
+    foreach ($st->fetchAll() as $r) $uitkomst[(int) $r['kast']] = (int) $r['huidig'];
+    return $uitkomst;
+}
+
+/**
+ * Over welke kast(en) wordt een boeking verdeeld?
+ *   - Inkomend (ontvangst, verplaatsing in, telling: overschot): de vaste kast.
+ *   - Uitgaand (verbruik, verplaatsing uit, retour, telling: tekort,
+ *     vervallen): uit de kast(en) waar dit lot ligt; eerst de vaste kast,
+ *     daarna de kast met de meeste voorraad. Is er nergens genoeg, dan gaat
+ *     de rest naar de vaste kast (voorkomNegatieveVoorraad() corrigeert).
+ *   - Correctie: negatieve voorraad: de kast die (voor dit lot) negatief staat.
+ * Besloten 6 december 2026: de laborant kiest geen kast; Stocuro doet het.
+ * @return list<array{0:?int, 1:int}> [kast_id of null, aantal]
+ */
+function plekKastenVoorBoeking(string $ean, string $locatie, ?string $lot, ?string $vervaldatum, string $type, int $aantal): array {
+    $vast = plekVasteKastId($ean, $locatie);
+    $uitgaand = in_array($type, TRANSACTIETYPES_UITGAAND, true);
+    if (!$uitgaand && $type !== 'Correctie: negatieve voorraad') return [[$vast, $aantal]];
+
+    $perKast = plekVoorraadPerKast($ean, $locatie, true, $lot, $vervaldatum);
+    if (!$uitgaand) {
+        // Correctie: de laagste (negatieve) kast.
+        asort($perKast);
+        $laagste = array_key_first($perKast);
+        return ($laagste !== null && $perKast[$laagste] < 0) ? [[$laagste ?: null, $aantal]] : [[$vast, $aantal]];
+    }
+
+    $kandidaten = array_filter($perKast, fn($n) => $n > 0);
+    uksort($kandidaten, function ($a, $b) use ($kandidaten, $vast) {
+        $va = ($vast !== null && $a === $vast) ? 0 : 1;
+        $vb = ($vast !== null && $b === $vast) ? 0 : 1;
+        return $va <=> $vb ?: $kandidaten[$b] <=> $kandidaten[$a] ?: $a <=> $b;
+    });
+    $verdeling = [];
+    $rest = $aantal;
+    foreach ($kandidaten as $kast => $beschikbaar) {
+        if ($rest <= 0) break;
+        $deel = min($rest, $beschikbaar);
+        $verdeling[] = [$kast ?: null, $deel];
+        $rest -= $deel;
+    }
+    if ($rest > 0) {
+        $restKast = $vast ?? (array_key_first($kandidaten) ?: null);
+        foreach ($verdeling as &$d) if ($d[0] === $restKast) { $d[1] += $rest; $rest = 0; break; }
+        unset($d);
+        if ($rest > 0) $verdeling[] = [$restKast, $rest];
+    }
+    return $verdeling;
 }
 
 // ---------------------------------------------------------------------

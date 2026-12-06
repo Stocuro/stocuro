@@ -171,6 +171,8 @@ Elke stap wordt bewaakt met twee tests (map `tests/`):
 - `tests/plekken_test.php`: alle schrijfpaden (bewerken, inventarisatie,
   advies, nieuw product, dupliceren, kast hernoemen/verwijderen) in een
   transactie die wordt teruggedraaid.
+- `tests/kast_voorraad_test.php`: kastkeuze bij boeken en voorraad per
+  locatie = optelsom van de kasten.
 - `tests/plekken_sync.php` (overgangsfase 1b–1d): de nieuwe tabel
   `product_plek` moet gelijk blijven aan de V1-kolommen.
 
@@ -178,9 +180,16 @@ Elke stap wordt bewaakt met twee tests (map `tests/`):
 |---|---|---|---|
 | 1a | Toegangslaag `includes/plekken.php`: alle code leest en schrijft min/max/kast per locatie via één bestand; opslag nog V1 | nee | **klaar (v1.1.0)** |
 | 1b | Echte tabellen onder de toegangslaag: `product_plek` (product, locatiesleutel, kast, min, max, met databaseregel min ≤ max) en `kasten` met elke kast als rij. Migratie 057 zet de V1-gegevens over; de oude kolommen worden nog bijgeschreven zodat terugdraaien kan (`tests/plekken_sync.php` bewaakt dat). Een aparte tabel `locaties` volgt in 1c | nauwelijks: een kast blijft bestaan als hij leeg raakt, tot je hem verwijdert | **klaar (v1.1.1)** |
-| 1c | Tabel `locaties` (vervangt `locatie_instellingen` + `locaties_extra`). Voorraad per kast: `transactielog.kast_id`; verbruik, telling en verplaatsing boeken op een kast (standaard de vaste kast); een product kan in meerdere kasten liggen met eigen min/max; schermen tonen voorraad per kast | ja | |
+| 1c-1 | Elke boeking hoort bij een kast (`transactielog.kast_id`, migratie 058; historie naar de huidige vaste kast). Stocuro kiest de kast: inkomend de vaste kast, uitgaand de kast waar het lot ligt (vaste kast eerst, zo nodig verdeeld), correctie de kast die negatief staat. Voorraad per locatie = optelsom van de kasten (`tests/kast_voorraad_test.php`) | nee | **klaar (v1.1.2)** |
+| 1c-2 | Voorraad per kast: `transactielog.kast_id`; verbruik, telling en verplaatsing boeken op een kast (standaard de vaste kast); een product kan in meerdere kasten liggen met eigen min/max; schermen tonen voorraad per kast | ja | |
 | 1d | Noodbak terug als kast in de Container met vlag "noodvoorraad" (verbruik pakt die als laatste); Regenboogkar-laden als onderverdeling | ja | |
 | 1e | Opruimen: oude kolommen `min_/max_/locatie_<slot>`, `artikel_locatie_extra` en `locaties_extra` weg; formulier-sleutels `min_ik` e.d. vervangen | nee | |
+
+Keuzes voor 1c (6 december): verbruik automatisch uit de kast waar het lot
+ligt (geen extra stap); min/max per kast, de locatie telt op; bij het tellen
+van een kast telt een product uit een andere kast mee en wordt het daar
+weggehaald (verplaatsing binnen de kamer). De tabel `locaties` (vervangt
+`locatie_instellingen` + `locaties_extra`) schuift naar 1e.
 
 Daarna (volgorde nog te kiezen): producten en barcodes (§1.8), id's i.p.v.
 namen (§1.2), bestellingen met historie (§1.3), rechten (§1.4), frontend in

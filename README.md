@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.2 — V2 step 1c-1: every booking belongs to a cabinet.** No visible
+  change. `transactielog.kast_id` (migration 058; existing bookings get the
+  product's current fixed cabinet, which reflects today's situation).
+  Stocuro picks the cabinet itself: incoming to the fixed cabinet, outgoing
+  from the cabinet holding that lot (fixed cabinet first, split over
+  cabinets if needed), a negative-stock correction to the cabinet that went
+  negative. Stock per location stays the sum over cabinets; all screens are
+  unchanged (snapshot identical). New `tests/kast_voorraad_test.php`.
 - **v1.1.1 — V2 step 1b: min/max/cabinet per location in a real table.**
   New table `product_plek` (product, location key, cabinet, min, max; the
   database refuses min > max or negative numbers) and every cabinet as a row
