@@ -17,8 +17,17 @@
  * onvolledig en wordt niet bewaard.
  *
  * Instellingen staan in app_instellingen (migratie 051):
- *   backup_dagelijks   '1'/'0'   dagelijkse automatische back-up aan/uit
- *   backup_bewaardagen  getal     automatische back-ups ouder dan dit worden opgeruimd
+ *   backup_dagelijks    '1'/'0'  automatische back-up aan/uit (sinds v1.1.9 elk uur, zie hieronder)
+ *   backup_bewaardagen   getal    dagback-ups: de laatste van elke dag zo veel dagen
+ *   backup_bewaarmaanden getal    maandback-ups: de laatste van elke maand zo veel maanden
+ *
+ * Bewaarschema voor automatische back-ups (v1.1.9), zie backupBewaarplan():
+ *   uur   elke back-up van de laatste BACKUP_UUR_BEWAREN_UREN uur
+ *   dag   de laatste van elke dag, backup_bewaardagen lang
+ *   maand de laatste van elke maand, backup_bewaarmaanden lang
+ * Handmatige, geüploade en voor-herstel-back-ups worden nooit automatisch
+ * verwijderd. Een automatische back-up wordt hooguit elk uur gemaakt en alleen
+ * als de gegevens sinds de vorige zijn veranderd (backupVingerafdruk()).
  */
 
 declare(strict_types=1);
@@ -33,6 +42,9 @@ const BACKUP_BESTANDSPATROON = '/^stocuro-(auto|handmatig|voor-herstel|geupload)
 const BACKUP_KOPREGEL = '-- Stocuro back-up';
 /** Grens per INSERT-regel: ruim onder max_allowed_packet (standaard 16 MB), ook met veel foto's. */
 const BACKUP_MAX_INSERT_BYTES = 1048576;
+/** Automatische back-ups: hooguit zo vaak (minuten), en alle back-ups van de laatste zoveel uur bewaren. */
+const BACKUP_INTERVAL_MINUTEN = 60;
+const BACKUP_UUR_BEWAREN_UREN = 48;
 
 function backupMap(): string {
     $map = defined('STOCURO_BACKUP_MAP') ? STOCURO_BACKUP_MAP : dirname(__DIR__) . '/backups';
@@ -69,6 +81,9 @@ function backupInstellingen(): array {
     return [
         'dagelijks' => appInstelling('backup_dagelijks', '1') === '1',
         'bewaardagen' => max(1, (int) appInstelling('backup_bewaardagen', '30')),
+        'bewaarmaanden' => max(0, (int) appInstelling('backup_bewaarmaanden', '12')),
+        'intervalMinuten' => BACKUP_INTERVAL_MINUTEN,
+        'uurBewarenUren' => BACKUP_UUR_BEWAREN_UREN,
     ];
 }
 
@@ -85,6 +100,16 @@ function schrijfDatabaseDump($gz): array {
     $schrijf(BACKUP_KOPREGEL . "\n-- Versie: " . (defined('APP_VERSION') ? APP_VERSION : '?') . "\n-- Gemaakt: " . date('Y-m-d H:i:s') . "\n-- Tabellen: " . count($tabellen) . "\n");
     $schrijf("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\n");
 
+    // Eén consistente momentopname van alle (InnoDB-)tabellen (v1.1.9): een
+    // scan die tijdens het dumpen binnenkomt, staat er helemaal of helemaal
+    // niet in -- nooit half (bijv. wel in transactielog, niet in scan_log).
+    // Alleen-lezen; scannen gaat gewoon door.
+    $eigenSnapshot = !$pdo->inTransaction();
+    if ($eigenSnapshot) {
+        $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
+    }
+    try {
     $rijenTotaal = 0;
     foreach ($tabellen as $tabel) {
         $q = '`' . str_replace('`', '``', $tabel) . '`';
@@ -134,6 +159,9 @@ function schrijfDatabaseDump($gz): array {
             $rijenTotaal += count($rijen);
             $offset += $batch;
         } while (count($rijen) === $batch);
+    }
+    } finally {
+        if ($eigenSnapshot && $pdo->inTransaction()) $pdo->exec('COMMIT');
     }
     $schrijf("\nSET FOREIGN_KEY_CHECKS=1;\n");
     return ['tabellen' => count($tabellen), 'rijen' => $rijenTotaal];
@@ -260,13 +288,48 @@ function verwijderBackup(string $naam, string $gebruikerNaam): array {
     return ['success' => true];
 }
 
-/** Automatische back-ups ouder dan de bewaartermijn opruimen; de nieuwste blijft altijd staan. */
+/**
+ * Bewaarplan voor de automatische back-ups (zie de kop van dit bestand).
+ * @return array{lagen: array<string,string>, weg: list<string>}
+ *   lagen: naam => 'uur'|'dag'|'maand' (de hoogste laag waarvoor hij bewaard wordt)
+ *   weg:   namen die volgens het schema weg mogen
+ */
+function backupBewaarplan(?array $lijst = null, ?DateTimeImmutable $nu = null): array {
+    $inst = backupInstellingen();
+    $nu ??= new DateTimeImmutable();
+    $uurGrens = $nu->modify('-' . BACKUP_UUR_BEWAREN_UREN . ' hours')->format('Y-m-d H:i:s');
+    $dagGrens = $nu->modify('-' . ($inst['bewaardagen'] - 1) . ' days')->format('Y-m-d');
+    $maandGrens = $nu->modify('first day of this month')->modify('-' . max(0, $inst['bewaarmaanden'] - 1) . ' months')->format('Y-m');
+    $auto = array_values(array_filter($lijst ?? lijstBackups(), fn($b) => $b['soort'] === 'auto')); // nieuwste eerst
+    $lagen = [];
+    $dagGezien = [];
+    $maandGezien = [];
+    foreach ($auto as $i => $b) {
+        $dag = substr($b['datum'], 0, 10);
+        $maand = substr($b['datum'], 0, 7);
+        $laag = null;
+        // De eerste die we per maand/dag tegenkomen is de laatste van die maand/dag.
+        if (!isset($maandGezien[$maand])) {
+            $maandGezien[$maand] = true;
+            if ($inst['bewaarmaanden'] > 0 && $maand >= $maandGrens) $laag = 'maand';
+        }
+        if (!isset($dagGezien[$dag])) {
+            $dagGezien[$dag] = true;
+            if ($laag === null && $dag >= $dagGrens) $laag = 'dag';
+        }
+        if ($laag === null && $b['datum'] >= $uurGrens) $laag = 'uur';
+        if ($laag === null && $i === 0) $laag = 'dag'; // de nieuwste blijft altijd staan
+        if ($laag !== null) $lagen[$b['naam']] = $laag;
+    }
+    $weg = array_values(array_map(fn($b) => $b['naam'], array_filter($auto, fn($b) => !isset($lagen[$b['naam']]))));
+    return ['lagen' => $lagen, 'weg' => $weg];
+}
+
+/** Automatische back-ups opruimen volgens backupBewaarplan(); de nieuwste blijft altijd staan. */
 function ruimOudeBackupsOp(): int {
-    $grens = (new DateTime())->modify('-' . backupInstellingen()['bewaardagen'] . ' days')->format('Y-m-d H:i:s');
-    $auto = array_values(array_filter(lijstBackups(), fn($b) => $b['soort'] === 'auto'));
     $weg = 0;
-    foreach (array_slice($auto, 1) as $b) {
-        if ($b['datum'] < $grens && ($pad = backupPad($b['naam']))) { unlink($pad); $weg++; }
+    foreach (backupBewaarplan()['weg'] as $naam) {
+        if ($pad = backupPad($naam)) { unlink($pad); $weg++; }
     }
     // Achtergebleven tijdelijke bestanden van een afgebroken back-up.
     foreach (glob(backupMap() . '/.*.tmp') ?: [] as $tmp) {
@@ -276,33 +339,74 @@ function ruimOudeBackupsOp(): int {
 }
 
 /**
- * Dagelijkse back-up "vanzelf": aangeroepen bij een paginabezoek (app.php).
- * Doet niets als hij uit staat of er vandaag al een automatische back-up
- * is. Een database-lock voorkomt dat twee gelijktijdige bezoekers er
- * allebei één maken.
+ * Vingerafdruk van alles wat in een back-up komt: de checksum van elke tabel
+ * plus naam, grootte en tijd van elk bestand onder uploads/. Kost een paar
+ * honderdste seconde. Gelijk aan die van de vorige automatische back-up =
+ * er is niets veranderd, dus geen nieuwe back-up nodig.
  */
-function dagelijkseBackupIndienNodig(): void {
+function backupVingerafdruk(): string {
+    $pdo = db();
+    $delen = [];
+    foreach ($pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM) as $r) {
+        $q = '`' . str_replace('`', '``', (string) $r[0]) . '`';
+        $c = $pdo->query("CHECKSUM TABLE $q")->fetch(PDO::FETCH_NUM);
+        $delen[] = $r[0] . '=' . ($c[1] ?? '');
+    }
+    sort($delen);
+    $uploads = dirname(__DIR__) . '/uploads';
+    if (is_dir($uploads)) {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($uploads, FilesystemIterator::SKIP_DOTS));
+        $bestanden = [];
+        foreach ($it as $f) if ($f->isFile()) $bestanden[] = substr($f->getPathname(), strlen($uploads)) . ':' . $f->getSize() . ':' . $f->getMTime();
+        sort($bestanden);
+        $delen = array_merge($delen, $bestanden);
+    }
+    return sha1(implode("\n", $delen));
+}
+
+function backupVingerafdrukPad(): string { return backupMap() . '/.vingerafdruk-auto'; }
+
+/**
+ * Automatische back-up "vanzelf" (v1.1.9: elk uur in plaats van elke dag).
+ * Aangeroepen vanuit de app (api/backup_dagelijks.php: bij het laden en
+ * daarna elke 10 minuten zolang Stocuro open staat). Doet niets als hij uit
+ * staat, als de vorige automatische back-up minder dan BACKUP_INTERVAL_MINUTEN
+ * oud is, of als er sinds de vorige niets veranderd is. Een database-lock
+ * voorkomt dat twee gelijktijdige verzoeken er allebei één maken.
+ */
+function automatischeBackupIndienNodig(): ?string {
     try {
-        if (!backupInstellingen()['dagelijks']) return;
-        $vandaag = date('Y-m-d');
-        foreach (lijstBackups() as $b) {
-            if ($b['soort'] === 'auto' && str_starts_with($b['datum'], $vandaag)) return;
-        }
+        if (!backupInstellingen()['dagelijks'] || onderhoudActief()) return null;
+        $grens = (new DateTime())->modify('-' . BACKUP_INTERVAL_MINUTEN . ' minutes')->format('Y-m-d H:i:s');
+        $recentAuto = function () use ($grens): bool {
+            foreach (lijstBackups() as $b) if ($b['soort'] === 'auto') return $b['datum'] > $grens; // nieuwste eerst
+            return false;
+        };
+        if ($recentAuto()) return null;
         $lock = db()->query("SELECT GET_LOCK('stocuro_backup', 0)")->fetchColumn();
-        if ((int) $lock !== 1) return;
+        if ((int) $lock !== 1) return null;
         try {
-            // Opnieuw kijken binnen de lock (een ander verzoek kan net klaar zijn).
-            foreach (lijstBackups() as $b) {
-                if ($b['soort'] === 'auto' && str_starts_with($b['datum'], $vandaag)) return;
-            }
-            maakBackup('auto', 'systeem');
+            if ($recentAuto()) return null; // een ander verzoek was net klaar
+            $vorige = @file_get_contents(backupVingerafdrukPad());
+            if ($vorige !== false && trim($vorige) === backupVingerafdruk()) return null; // niets veranderd
+            $r = maakBackup('auto', 'systeem');
             ruimOudeBackupsOp();
+            // Na de back-up (en zijn audit-regel) opnieuw meten, zodat die
+            // audit-regel zelf niet als "wijziging" telt voor het volgende uur.
+            @file_put_contents(backupVingerafdrukPad(), backupVingerafdruk());
+            return $r['naam'];
         } finally {
             db()->query("SELECT RELEASE_LOCK('stocuro_backup')");
         }
     } catch (Throwable $e) {
         if (function_exists('logError')) logError('BACKUP_FOUT', 'N/A', $e->getMessage());
+        return null;
     }
+}
+
+/** Oude naam (vóór v1.1.9), voor bestaande aanroepen. */
+function dagelijkseBackupIndienNodig(): void {
+    automatischeBackupIndienNodig();
 }
 
 

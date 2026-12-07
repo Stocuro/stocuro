@@ -102,7 +102,7 @@ $user['verbruikProcedureSpecialist'] = appInstelling('verbruik_procedure_special
   -->
   <div class="app-shell">
     <nav class="app-sidebar" id="appSidebar">
-      <div class="sidebar-search"><input type="text" id="sidebarSearchInput"></div>
+      <div class="sidebar-search" style="display:none"><input type="text" id="sidebarSearchInput"></div>
       <div id="sidebarNav"></div>
     </nav>
     <div class="app-main"><div class="container"><div id="content"></div></div></div>

@@ -57,6 +57,16 @@ function bestelMethode(?string $kanaal): string {
  * "Volledig ontvangen" wordt bewust NIET meegenomen, zelfde reden als
  * vroeger: die order is afgerond en zou een misleidend label opleveren.
  */
+/** EAN -> artikelnummer van de leverancier (artikelen.artikelref), voor de bestellijsten (v1.1.9). */
+function artikelrefMap(): array {
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        foreach (db()->query("SELECT ean, artikelref FROM artikelen WHERE artikelref IS NOT NULL AND artikelref <> ''") as $r) $map[(string) $r['ean']] = (string) $r['artikelref'];
+    }
+    return $map;
+}
+
 function openOrderStatusMap(): array {
     $rows = db()->query('SELECT ean, hoeveelheid_besteld, hoeveelheid_ontvangen FROM orders')->fetchAll();
     $map = [];
@@ -310,7 +320,7 @@ function getOpenOrders(): array {
             // deze functie geen id terug, want er was nog geen detailpagina
             // om naartoe te linken.
             'id' => (int) $r['id'],
-            'ean' => $r['ean'], 'naam' => $r['productnaam'] ?: '',
+            'ean' => $r['ean'], 'naam' => $r['productnaam'] ?: '', 'artikelref' => artikelrefMap()[(string) $r['ean']] ?? '',
             'datum' => $besteldOp->format('d-m-Y H:i'),
             'besteld' => $besteld, 'ontvangen' => $ontvangen, 'nog' => $besteld - $ontvangen,
             'status' => $status, 'besteller' => $r['besteller'] ?: '', 'kanaal' => $r['kanaal'] ?: '',

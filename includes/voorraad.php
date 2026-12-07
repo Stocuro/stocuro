@@ -1137,7 +1137,7 @@ function getBestellersData(): array {
 
         if (!isset($productMap[$ean])) {
             $productMap[$ean] = [
-                'ean' => $ean, 'naam' => $row['naam'], 'locaties' => [],
+                'ean' => $ean, 'naam' => $row['naam'], 'locaties' => [], 'artikelref' => artikelrefMap()[(string) $ean] ?? '',
                 'totaalNodig' => 0, 'bestelStatus' => $row['orderStatus'] ?? '',
                 'interneRef' => $artikelen[$ean]['artikelref'] ?? '-',
                 'eenhedenPerDoos' => $row['eenhedenPerDoos'] ?? null,

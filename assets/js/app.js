@@ -478,6 +478,83 @@ const TRANSLATIONS = {
     slMistVervaldatum: 'expiry date missing',
     peNoodTitel: 'Emergency stock',
     peNoodHint: 'Min and max in the emergency stock (the Noodset). Leave at 0 if the product does not belong there. The min/max above for the location are for the regular cabinets.',
+    pasNaamLabel: 'Badge not at hand? Type your name:',
+    pasNaamPlaceholder: 'Start typing and pick your name…',
+    pasNaamOnbekend: 'Pick your name from the list (active colleague with a valid licence).',
+    bvWachtKop: 'Waiting for an order (cannot be refilled from the warehouse)',
+    bvWachtTitel: '{n} product(s) waiting for an order',
+    bvInBestelling: 'on order',
+    bvDeelsOntvangen: 'partly received',
+    bvNogTeBestellen: 'still to order',
+    bsFilterPatient: '🏥 Patient-specific',
+    bsColArtikelnr: 'Article no.',
+    bvWachtToon: 'Show them here',
+    bvWachtVerberg: 'Hide',
+    sbNaarLijst: 'Scan list',
+    sbKlaar: 'Scanner is on',
+    sbKlaarSub: 'Just scan: no need to click in the scan box first.',
+    sbTotaal: '{stuks} items scanned ({scans} scans)',
+    sbNietOpLijst: 'Not on the pick list, will be moved anyway',
+    plAantalProducten: '{n} products',
+    plMaten: 'Sizes', plProducten: 'Products', plVoorraad: 'Stock', plVerbruik: 'Usage', plLoten: 'Lots', plBestellingen: 'Orders', plHistorie: 'History',
+    plKpiVoorraad: 'items in stock ({waarde})',
+    plKpiVerbruik: 'used in 12 months ({waarde})',
+    plKpiBesteld: 'on order',
+    plKpiTekort: 'products below level',
+    plKpiVervalt: 'expire within 90 days',
+    plKpiVerlopen: 'expired in stock',
+    plMatenTitel: 'Size table',
+    plMatenHint: 'Stock per size (all locations together). Click a number for the product.',
+    plLegOk: 'at level', plLegLaag: 'below level', plLegLeeg: 'empty', plLegNiet: 'size not in the range',
+    plBuitenTabel: '{n} product(s) of this line have no sizes and are only listed under Products.',
+    plVerbruiktN: '{n} used (12 mo)',
+    plBesteldN: '{n} on order',
+    plVoorraadTitel: 'Stock by location and cabinet',
+    plKastProducten: '{n} product(s)',
+    plGeenVoorraad: 'No stock of this product line.',
+    plVerbruikTitel: 'Usage per month',
+    plTopVerbruik: 'Most used (12 months)',
+    plGeenVerbruik: 'No usage registered in the last 12 months.',
+    plLotenTitel: 'Lots in stock',
+    plLotenHint: 'Sorted by expiry date: what expires first is on top.',
+    plVerlopen: 'expired',
+    plGeenLoten: 'No lots in stock.',
+    plBestellingenTitel: 'Orders',
+    plBesteldOntvangen: '{besteld} ordered, {ontvangen} received',
+    plGeenBestellingen: 'No orders for this product line yet.',
+    plHistorieTitel: 'History',
+    plHistorieHint: 'The last 40 bookings of this product line.',
+    plGeenHistorie: 'No bookings yet.',
+    vdTab: '🧵 Guidewires',
+    vdTitel: 'Guidewires',
+    vdSub: 'Everything we have: which sizes, which properties, when to use them and what sets them apart.',
+    vdKpiProducten: 'guidewires in use', vdKpiFamilies: 'families', vdKpiStuks: 'items in stock', vdKpiVerbruik: 'used in 12 months',
+    vdKeuzeTitel: 'Which wire do I need?',
+    vdKeuzeHint: 'Choose what you want to do; the matching wires light up.',
+    vdKlusToegang: 'Insert a sheath after puncture', vdKlusDiagnostiek: 'Advance or exchange a catheter', vdKlusSelectief: 'Select a vessel / cross a stenosis',
+    vdKlusSteun: 'Sheath, stent or drain: support needed', vdKlusStentgraft: 'Stent graft (EVAR/TEVAR)', vdKlusKlein: 'Small vessels (0.018" / 0.014")',
+    vdKlusOcclusie: 'Cross an occlusion', vdKlusMicro: 'Microcatheter / embolization',
+    vdBasisDikte: 'Diameter', vdBasisLengte: 'Length', vdBasisTip: 'Tip and coating',
+    vdDikte035: 'standard: sheaths, diagnostic catheters, large stents',
+    vdDikte018: 'smaller vessels, 0.018" balloons and stents',
+    vdDikte014: 'smallest vessels and occlusions, 0.014" systems',
+    vdDikte012: 'microwires for microcatheters',
+    vdLengteKort: 'short: puncture, sheath, drain',
+    vdLengteStandaard: 'standard: advance a catheter or balloon',
+    vdLengteWissel: 'exchange length: swap catheters, balloons and stents',
+    vdLengteRegel: 'Rule of thumb: to exchange over a wire you need about twice the catheter length. The wire size is on the catheter, balloon and stent packaging.',
+    vdTipRecht: 'Straight', vdTipAngled: 'Angled: steerable with torque', vdTipJ: 'J-tip: atraumatic, glides along the vessel wall', vdTipVormbaar: 'Shapeable: bend your own curve', vdTipTaper: 'Tapered: thinner end',
+    vdCoatHydro: 'Hydrophilic', vdCoatHydroUitleg: 'Very slippery when wet. Crosses stenoses and bends, but also goes subintimal more easily.',
+    vdCoatPtfe: 'PTFE / silicone', vdCoatPtfeUitleg: 'Smooth but not slippery. Predictable, good grip for exchange and support.',
+    vdSpectrumTitel: 'From navigating to supporting',
+    vdSpectrumHint: 'Soft, steering wires on the left, stiff rails for devices on the right. Higher means more slippery. Click a wire.',
+    vdGlijden: 'Glide', vdSteun: 'Support', vdTipStijf: 'Tip force', vdNavigeren: 'navigate', vdOndersteunen: 'support',
+    vdMatenTitel: 'Which sizes do we have?', vdDikte: 'Diameter', vdLengte: 'Length (cm)',
+    vdMatenHint: 'Items in stock per diameter and length, all wires together. Click a number to see those wires.',
+    vdMaatTitel: '{n} product(s) in this size',
+    vdOpVoorraad: 'in stock', vdInzet: 'Use it for', vdSterk: 'Strengths', vdLetOp: 'Watch out',
+    vdNietMeer: 'No longer in use:',
+    vdDisclaimer: 'This guide is an orientation for the team. The scales compare the wires with each other; they are not manufacturer values. The instructions for use (IFU) and the physician\'s choice always come first.',
     managementCockpitTitle: '📊 Reporting',
     rtFilterAlles: 'All',
     rtFilterTelling: 'Count',
@@ -641,7 +718,7 @@ const TRANSLATIONS = {
     rpDagen: '{n} days',
     rpDoorloopSub: 'over {n} completed orders · longest {max} days',
     rpDoorloopGeen: 'no completed orders yet',
-    rpEenmaligOpen: 'One-off orders',
+    rpEenmaligOpen: 'Patient-specific orders',
     rpEenmaligSub: 'not yet completed',
     rpTeBestellenTitel: 'To order now (manual)',
     rpNietsTeBestellen: 'Nothing needs to be ordered manually right now.',
@@ -713,7 +790,7 @@ const TRANSLATIONS = {
     bsHint: 'Everything that needs ordering or is already on order, in one place -- filter by status.',
     bsColType: 'Type',
     bsTypeHandmatig: 'Manual order',
-    bsTypeEenmalig: 'One-off order',
+    bsTypeEenmalig: 'Patient-specific order',
     bsTypeOrder: 'Regular order',
     bsEmpty: 'No orders match this filter.',
     bsFilterAlles: 'All',
@@ -767,7 +844,7 @@ const TRANSLATIONS = {
     receiveStock: '📦 Goods Receipt',
     transferReturns: '🔄 Transfer + Returns',
     manualOrder: '🛒 Manual Order',
-    oneOffOrder: '🎁 One-off Order',
+    oneOffOrder: '🏥 Patient-specific order',
     addProduct: '➕ Add Product',
     writeOffExpired: '🗑️ Write Off Expired',
     admin: '⚙️ Admin',
@@ -775,9 +852,12 @@ const TRANSLATIONS = {
     adminGroupSettings: 'Settings',
     bkTitel: '💾 Backups',
     bkHint: 'Backups of the complete database (products, stock, transactions, users, settings). Download them regularly to a USB stick or network drive: backups that only live on this server are lost with it. They contain personal data -- store them safely.',
-    bkDagelijks: 'Make a backup automatically every day',
-    bkDagelijksHint: 'Made in the background the first time someone opens Stocuro that day. No other setup needed.',
-    bkBewaardagen: 'Keep automatic backups for (days)',
+    bkDagelijks: 'Make a backup automatically every hour (only when something changed)',
+    bkDagelijksHint: 'Made in the background while Stocuro is open somewhere. No other setup needed.',
+    bkBewaardagen: 'Keep daily backups for (days)',
+    bkBewaarmaanden: 'Keep monthly backups for (months, 0 = none)',
+    bkSchema: 'Retention: every backup of the last {uren} hours, then the last one of each day ({dagen} days) and the last one of each month ({maanden} months). Manual backups are always kept.',
+    bkLaag_uur: 'hour', bkLaag_dag: 'day', bkLaag_maand: 'month',
     bkOpslaan: 'Save settings',
     bkOpgeslagen: 'Saved.',
     bkNuMaken: 'Make a backup now',
@@ -1332,11 +1412,11 @@ const TRANSLATIONS = {
     // item.regels.length), niet het aantal stuks/eenheden. Consistent met
     // rtViewLines ("View lines ({n})") elders in de app.
     odBekijkLots: 'View {n} lines',
-    ooOneOffTitle: '🏥 One-off Orders',
-    ooOneOffHint: 'Patient-bound requests (🏥 One-off Order) that aren\'t Used or Returned yet. Click a row to see the full details (including notes) and change its status from there — once it\'s set to Used or Returned, the row disappears from this overview.',
-    ooOneOffNone: 'No open one-off orders',
-    ebDetailTitle: 'One-off Order Details',
-    ebEditTitle: 'Edit One-off Order',
+    ooOneOffTitle: '🏥 Patient-specific orders',
+    ooOneOffHint: 'Patient-bound requests (🏥 Patient-specific order) that aren\'t Used or Returned yet. Click a row to see the full details (including notes) and change its status from there — once it\'s set to Used or Returned, the row disappears from this overview.',
+    ooOneOffNone: 'No open patient-specific orders',
+    ebDetailTitle: 'Patient-specific order Details',
+    ebEditTitle: 'Edit Patient-specific order',
 
     // Usage trends
     trUsagePerMonth: 'Usage per month per category',
@@ -1465,7 +1545,7 @@ const TRANSLATIONS = {
     tfSave: 'Save',
     tfProcessed: 'Processed: {n}',
 
-    // One-off order
+    // Patient-specific order
     oeHint: 'For unique/custom material for one specific patient. Patient number is typed by hand (personal data, handle with care) -- once the product arrives, scan its GS1 barcode below to record the EAN, lot and expiry date. Track status and change it (Requested → Ordered → Received → Used/Returned) from 🚚 Open Orders.',
     oePatientNumber: 'Patient number',
     oeProductDescription: 'Product description',
@@ -1483,9 +1563,9 @@ const TRANSLATIONS = {
     oeRequest: 'Request',
     oeViewOverview: 'View overview',
     oeRequiredFields: 'Patient number and product description are required',
-    oeRequested: 'One-off order requested',
+    oeRequested: 'Patient-specific order requested',
     oeRecentRequests: 'Recent requests',
-    oeNoneYet: 'No one-off orders yet',
+    oeNoneYet: 'No patient-specific orders yet',
     ebAantalHint: 'Filled in automatically from the number of GS1 barcodes scanned above -- not typed by hand.',
     ebItemsTitle: 'Scanned items',
     ebItemsEmpty: 'No items scanned yet -- scan a GS1 barcode above and save to add the first one.',
@@ -1496,7 +1576,7 @@ const TRANSLATIONS = {
     ebMailSend: '📧 Send email',
     ebMailNoSpecialist: 'No specialist set on this order -- the "To" field will be empty, fill it in yourself.',
     ebMailNoEmail: 'No email address on file for {naam} (set one in ⚙️ Admin → Master Data) -- the "To" field will be empty, fill it in yourself.',
-    ebMailSubject: 'One-off order #{id}: {omschrijving} -- status: {status}',
+    ebMailSubject: 'Patient-specific order #{id}: {omschrijving} -- status: {status}',
     ebMailLineOrder: 'Order: #{id}',
     ebMailLinePatient: 'Patient no.: {patientnummer}',
     ebMailLineDescription: 'Product: {omschrijving}',
@@ -1524,7 +1604,7 @@ const TRANSLATIONS = {
     apOrderTypeAuto: 'Automatic',
     apOrderTypeManual: 'Manual',
     // Derde besteltype voor producten
-    // die puur bestaan omdat ze ooit binnen een Eenmalige Bestelling
+    // die puur bestaan omdat ze ooit binnen een Patiëntgebonden bestelling
     // (patiëntgebonden aanvraag) gescand/aangemaakt zijn -- zie
     // verwerkAchterstalligeEenmaligeBestellingOntvangsten() in
     // includes/eenmalige_bestellingen.php.
@@ -1572,7 +1652,7 @@ const TRANSLATIONS = {
     catOther: 'Other',
 
     // Master data
-    mdHint: 'This list appears as a dropdown in Material Usage and One-off Order. Deactivate rather than delete, so old transactions stay readable. Specialists and Lab technicians are managed on the Users screen instead -- see Admin → Users.',
+    mdHint: 'This list appears as a dropdown in Material Usage and Patient-specific order. Deactivate rather than delete, so old transactions stay readable. Specialists and Lab technicians are managed on the Users screen instead -- see Admin → Users.',
     mdNothingAdded: 'Nothing added yet',
     mdProcedureTypes: '🏥 Procedure types',
     mdLaborantToegestaan: 'Also allowed for Lab technician',
@@ -1727,8 +1807,8 @@ const TRANSLATIONS = {
 
     // Specialist self-service (rol 'specialist'/'laborant', volledige toegang -- zie includes/auth.php)
     mbTitle: 'My Orders',
-    mbHint: 'One-off orders placed under your name, most recent first. Read-only -- contact the ordering team to make changes.',
-    mbNone: 'No one-off orders found under your name yet.',
+    mbHint: 'Patient-specific orders placed under your name, most recent first. Read-only -- contact the ordering team to make changes.',
+    mbNone: 'No patient-specific orders found under your name yet.',
 
     // Profile photos (users + producent_contacten)
     colPhoto: 'Photo',
@@ -1982,6 +2062,83 @@ const TRANSLATIONS = {
     slMistVervaldatum: 'vervaldatum ontbreekt',
     peNoodTitel: 'Noodvoorraad',
     peNoodHint: 'Min en max in de noodvoorraad (de Noodset). Laat op 0 als het product er niet in hoort. De min/max hierboven bij de locatie gaan over de gewone kasten.',
+    pasNaamLabel: 'Pas niet bij de hand? Typ je naam:',
+    pasNaamPlaceholder: 'Begin met typen en kies je naam…',
+    pasNaamOnbekend: 'Kies je naam uit de lijst (actieve collega met een geldige licentie).',
+    bvWachtKop: 'Wacht op bestelling (niet uit het magazijn bij te vullen)',
+    bvWachtTitel: '{n} product(en) wachten op een bestelling',
+    bvInBestelling: 'in bestelling',
+    bvDeelsOntvangen: 'deels ontvangen',
+    bvNogTeBestellen: 'nog te bestellen',
+    bsFilterPatient: '🏥 Patiëntgebonden',
+    bsColArtikelnr: 'Artikelnummer',
+    bvWachtToon: 'Toon ze hier',
+    bvWachtVerberg: 'Verberg',
+    sbNaarLijst: 'Scanlijst',
+    sbKlaar: 'Scanner staat aan',
+    sbKlaarSub: 'Scan gewoon: je hoeft niet eerst in het scanvak te klikken.',
+    sbTotaal: '{stuks} stuks gescand ({scans} scans)',
+    sbNietOpLijst: 'Staat niet op de paklijst, wordt wel verplaatst',
+    plAantalProducten: '{n} producten',
+    plMaten: 'Maten', plProducten: 'Producten', plVoorraad: 'Voorraad', plVerbruik: 'Verbruik', plLoten: 'Loten', plBestellingen: 'Bestellingen', plHistorie: 'Historie',
+    plKpiVoorraad: 'stuks op voorraad ({waarde})',
+    plKpiVerbruik: 'verbruikt in 12 maanden ({waarde})',
+    plKpiBesteld: 'in bestelling',
+    plKpiTekort: 'producten onder niveau',
+    plKpiVervalt: 'vervalt binnen 90 dagen',
+    plKpiVerlopen: 'verlopen op voorraad',
+    plMatenTitel: 'Maattabel',
+    plMatenHint: 'Voorraad per maat (alle locaties samen). Klik op een getal voor het product.',
+    plLegOk: 'op peil', plLegLaag: 'onder niveau', plLegLeeg: 'leeg', plLegNiet: 'maat niet in het assortiment',
+    plBuitenTabel: '{n} product(en) van deze lijn hebben geen maten en staan alleen hieronder bij Producten.',
+    plVerbruiktN: '{n} verbruikt (12 mnd)',
+    plBesteldN: '{n} in bestelling',
+    plVoorraadTitel: 'Voorraad per locatie en kast',
+    plKastProducten: '{n} product(en)',
+    plGeenVoorraad: 'Geen voorraad van deze productlijn.',
+    plVerbruikTitel: 'Verbruik per maand',
+    plTopVerbruik: 'Meest gebruikt (12 maanden)',
+    plGeenVerbruik: 'Nog geen verbruik geregistreerd in de laatste 12 maanden.',
+    plLotenTitel: 'Loten op voorraad',
+    plLotenHint: 'Gesorteerd op vervaldatum: wat het eerst vervalt staat bovenaan.',
+    plVerlopen: 'verlopen',
+    plGeenLoten: 'Geen loten op voorraad.',
+    plBestellingenTitel: 'Bestellingen',
+    plBesteldOntvangen: '{besteld} besteld, {ontvangen} ontvangen',
+    plGeenBestellingen: 'Nog geen bestellingen voor deze productlijn.',
+    plHistorieTitel: 'Historie',
+    plHistorieHint: 'De laatste 40 boekingen van deze productlijn.',
+    plGeenHistorie: 'Nog geen boekingen.',
+    vdTab: '🧵 Voerdraden',
+    vdTitel: 'Voerdraden',
+    vdSub: 'Alles wat we hebben: welke maten, welke eigenschappen, waarvoor je ze pakt en wat ze anders maakt.',
+    vdKpiProducten: 'voerdraden in gebruik', vdKpiFamilies: 'families', vdKpiStuks: 'stuks op voorraad', vdKpiVerbruik: 'verbruikt in 12 maanden',
+    vdKeuzeTitel: 'Welke draad heb ik nodig?',
+    vdKeuzeHint: 'Kies wat je wilt doen; de passende draden lichten op.',
+    vdKlusToegang: 'Sheath inbrengen na punctie', vdKlusDiagnostiek: 'Katheter opvoeren of wisselen', vdKlusSelectief: 'Vat selectief opzoeken / stenose passeren',
+    vdKlusSteun: 'Sheath, stent of drain: steun nodig', vdKlusStentgraft: 'Stentgraft (EVAR/TEVAR)', vdKlusKlein: 'Kleine vaten (0,018" / 0,014")',
+    vdKlusOcclusie: 'Occlusie passeren', vdKlusMicro: 'Microkatheter / embolisatie',
+    vdBasisDikte: 'Dikte', vdBasisLengte: 'Lengte', vdBasisTip: 'Tip en coating',
+    vdDikte035: 'standaard: sheaths, diagnostische katheters, grote stents',
+    vdDikte018: 'kleinere vaten, 0,018"-ballonnen en -stents',
+    vdDikte014: 'kleinste vaten en occlusies, 0,014"-systemen',
+    vdDikte012: 'microdraden voor microkatheters',
+    vdLengteKort: 'kort: punctie, sheath, drain',
+    vdLengteStandaard: 'standaard: katheter of ballon opvoeren',
+    vdLengteWissel: 'wissellengte: katheters, ballonnen en stents wisselen',
+    vdLengteRegel: 'Vuistregel: om over een draad te wisselen heb je ongeveer twee keer de lengte van de katheter nodig. De draadmaat staat op de verpakking van katheter, ballon en stent.',
+    vdTipRecht: 'Recht', vdTipAngled: 'Gebogen (angled): stuurbaar met torsie', vdTipJ: 'J-tip: atraumatisch, glijdt langs de vaatwand', vdTipVormbaar: 'Vormbaar: zelf een bocht in buigen', vdTipTaper: 'Taps: dunner eindstuk',
+    vdCoatHydro: 'Hydrofiel', vdCoatHydroUitleg: 'Zeer glad als hij nat is. Passeert stenoses en bochten, maar gaat ook makkelijker subintimaal.',
+    vdCoatPtfe: 'PTFE / siliconen', vdCoatPtfeUitleg: 'Glad maar niet glibberig. Voorspelbaar, goede grip voor wisselen en steun.',
+    vdSpectrumTitel: 'Van navigeren naar ondersteunen',
+    vdSpectrumHint: 'Links staan de zachte, sturende draden, rechts de stijve rails voor devices. Hoe hoger, hoe gladder. Klik op een draad.',
+    vdGlijden: 'Glijden', vdSteun: 'Steun', vdTipStijf: 'Tipkracht', vdNavigeren: 'navigeren', vdOndersteunen: 'ondersteunen',
+    vdMatenTitel: 'Welke maten hebben we?', vdDikte: 'Dikte', vdLengte: 'Lengte (cm)',
+    vdMatenHint: 'Aantal stuks op voorraad per dikte en lengte, alle draden samen. Klik op een getal om die draden te zien.',
+    vdMaatTitel: '{n} product(en) in deze maat',
+    vdOpVoorraad: 'op voorraad', vdInzet: 'Pak hem voor', vdSterk: 'Sterk', vdLetOp: 'Let op',
+    vdNietMeer: 'Niet meer in gebruik:',
+    vdDisclaimer: 'Deze gids is een oriëntatie voor het team. De schalen zijn onderling vergelijkend, geen fabriekswaarden. De gebruiksaanwijzing (IFU) en de keuze van de behandelaar gaan altijd voor.',
     managementCockpitTitle: '📊 Rapportage',
     rtFilterAlles: 'Alles',
     rtFilterTelling: 'Telling',
@@ -2145,7 +2302,7 @@ const TRANSLATIONS = {
     rpDagen: '{n} dagen',
     rpDoorloopSub: 'over {n} afgeronde bestellingen · langste {max} dagen',
     rpDoorloopGeen: 'nog geen afgeronde bestellingen',
-    rpEenmaligOpen: 'Eenmalige bestellingen',
+    rpEenmaligOpen: 'Patiëntgebonden bestellingen',
     rpEenmaligSub: 'nog niet afgerond',
     rpTeBestellenTitel: 'Nu te bestellen (handmatig)',
     rpNietsTeBestellen: 'Er hoeft nu niets handmatig besteld te worden.',
@@ -2210,7 +2367,7 @@ const TRANSLATIONS = {
     bsHint: 'Alles wat besteld moet worden of al in bestelling is, op één plek -- filter op status.',
     bsColType: 'Type',
     bsTypeHandmatig: 'Handmatige bestelling',
-    bsTypeEenmalig: 'Eenmalige bestelling',
+    bsTypeEenmalig: 'Patiëntgebonden bestelling',
     bsTypeOrder: 'Reguliere order',
     bsEmpty: 'Geen bestellingen die bij dit filter passen.',
     bsFilterAlles: 'Alles',
@@ -2264,7 +2421,7 @@ const TRANSLATIONS = {
     receiveStock: '📦 Goederenontvangst',
     transferReturns: '🔄 Verplaatsing + Retouren',
     manualOrder: '🛒 Handmatige Bestelling',
-    oneOffOrder: '🎁 Eenmalige Bestelling',
+    oneOffOrder: '🏥 Patiëntgebonden bestelling',
     addProduct: '➕ Artikel Toevoegen',
     writeOffExpired: '🗑️ Vervallen Afschrijven',
     admin: '⚙️ Beheer',
@@ -2272,9 +2429,12 @@ const TRANSLATIONS = {
     adminGroupSettings: 'Instellingen',
     bkTitel: '💾 Back-ups',
     bkHint: 'Back-ups van de volledige database (producten, voorraad, transacties, gebruikers, instellingen). Download ze geregeld naar een USB-stick of netwerkschijf: back-ups die alleen op deze server staan, ben je kwijt als de server kwijt is. Ze bevatten persoonsgegevens -- bewaar ze veilig.',
-    bkDagelijks: 'Elke dag automatisch een back-up maken',
-    bkDagelijksHint: 'Wordt op de achtergrond gemaakt zodra iemand Stocuro die dag voor het eerst opent. Verder hoeft er niets ingesteld te worden.',
-    bkBewaardagen: 'Automatische back-ups bewaren (dagen)',
+    bkDagelijks: 'Elk uur automatisch een back-up maken (alleen als er iets veranderd is)',
+    bkDagelijksHint: 'Wordt op de achtergrond gemaakt zolang Stocuro ergens open staat. Verder hoeft er niets ingesteld te worden.',
+    bkBewaardagen: 'Dagback-ups bewaren (dagen)',
+    bkBewaarmaanden: 'Maandback-ups bewaren (maanden, 0 = geen)',
+    bkSchema: 'Bewaarschema: alle back-ups van de laatste {uren} uur, daarna de laatste van elke dag ({dagen} dagen) en de laatste van elke maand ({maanden} maanden). Handmatige back-ups blijven altijd staan.',
+    bkLaag_uur: 'uur', bkLaag_dag: 'dag', bkLaag_maand: 'maand',
     bkOpslaan: 'Instellingen opslaan',
     bkOpgeslagen: 'Opgeslagen.',
     bkNuMaken: 'Nu een back-up maken',
@@ -2777,11 +2937,11 @@ const TRANSLATIONS = {
     // (item.aantalRegels / item.regels.length), niet het aantal stuks.
     // Consistent met rtViewLines ("Bekijk regels ({n})") elders in de app.
     odBekijkLots: 'Bekijk {n} regels',
-    ooOneOffTitle: '🏥 Eenmalige Bestellingen',
-    ooOneOffHint: 'Patiëntgebonden aanvragen (🏥 Eenmalige Bestelling) die nog niet Gebruikt of Retourneren zijn. Klik op een regel voor de volledige inhoud (incl. opmerkingen) en wijzig de status van daaruit -- zodra deze op Gebruikt of Retourneren staat, verdwijnt de regel uit dit overzicht.',
-    ooOneOffNone: 'Geen openstaande eenmalige bestellingen',
-    ebDetailTitle: 'Details Eenmalige Bestelling',
-    ebEditTitle: 'Eenmalige Bestelling Bewerken',
+    ooOneOffTitle: '🏥 Patiëntgebonden bestellingen',
+    ooOneOffHint: 'Aanvragen (🏥 Patiëntgebonden bestelling) die nog niet Gebruikt of Retourneren zijn. Klik op een regel voor de volledige inhoud (incl. opmerkingen) en wijzig de status van daaruit -- zodra deze op Gebruikt of Retourneren staat, verdwijnt de regel uit dit overzicht.',
+    ooOneOffNone: 'Geen openstaande patiëntgebonden bestellingen',
+    ebDetailTitle: 'Details Patiëntgebonden bestelling',
+    ebEditTitle: 'Patiëntgebonden bestelling Bewerken',
 
     trUsagePerMonth: 'Verbruik per maand per categorie',
     trNoData: 'Nog geen verbruiksdata',
@@ -2914,9 +3074,9 @@ const TRANSLATIONS = {
     oeRequest: 'Aanvragen',
     oeViewOverview: 'Overzicht bekijken',
     oeRequiredFields: 'Patiëntnummer en productomschrijving zijn verplicht',
-    oeRequested: 'Eenmalige bestelling aangevraagd',
+    oeRequested: 'Patiëntgebonden bestelling aangevraagd',
     oeRecentRequests: 'Recente aanvragen',
-    oeNoneYet: 'Nog geen eenmalige bestellingen',
+    oeNoneYet: 'Nog geen patiëntgebonden bestellingen',
     ebAantalHint: 'Wordt automatisch ingevuld op basis van het aantal hierboven gescande GS1-barcodes -- niet met de hand intypen.',
     ebItemsTitle: 'Gescande items',
     ebItemsEmpty: 'Nog geen items gescand -- scan hierboven een GS1-barcode en sla op om het eerste item toe te voegen.',
@@ -2927,7 +3087,7 @@ const TRANSLATIONS = {
     ebMailSend: '📧 Stuur e-mail',
     ebMailNoSpecialist: 'Geen specialist ingevuld bij deze bestelling -- het "Aan"-veld blijft leeg, vul dit zelf in.',
     ebMailNoEmail: 'Geen e-mailadres bekend voor {naam} (in te stellen via ⚙️ Beheer → Stamgegevens) -- het "Aan"-veld blijft leeg, vul dit zelf in.',
-    ebMailSubject: 'Eenmalige bestelling #{id}: {omschrijving} -- status: {status}',
+    ebMailSubject: 'Patiëntgebonden bestelling #{id}: {omschrijving} -- status: {status}',
     ebMailLineOrder: 'Bestelling: #{id}',
     ebMailLinePatient: 'Patiëntnr.: {patientnummer}',
     ebMailLineDescription: 'Product: {omschrijving}',
@@ -2994,7 +3154,7 @@ const TRANSLATIONS = {
     catCatheter: 'Catheter/Closure',
     catOther: 'Overig',
 
-    mdHint: 'Deze lijst verschijnt als keuzelijst bij Materiaal verbruik en Eenmalige Bestelling. Deactiveer in plaats van verwijderen, zodat oude transacties leesbaar blijven. Specialisten en Laboranten beheer je voortaan op het Gebruikers-scherm -- zie Beheer → Gebruikers.',
+    mdHint: 'Deze lijst verschijnt als keuzelijst bij Materiaal verbruik en Patiëntgebonden bestelling. Deactiveer in plaats van verwijderen, zodat oude transacties leesbaar blijven. Specialisten en Laboranten beheer je voortaan op het Gebruikers-scherm -- zie Beheer → Gebruikers.',
     mdNothingAdded: 'Nog niets toegevoegd',
     mdProcedureTypes: '🏥 Procedure typen',
     mdLaborantToegestaan: 'Ook toegestaan voor Laborant',
@@ -3122,8 +3282,8 @@ const TRANSLATIONS = {
     groepVerwijderenConfirm: 'Deze groep verwijderen? Leden verliezen meteen toegang tot de schermen ervan (tenzij een andere groep van hen dat ook geeft).',
 
     mbTitle: 'Mijn Bestellingen',
-    mbHint: 'Eenmalige bestellingen op jouw naam, nieuwste eerst. Alleen-lezen -- neem contact op met de besteldienst voor wijzigingen.',
-    mbNone: 'Nog geen eenmalige bestellingen gevonden op jouw naam.',
+    mbHint: 'Patiëntgebonden bestellingen op jouw naam, nieuwste eerst. Alleen-lezen -- neem contact op met de besteldienst voor wijzigingen.',
+    mbNone: 'Nog geen patiëntgebonden bestellingen gevonden op jouw naam.',
 
     colPhoto: 'Foto',
     fotoUpload: 'Foto',
@@ -3692,6 +3852,8 @@ const ROUTE_DISPATCH = {
   'contacten': function () { showContacten(); },
   'taken': function () { showTaken(); },
   'producent-detail': function (param) { showProducentDetail(param); },
+  'productlijn': function (param) { showProductlijn(param); },
+  'voerdraden': function (param) { showVoerdraden(param); },
   'hertelling': function (param) { const d = String(param || '').split('~'); showHertelling(d[0], d.slice(1).join('~')); },
   'producent-edit': function (param) { loadProducentEdit(param); },
   // ("Licentiemodel:
@@ -5716,7 +5878,8 @@ function renderProductDetail(data) {
     + '</h1>';
   html += '<div class="product-info">';
   html += '<div class="info-box"><div class="info-label">' + t('colEan') + '</div><div class="info-value">' + data.ean + '</div></div>';
-  html += '<div class="info-box"><div class="info-label">' + t('colCategoryLabel') + '</div><div class="info-value">' + escapeHtml(data.categorie || '-') + '</div></div>';
+  html += '<div class="info-box"><div class="info-label">' + t('colCategoryLabel') + '</div><div class="info-value">' + escapeHtml(data.categorie || '-')
+    + (data.categorie === 'Voerdraad' ? ' <a class="merk-link vd-gids-link" onclick="showVoerdraden()">' + t('vdTab') + '</a>' : '') + '</div></div>';
   html += '<div class="info-box"><div class="info-label">' + t('colOrderType') + '</div><div class="info-value">' + escapeHtml(data.besteltype ? orderTypeLabel(data.besteltype) : '-') + '</div></div>';
   // Als de producentnaam op deze productkaart matcht met een bekende
   // producent (includes/producenten.php::vindProducentVoorNaam(), op
@@ -5726,7 +5889,7 @@ function renderProductDetail(data) {
     ? escapeHtml(data.producent) + ' <a class="producent-link" data-producent-id="' + data.producentInfo.id + '">(' + t('pdManufacturerContact') + ')</a>'
     : escapeHtml(data.producent || '-');
   html += '<div class="info-box"><div class="info-label">' + t('colManufacturerLabel') + '</div><div class="info-value">' + producentWaarde + '</div></div>';
-  html += '<div class="info-box"><div class="info-label">' + t('colMerk') + '</div><div class="info-value">' + escapeHtml(data.merk || '-') + '</div></div>';
+  html += '<div class="info-box"><div class="info-label">' + t('colMerk') + '</div><div class="info-value">' + (data.merk ? merkLinkHtml(data.merk) : '-') + '</div></div>';
   html += '<div class="info-box"><div class="info-label">' + t('colArticleNumber') + '</div><div class="info-value">' + escapeHtml(data.artikelRef || '-') + '</div></div>';
   // : GS1-code en de "Print label"-knop horen niet meer
   // bij productgegevens (EAN/doos-EAN hieronder blijven wel gewoon
@@ -6801,9 +6964,10 @@ function closePhotoModal() {
 const PRODUCT_TABS = [
   ['product-search', 'searchProducts', showProductSearch],
   ['categorien', 'categories', showCategorien],
+  ['voerdraden', 'vdTab', function () { showVoerdraden(); }, 'product-search'], // 4e veld: scherm-recht (v1.1.9)
 ];
 function productTabsHtml(actief) {
-  const zichtbaar = PRODUCT_TABS.filter(function (tab) { return heeftScherm(tab[0]); });
+  const zichtbaar = PRODUCT_TABS.filter(function (tab) { return heeftScherm(tab[3] || tab[0]); });
   if (zichtbaar.length <= 1) return '';
   let html = '<div style="margin: 0.5rem 0 1rem;">';
   zichtbaar.forEach(function (tab) {
@@ -7282,6 +7446,14 @@ function renderBijvullen(voorraad, locRows) {
     perLocatie[r.locatie] = perLocatie[r.locatie] || [];
     perLocatie[r.locatie].push(r);
   });
+  // v1.1.9: wat besteld moet worden (Handmatig/Eenmalig, niet in het
+  // magazijn) staat er ook bij, apart, met de bestelstatus: zo is te zien
+  // dat erop gewacht wordt. Niet om te scannen.
+  const wachtPerLocatie = {};
+  voorraad.forEach(function (r) {
+    if (!(r.moetBijgevuld && kanNietBijvullen(r))) return;
+    (wachtPerLocatie[r.locatie] = wachtPerLocatie[r.locatie] || []).push(r);
+  });
 
   // v1.0.83: zelfde opbouw als Verbruik/Ontvangst: 1) welke locatie,
   // 2) paklijst (wat pak je uit het magazijn, wordt live afgevinkt tijdens
@@ -7291,16 +7463,22 @@ function renderBijvullen(voorraad, locRows) {
   // de paklijst toont dan alleen wat er in die kast ontbreekt, en bijvullen
   // boekt rechtstreeks op die kast.
   const scanKeuzes = (locRows || []).filter(function (r) { return r.scanKeuze && r.actief == 1; });
-  scanKeuzes.forEach(function (sk) {
-    const rijenNood = [];
-    (perLocatie[sk.locatie] || []).forEach(function (r) {
+  const noodRijen = function (bron, sk) {
+    const uit = [];
+    (bron || []).forEach(function (r) {
       const k = (r.kasten || []).find(function (x) { return x.kast === sk.naam; });
       if (!k) return;
       const onderPeil = k.min > 0 ? k.voorraad < k.min : k.voorraad < k.max;
       const tekort = onderPeil ? k.max - Math.max(0, k.voorraad) : 0;
-      if (tekort > 0) rijenNood.push(Object.assign({}, r, { bijvullenHoeveel: tekort, kastlocatie: '', kasten: [], huidig: k.voorraad, max: k.max }));
+      if (tekort > 0) uit.push(Object.assign({}, r, { bijvullenHoeveel: tekort, kastlocatie: '', kasten: [], huidig: k.voorraad, max: k.max }));
     });
+    return uit;
+  };
+  scanKeuzes.forEach(function (sk) {
+    const rijenNood = noodRijen(perLocatie[sk.locatie], sk);
     if (rijenNood.length) perLocatie[sk.naam] = rijenNood;
+    const wachtNood = noodRijen(wachtPerLocatie[sk.locatie], sk);
+    if (wachtNood.length) wachtPerLocatie[sk.naam] = wachtNood;
   });
   const keuzeLocaties = kamerLocaties.concat(scanKeuzes.map(function (sk) { return sk.naam; }))
     .sort(function (a, b) { return (perLocatie[b] ? 1 : 0) - (perLocatie[a] ? 1 : 0); });
@@ -7319,6 +7497,8 @@ function renderBijvullen(voorraad, locRows) {
   if (aantalTeBestellen > 0) {
     const magBestellingen = ['bestellingen', 'bestellers', 'open-orders', 'mijn-bestellingen'].some(heeftScherm);
     meldingen.push('🛒 ' + escapeHtml(tf('bvTeBestellen', { n: aantalTeBestellen }))
+      // v1.1.9: wat op een bestelling wacht is standaard verborgen; hiermee zichtbaar.
+      + ' <button class="action-btn" id="bvWachtToggle">' + t(bvToonWacht ? 'bvWachtVerberg' : 'bvWachtToon') + '</button>'
       + (magBestellingen ? ' <button class="action-btn" id="bvNaarBestellingen">' + t('bvNaarBestellingen') + '</button>' : ''));
   }
   if (meldingen.length) html += '<div class="bv-meldingen">' + meldingen.map(function (m) { return '<div class="bv-melding">' + m + '</div>'; }).join('') + '</div>';
@@ -7335,18 +7515,44 @@ function renderBijvullen(voorraad, locRows) {
 
   document.getElementById('content').innerHTML = html;
   wire('bvNaarBestellingen', function () { showBestellingen('teBestellen'); });
+  // Wachtende producten tonen/verbergen zonder opnieuw te tekenen (scans blijven staan).
+  const content = document.getElementById('content');
+  content.classList.toggle('bv-toon-wacht', bvToonWacht);
+  wire('bvWachtToggle', function () {
+    bvToonWacht = !bvToonWacht;
+    content.classList.toggle('bv-toon-wacht', bvToonWacht);
+    this.textContent = t(bvToonWacht ? 'bvWachtVerberg' : 'bvWachtToon');
+  });
 
   // Aantal producten per locatie als badge op de locatieknop.
   document.querySelectorAll('#bvNaarLocatieKnoppen .keuzeknop').forEach(function (b) {
     const n = (perLocatie[b.getAttribute('data-waarde')] || []).length;
-    b.insertAdjacentHTML('beforeend', ' <span class="bv-teller' + (n ? '' : ' leeg') + '">' + (n || '✓') + '</span>');
+    const w = (wachtPerLocatie[b.getAttribute('data-waarde')] || []).length;
+    b.insertAdjacentHTML('beforeend', ' <span class="bv-teller' + (n ? '' : ' leeg') + '">' + (n || '✓') + '</span>'
+      + (w ? ' <span class="bv-teller wacht" title="' + escapeAttr(tf('bvWachtTitel', { n: w })) + '">⏳' + w + '</span>' : ''));
   });
 
   // Gescande stuks per EAN (uit de live scanlijst) -> paklijst afvinken.
   let gescand = {};
+  // Blok "Wacht op bestelling" (v1.1.9): niet te scannen, wel zichtbaar.
+  function wachtHtml(loc) {
+    const lijst = wachtPerLocatie[loc] || [];
+    if (!lijst.length) return '';
+    let h = '<div class="bv-wacht-blok"><div class="bv-leeg-kop bv-wacht-kop">⏳ ' + escapeHtml(t('bvWachtKop')) + '</div><div class="bv-paklijst">';
+    lijst.slice().sort(function (a, b) { return a.naam.localeCompare(b.naam, 'nl'); }).forEach(function (r) {
+      const status = r.orderStatus === 'In bestelling' ? ['in', t('bvInBestelling')]
+        : (r.orderStatus === 'Gedeeltelijk ontvangen' ? ['deels', t('bvDeelsOntvangen')] : ['nog', t('bvNogTeBestellen')]);
+      h += '<div class="bv-item bv-wacht"><span class="list-thumb-placeholder bv-foto" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml((r.naam || '?').trim().charAt(0).toUpperCase()) + '</span>'
+        + '<div class="bv-item-info"><a class="product-link bv-item-naam" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>'
+        + '<div class="bv-item-sub">' + escapeHtml(tf('bvNuVanMax', { huidig: r.huidig, max: r.max })) + ' ' + besteltypeBadgeHtml(r.besteltype) + '</div></div>'
+        + '<div class="bv-item-aantal"><span class="bv-bestelstatus ' + status[0] + '">' + escapeHtml(status[1]) + '</span>'
+        + '<div class="bv-item-sub">' + escapeHtml(tf('bvTekortVan', { n: r.bijvullenHoeveel })) + '</div></div></div>';
+    });
+    return h + '</div></div>';
+  }
   function paklijstHtml(loc) {
     const lijst = (perLocatie[loc] || []).slice();
-    if (!lijst.length) return '<p class="scanlijst-leeg">' + escapeHtml(tf('bvLocatieOpPeil', { loc: loc })) + '</p>';
+    if (!lijst.length) return '<p class="scanlijst-leeg">' + escapeHtml(tf('bvLocatieOpPeil', { loc: loc })) + '</p>' + wachtHtml(loc);
     const kan = lijst.filter(function (r) { return r.magBijvullen; });
     const leeg = lijst.filter(function (r) { return !r.magBijvullen; });
     // Op volgorde van de kast in het magazijn: zo loop je één keer langs.
@@ -7391,7 +7597,7 @@ function renderBijvullen(voorraad, locRows) {
           + '<div class="bv-item-aantal"><span class="bv-tekort">' + escapeHtml(tf('bvTekortVan', { n: r.bijvullenHoeveel })) + '</span></div></div>';
       });
     }
-    return kop + '<div class="bv-paklijst">' + h + '</div>';
+    return kop + '<div class="bv-paklijst">' + h + '</div>' + wachtHtml(loc);
   }
   function tekenPaklijst() {
     const loc = document.getElementById('bvNaarLocatie').value;
@@ -7407,13 +7613,31 @@ function renderBijvullen(voorraad, locRows) {
   tekenPaklijst();
 
   initGs1ScanHint('bvGs1', 'bvGs1Hint');
+  bvLaatstGeflitst = -1;
   const bvLijst = initScanLijst({
     ta: 'bvGs1', lijst: 'bvLijst', soort: 'verplaatsen', knop: 'bvSubmit', locatie: function () { return bergingNaam || ''; }, locatieKnoppen: ['bvNaarLocatie'],
     knopTekst: function (n) { return tf('tfKnopVerplaats', { n: n, van: bergingNaam || '-', naar: document.getElementById('bvNaarLocatie').value }); },
-    onRender: function (groepen) {
+    // Scanbalk: melden als het gescande product niet op de paklijst staat (v1.1.9).
+    balkMelding: function (g) {
+      const loc = document.getElementById('bvNaarLocatie').value;
+      const opLijst = (perLocatie[loc] || []).some(function (r) { return r.ean === g.ean; });
+      return opLijst ? null : t('sbNietOpLijst');
+    },
+    onRender: function (groepen, laatste, laatsteIndex) {
       gescand = {};
       groepen.forEach(function (g) { if (g.type === 'product') gescand[g.ean] = (gescand[g.ean] || 0) + g.stuks; });
       tekenPaklijst();
+      // Het net gescande product licht op in de paklijst (alleen bij een nieuwe scan).
+      if (laatste && laatste.type === 'product' && laatsteIndex > bvLaatstGeflitst) {
+        const naam = document.querySelector('#bvPaklijstStap .bv-item-naam[data-ean="' + CSS.escape(laatste.ean) + '"]');
+        const rij = naam ? naam.closest('.bv-item') : null;
+        if (rij) {
+          rij.classList.add('net-gescand');
+          const r = rij.getBoundingClientRect();
+          if (r.top < 0 || r.bottom > window.innerHeight - 90) rij.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+      bvLaatstGeflitst = Math.max(bvLaatstGeflitst, laatsteIndex);
     },
   });
   if (bvNaResultaat) {
@@ -7463,6 +7687,8 @@ function renderBijvullen(voorraad, locRows) {
 }
 // Bijvullen: gekozen locatie en de bevestiging blijven bewaard over het herladen heen.
 let bvGekozenLocatie = '';
+let bvToonWacht = false; // "Wacht op bestelling" zichtbaar (v1.1.9)
+let bvLaatstGeflitst = -1; // laatste scanregel die in de paklijst is opgelicht
 let bvNaResultaat = null;
 
 // =================================================================
@@ -7486,6 +7712,8 @@ const BESTELLINGEN_FILTERS = [
   ['teBestellen', 'bsFilterTeBestellen', function (r) { return r.type === 'handmatig'; }],
   ['inBestelling', 'bsFilterInBestelling', function (r) { return r.status === 'In bestelling'; }],
   ['gedeeltelijk', 'bsFilterGedeeltelijk', function (r) { return r.status === 'Gedeeltelijk ontvangen'; }],
+  // v1.1.9: patiëntgebonden (vroeger "eenmalige") bestellingen apart te filteren.
+  ['patient', 'bsFilterPatient', function (r) { return r.type === 'eenmalig'; }],
   ['mijn', 'bsFilterMijn', function (r) { return r.isEigen; }],
 ];
 
@@ -7541,7 +7769,7 @@ function bestellingenNormaliseer(bestellers, orders, eenmalig) {
       // Nog geen echte order (alleen een advies) -- dus geen datum/
       // dagenOpen, en per definitie altijd Handmatig (dit IS de "Te
       // bestellen (Handmatig)"-lijst).
-      type: 'handmatig', id: null, ean: r.ean, naam: r.naam,
+      type: 'handmatig', id: null, ean: r.ean, naam: r.naam, artikelref: r.artikelref || '',
       aantal: r.totaalNodig, dozenNodig: r.dozenNodig, status: 'Nog te bestellen',
       besteller: '', kanaal: '', datum: '', dagenOpen: null, besteltype: 'Handmatig', isEigen: false,
     });
@@ -7554,7 +7782,7 @@ function bestellingenNormaliseer(bestellers, orders, eenmalig) {
       // Automatisch, zie includes/orders.php::bestelMethode()) maken twee
       // orders voor hetzelfde product nu ook in deze tabel duidelijk uit
       // elkaar te houden.
-      type: 'order', id: r.id, ean: r.ean, naam: r.naam,
+      type: 'order', id: r.id, ean: r.ean, naam: r.naam, artikelref: r.artikelref || '',
       aantal: r.nog, dozenNodig: null, status: r.status,
       besteller: r.besteller, kanaal: r.kanaal, datum: r.datum, dagenOpen: r.dagenOpen,
       besteltype: r.besteltype, isEigen: isVanMij(r.besteller),
@@ -7564,7 +7792,7 @@ function bestellingenNormaliseer(bestellers, orders, eenmalig) {
     rijen.push({
       // Een eenmalige (patiëntgebonden) bestelling is per definitie altijd
       // handmatig aangevraagd.
-      type: 'eenmalig', id: r.id, ean: r.ean, naam: r.artikelomschrijving,
+      type: 'eenmalig', id: r.id, ean: r.ean, naam: r.artikelomschrijving, artikelref: r.artikelref || '',
       aantal: r.hoeveelheid, dozenNodig: null, status: r.status,
       besteller: r.besteller, kanaal: '', datum: r.datum, dagenOpen: r.dagenOpen,
       besteltype: 'Handmatig', isEigen: isVanMij(r.besteller),
@@ -7626,7 +7854,8 @@ function renderBestellingenInhoud(heeftMijn) {
     // Automatisch) erbij, zodat losse orders voor hetzelfde product hier
     // duidelijk individueel te onderscheiden zijn i.p.v. optisch identiek
     // (zelfde reden als bestellingenNormaliseer() hierboven).
-    html = '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('bsColType') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colOrderedOn') + '</th><th>' + t('colDaysOpen') + '</th><th>' + t('colTotalNeeded') + '</th>'
+    // v1.1.9: artikelnummer i.p.v. besteltype (dat spreekt uit het type voor zich).
+    html = '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('bsColType') + '</th><th>' + t('bsColArtikelnr') + '</th><th>' + t('colOrderedOn') + '</th><th>' + t('colDaysOpen') + '</th><th>' + t('colTotalNeeded') + '</th>'
       + '<th>' + t('colStockStatus') + '</th><th>' + t('orderedBy') + '</th><th>' + t('colAction') + '</th></tr>';
     rijen.forEach(function (r) {
       const typeLabel = r.type === 'handmatig' ? t('bsTypeHandmatig') : (r.type === 'eenmalig' ? t('bsTypeEenmalig') : t('bsTypeOrder'));
@@ -7659,7 +7888,7 @@ function renderBestellingenInhoud(heeftMijn) {
         : (r.ean ? '<a class="product-link" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>' : escapeHtml(r.naam));
       html += '<tr><td>' + listThumbHtml(r.ean ? bestellingenFotos[r.ean] : null, r.naam) + productCelHtml + '</td>'
         + '<td>' + typeLabel + '</td>'
-        + '<td>' + escapeHtml(r.besteltype) + '</td>'
+        + '<td>' + (r.artikelref ? '<code class="bs-artikelnr">' + escapeHtml(r.artikelref) + '</code>' : '<span class="muted">-</span>') + '</td>'
         + '<td>' + (r.datum ? escapeHtml(r.datum) : '-') + '</td>'
         + '<td>' + dagenHtml + '</td>'
         + '<td>' + aantalTekst + '</td>'
@@ -8315,7 +8544,7 @@ function renderProductSearch(data, locaties) {
   html += '</select>';
   html += '</div>';
   html += '<div id="searchResults">';
-  html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colManufacturer') + '</th>';
+  html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colManufacturer') + '</th><th>' + t('colMerk') + '</th>';
   kolomLocaties.forEach(function (naam) { html += '<th>' + escapeHtml(naam) + '</th>'; });
   html += '<th>' + t('colTotal') + '</th><th>' + t('colOrder') + '</th><th>' + t('colExpiry') + '</th></tr>';
   data.forEach(item => {
@@ -8342,7 +8571,8 @@ function renderProductSearch(data, locaties) {
       + '<td>' + listThumbHtml(item.foto, item.naam) + '<a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a>' + statusBadge + '</td>'
       + '<td>' + escapeHtml(item.categorie || '-') + '</td>'
       + '<td>' + besteltypeBadgeHtml(item.besteltype) + '</td>'
-      + '<td>' + escapeHtml(item.producent || '-') + '</td>';
+      + '<td>' + escapeHtml(item.producent || '-') + '</td>'
+      + '<td>' + (item.merk ? merkLinkHtml(item.merk) : '-') + '</td>';
     kolomLocaties.forEach(function (naam) {
       const aantal = perLocatie[naam];
       html += '<td>' + (aantal === undefined ? '-' : aantal) + '</td>';
@@ -10596,7 +10826,7 @@ function renderBackups(data) {
     return;
   }
   const backups = data.backups || [];
-  const inst = data.instellingen || { dagelijks: true, bewaardagen: 30 };
+  const inst = data.instellingen || { dagelijks: true, bewaardagen: 30, bewaarmaanden: 12 };
   let html = '<h2>' + t('bkTitel') + '</h2>';
   html += '<p class="form-hint">' + t('bkHint') + '</p>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
@@ -10606,10 +10836,13 @@ function renderBackups(data) {
     if (ouderdomDagen > 2) html += '<div class="login-error" style="display:block;background:#fff3cd;color:#856404;">' + t('bkWaarschuwingOud') + '</div>';
   }
 
-  html += '<div class="edit-section-box"><div class="edit-grid">';
-  html += '<div class="form-group"><label class="inline-check"><input type="checkbox" id="bkDagelijks"' + (inst.dagelijks ? ' checked' : '') + '> ' + t('bkDagelijks') + '</label><p class="form-hint">' + t('bkDagelijksHint') + '</p></div>';
+  // Vinkje op een eigen regel over de volle breedte (de lange tekst liep anders over de velden ernaast).
+  html += '<div class="edit-section-box"><div class="form-group bk-auto"><label class="inline-check"><input type="checkbox" id="bkDagelijks"' + (inst.dagelijks ? ' checked' : '') + '> ' + t('bkDagelijks') + '</label><p class="form-hint">' + t('bkDagelijksHint') + '</p></div>';
+  html += '<div class="edit-grid bk-grid">';
   html += '<div class="form-group"><label>' + t('bkBewaardagen') + '</label><input type="number" id="bkBewaardagen" min="1" max="3650" value="' + inst.bewaardagen + '" style="width:7rem;"></div>';
-  html += '</div><div class="edit-actions"><button class="action-btn" id="bkOpslaan">' + t('bkOpslaan') + '</button> <span id="bkOpslaanStatus" class="form-hint"></span></div></div>';
+  html += '<div class="form-group"><label>' + t('bkBewaarmaanden') + '</label><input type="number" id="bkBewaarmaanden" min="0" max="120" value="' + (inst.bewaarmaanden === undefined ? 12 : inst.bewaarmaanden) + '" style="width:7rem;"></div>';
+  html += '</div><p class="form-hint">' + escapeHtml(tf('bkSchema', { uren: inst.uurBewarenUren || 48, dagen: inst.bewaardagen, maanden: inst.bewaarmaanden === undefined ? 12 : inst.bewaarmaanden })) + '</p>';
+  html += '<div class="edit-actions"><button class="action-btn" id="bkOpslaan">' + t('bkOpslaan') + '</button> <span id="bkOpslaanStatus" class="form-hint"></span></div></div>';
 
   html += '<div class="edit-actions" style="margin:1rem 0;"><button class="edit-save" id="bkNuMaken">' + t('bkNuMaken') + '</button> <span id="bkMakenStatus" class="form-hint"></span></div>';
 
@@ -10618,7 +10851,7 @@ function renderBackups(data) {
   } else {
     html += '<table><tr><th>' + t('bkColDatum') + '</th><th>' + t('bkColSoort') + '</th><th>' + t('bkColVersie') + '</th><th>' + t('bkColGrootte') + '</th><th></th></tr>';
     backups.forEach(function (b) {
-      html += '<tr><td>' + escapeHtml(b.datum) + '</td><td>' + escapeHtml(t('bkSoort_' + b.soort)) + '</td><td>' + escapeHtml(b.versie || '-') + '</td><td>' + bkGrootte(b.grootte) + '</td>'
+      html += '<tr><td>' + escapeHtml(b.datum) + '</td><td>' + escapeHtml(t('bkSoort_' + b.soort)) + (b.laag ? ' <span class="bk-laag bk-laag-' + b.laag + '">' + escapeHtml(t('bkLaag_' + b.laag)) + '</span>' : '') + '</td><td>' + escapeHtml(b.versie || '-') + '</td><td>' + bkGrootte(b.grootte) + '</td>'
         + '<td><a class="action-btn" href="api/backups.php?download=' + encodeURIComponent(b.naam) + '">' + t('bkDownload') + '</a> '
         + '<button class="action-btn bk-herstel" data-naam="' + escapeAttr(b.naam) + '" data-datum="' + escapeAttr(b.datum) + '">' + t('bkTerugzetten') + '</button> '
         + '<button class="action-btn bk-verwijder" data-naam="' + escapeAttr(b.naam) + '" data-datum="' + escapeAttr(b.datum) + '">' + t('bkVerwijderen') + '</button></td></tr>';
@@ -10641,9 +10874,11 @@ function renderBackups(data) {
       actie: 'instellingen',
       dagelijks: document.getElementById('bkDagelijks').checked,
       bewaardagen: parseInt(document.getElementById('bkBewaardagen').value, 10),
+      bewaarmaanden: parseInt(document.getElementById('bkBewaarmaanden').value, 10),
     }, function (res) {
       if (res && res.success === false) return fout(res);
       document.getElementById('bkOpslaanStatus').textContent = t('bkOpgeslagen');
+      setTimeout(showBackups, 600); // bewaarplan opnieuw tonen
     }, fout);
   });
   document.getElementById('bkNuMaken').addEventListener('click', function () {
@@ -10740,14 +10975,20 @@ function toonHerstelDialoog(naam, datum) {
   });
 }
 
-// Dagelijkse back-up op de achtergrond starten (api/backup_dagelijks.php):
-// de server maakt hem alleen als die van vandaag er nog niet is. Eén keer
-// per paginalaad, niet-blokkerend, fouten genegeerd (zie het foutlog).
+// Automatische back-up op de achtergrond (api/backup_dagelijks.php): bij het
+// laden en daarna elke 10 minuten zolang Stocuro open staat. De server maakt
+// er hooguit één per uur, en alleen als er iets veranderd is (v1.1.9).
+// Niet-blokkerend, fouten genegeerd (zie het foutlog).
+let backupTimer = null;
 function startDagelijkseBackup() {
   if (!window.CURRENT_USER || window.CURRENT_USER.rol === 'gast') return;
-  try {
-    fetch('api/backup_dagelijks.php', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(function () {});
-  } catch (e) { /* oude browser zonder keepalive: niet erg */ }
+  function vraag() {
+    try {
+      fetch('api/backup_dagelijks.php', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(function () {});
+    } catch (e) { /* oude browser zonder keepalive: niet erg */ }
+  }
+  vraag();
+  if (!backupTimer) backupTimer = setInterval(vraag, 10 * 60 * 1000);
 }
 
 function showAuditLog() {
@@ -11004,18 +11245,44 @@ function toonPasDialoog(melding, onPas, onAnnuleer) {
   m.innerHTML = '<div class="modal-content"><h3 style="margin-top:0;">🪪 ' + t('pasTitel') + '</h3>'
     + '<p>' + escapeHtml(melding || t('pasHint')) + '</p>'
     + '<div class="form-group"><input type="text" id="pasInput" autocomplete="off" autocapitalize="none" style="width:100%;font-size:1.2rem;" placeholder="' + escapeAttr(t('pasPlaceholder')) + '"></div>'
+    // Pas niet bij de hand (v1.1.9): naam kiezen uit de lijst van collega's.
+    + '<div class="form-group pas-naam"><label for="pasNaam">' + t('pasNaamLabel') + '</label>'
+    + '<input type="text" id="pasNaam" list="pasNaamLijst" autocomplete="off" style="width:100%;" placeholder="' + escapeAttr(t('pasNaamPlaceholder')) + '">'
+    + '<datalist id="pasNaamLijst"></datalist><div class="login-error" id="pasNaamFout" style="display:none;margin-top:0.4rem"></div></div>'
     + '<div class="edit-actions"><button type="button" class="action-btn" id="pasAnnuleer">' + t('cancel') + '</button> '
     + '<button type="button" class="edit-save" id="pasOk">' + t('pasOk') + '</button></div></div>';
   document.body.appendChild(m);
   const input = document.getElementById('pasInput');
+  const naamInput = document.getElementById('pasNaam');
+  let namen = [];
+  fetch('api/scanronde_namen.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (lijst) {
+    namen = Array.isArray(lijst) ? lijst : [];
+    const dl = document.getElementById('pasNaamLijst');
+    if (dl) dl.innerHTML = namen.map(function (n) { return '<option value="' + escapeAttr(n) + '">'; }).join('');
+  }).catch(function () {});
   input.focus();
   function klaar() {
     const code = input.value.trim();
+    const naam = naamInput.value.trim();
+    if (!code && naam) {
+      const gevonden = namen.find(function (n) { return n.toLowerCase() === naam.toLowerCase(); });
+      if (!gevonden) {
+        const f = document.getElementById('pasNaamFout');
+        f.textContent = t('pasNaamOnbekend');
+        f.style.display = 'block';
+        naamInput.focus();
+        return;
+      }
+      m.remove();
+      onPas('naam:' + gevonden);
+      return;
+    }
     if (!code) { input.focus(); return; }
     m.remove();
     onPas(code);
   }
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); klaar(); } });
+  naamInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); klaar(); } });
   document.getElementById('pasOk').addEventListener('click', klaar);
   document.getElementById('pasAnnuleer').addEventListener('click', function () { m.remove(); onAnnuleer(); });
 }
@@ -11637,6 +11904,31 @@ function scanSignaal() {
   } catch (e) { /* geen geluid mogelijk: niet erg */ }
 }
 
+// Scanner luistert altijd (v1.1.9): wat de scanner (of het toetsenbord) typt
+// terwijl de cursor niet in een invoerveld staat, gaat naar het scanveld van
+// het open scanformulier -- ook als je door de paklijst hebt gescrold of
+// ergens anders hebt geklikt. Typen in een ander veld (zoeken, opmerking,
+// pasvenster) blijft gewoon daar.
+let actiefScanVeld = null;
+function scanVanger(e) {
+  const ta = actiefScanVeld;
+  if (!ta || !document.body.contains(ta)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const doel = e.target;
+  if (doel === ta) return;
+  if (doel && (doel.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(doel.tagName) !== -1)) return;
+  if (document.querySelector('.modal.show')) return; // een venster (bijv. de pas) heeft voorrang
+  const teken = e.key === 'Enter' ? '\n' : (e.key && e.key.length === 1 ? e.key : null);
+  if (teken === null) return;
+  if (teken === '\n' && doel && doel.tagName === 'BUTTON' && !ta.value) return; // gewone Enter op een knop
+  e.preventDefault();
+  try { ta.focus({ preventScroll: true }); } catch (err) { ta.focus(); }
+  ta.value += teken;
+  ta.selectionStart = ta.selectionEnd = ta.value.length;
+  ta.dispatchEvent(new Event('input'));
+}
+document.addEventListener('keydown', scanVanger, true);
+
 // Cursor in het scanveld zodra een scanformulier opent (v1.1.8), zodat de
 // scanner meteen kan scannen. Nog twee keer kort daarna, voor het geval iets
 // anders de cursor wegpakt (bijv. het menu dat sluit); niet als iemand al
@@ -11663,6 +11955,41 @@ function initScanLijst(opts) {
   const standaardKnop = knop ? knop.textContent : '';
   let timer = null, volgnr = 0, groepen = [], laatsteStuks = 0;
   let hoogsteGemeld = -1; // index van de laatste scanregel waarvoor al gepiept is
+  actiefScanVeld = ta;
+  // Vaste scanbalk onderaan het scherm (v1.1.9): laatste scan, totaal en
+  // Opslaan, zodat je niet naar het scanblok hoeft te scrollen.
+  const content = document.getElementById('content');
+  const balk = document.createElement('div');
+  balk.className = 'scanbalk';
+  balk.innerHTML = '<div class="scanbalk-status"><span class="scanbalk-icoon">📷</span><div class="scanbalk-tekst"><div class="scanbalk-regel1"></div><div class="scanbalk-regel2"></div></div></div>'
+    + '<div class="scanbalk-acties"><button type="button" class="action-btn scanbalk-naar">' + t('sbNaarLijst') + '</button>'
+    + (knop ? '<button type="button" class="edit-save scanbalk-opslaan" disabled></button>' : '') + '</div>';
+  if (content) { content.appendChild(balk); content.classList.add('heeft-scanbalk'); }
+  balk.querySelector('.scanbalk-naar').addEventListener('click', function () { lijstEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  const balkKnop = balk.querySelector('.scanbalk-opslaan');
+  if (balkKnop) balkKnop.addEventListener('click', function () { if (knop && !knop.disabled) knop.click(); });
+  function werkBalkBij(laatste, stuks, scans) {
+    const r1 = balk.querySelector('.scanbalk-regel1'), r2 = balk.querySelector('.scanbalk-regel2');
+    balk.classList.remove('fout', 'let');
+    if (!laatste) {
+      r1.textContent = t('sbKlaar');
+      r2.textContent = t('sbKlaarSub');
+    } else if (laatste.type !== 'product') {
+      balk.classList.add('fout');
+      r1.textContent = '⚠️ ' + t('slOnbekendTitel');
+      r2.textContent = laatste.line || '';
+    } else {
+      const mist = (laatste.mist || []).map(function (m) { return t(m === 'lot' ? 'slMistLot' : 'slMistVervaldatum'); });
+      const extra = opts.balkMelding ? opts.balkMelding(laatste) : null;
+      if (mist.length) balk.classList.add('fout'); else if (extra) balk.classList.add('let');
+      r1.textContent = (mist.length ? '⚠️ ' : '✓ ') + laatste.naam + (laatste.lot ? ' · ' + t('colLot') + ' ' + laatste.lot : '');
+      r2.textContent = mist.length ? mist.join(', ') : (extra || tf('sbTotaal', { stuks: stuks, scans: scans }));
+    }
+    if (balkKnop) {
+      balkKnop.textContent = knop ? knop.textContent : '';
+      balkKnop.disabled = !stuks || (knop && knop.disabled);
+    }
+  }
   // Audio mag pas na een gebruikersactie: bij de eerste toets alvast klaarzetten.
   ta.addEventListener('keydown', function () {
     try { scanAudio = scanAudio || new (window.AudioContext || window.webkitAudioContext)(); if (scanAudio.state === 'suspended') scanAudio.resume(); } catch (e) {}
@@ -11764,7 +12091,9 @@ function initScanLijst(opts) {
       else if (lijstEl.scrollTop < onder) lijstEl.scrollTop = onder + 4;
     }
     if (knop) knop.textContent = stuks > 0 && opts.knopTekst ? opts.knopTekst(stuks) : standaardKnop;
-    if (opts.onRender) opts.onRender(groepen);
+    const laatsteGroep = laatsteIndex >= 0 ? groepen.find(function (g) { return g.indexen.indexOf(laatsteIndex) !== -1; }) : null;
+    werkBalkBij(laatsteGroep, stuks, scans);
+    if (opts.onRender) opts.onRender(groepen, laatsteGroep, laatsteIndex);
     lijstEl.querySelectorAll('.scanlijst-weg').forEach(function (b) {
       b.addEventListener('click', function () {
         const g = groepen[parseInt(this.getAttribute('data-groep'), 10)];
@@ -14616,6 +14945,344 @@ function renderContacten(producenten, contactpersonen) {
       });
     });
   }
+}
+
+// =================================================================
+// Verzamelpagina per merk/productlijn (v1.1.9): alles rond bijv. de Supera
+// stents of de Armada ballonnen bij elkaar. Zie includes/productlijn.php.
+// =================================================================
+function merkLinkHtml(merk) {
+  return '<a class="merk-link" data-merk="' + escapeAttr(merk) + '">🏷️ ' + escapeHtml(merk) + '</a>';
+}
+// Merk-links werken overal (productoverzicht, productpagina, ...).
+document.addEventListener('click', function (e) {
+  const a = e.target.closest ? e.target.closest('.merk-link') : null;
+  if (!a) return;
+  e.preventDefault();
+  showProductlijn(a.getAttribute('data-merk'));
+});
+
+function showProductlijn(merk) {
+  setRoute('productlijn', merk);
+  currentPage = 'productlijn';
+  document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
+  fetch('api/productlijn.php?merk=' + encodeURIComponent(merk), { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(renderProductlijn)
+    .catch(function () { document.getElementById('content').innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+}
+
+function plGetal(n) { return Number(n || 0).toLocaleString('nl-NL'); }
+function plEuro(n) { return '€' + Number(n || 0).toLocaleString('nl-NL', { maximumFractionDigits: 0 }); }
+function plMaat(v) { return String(v).replace('.', ','); }
+
+function renderProductlijn(d) {
+  const content = document.getElementById('content');
+  if (!d || d.error) {
+    content.innerHTML = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><p class="empty">' + escapeHtml((d && d.error) || t('somethingWrong')) + '</p>';
+    wire('backBtn', goBack);
+    return;
+  }
+  const k = d.kpi;
+  let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button>';
+  html += '<div class="pl-kop"><div class="pl-kop-icoon">🏷️</div><div><h2 style="margin:0">' + escapeHtml(d.merk) + '</h2><div class="pl-kop-sub">'
+    + d.producenten.map(function (p) { return p.id ? '<a class="producent-link" data-producent-id="' + p.id + '">' + escapeHtml(p.naam) + '</a>' : escapeHtml(p.naam); }).join(', ')
+    + (d.categorieen.length ? ' · ' + escapeHtml(d.categorieen.join(', ')) : '') + ' · ' + escapeHtml(tf('plAantalProducten', { n: k.producten })) + '</div></div></div>';
+  // Snelle navigatie naar de onderdelen.
+  const delen = [['plMaten', t('plMaten'), !!d.maattabel], ['plProducten', t('plProducten'), true], ['plVoorraad', t('plVoorraad'), true],
+    ['plVerbruik', t('plVerbruik'), true], ['plLoten', t('plLoten'), true], ['plBestellingen', t('plBestellingen'), true], ['plHistorie', t('plHistorie'), true]];
+  html += '<div class="rt-filters pl-nav">' + delen.filter(function (x) { return x[2]; }).map(function (x) { return '<button type="button" class="filter-btn pl-nav-btn" data-doel="' + x[0] + '">' + escapeHtml(x[1]) + '</button>'; }).join('') + '</div>';
+  // Kerncijfers.
+  html += '<div class="bv-kpis pl-kpis">'
+    + tkKpi(plGetal(k.stuks), tf('plKpiVoorraad', { waarde: plEuro(k.waarde) }), 'plVoorraad', '')
+    + tkKpi(plGetal(k.verbruik12m), tf('plKpiVerbruik', { waarde: plEuro(k.verbruikWaarde12m) }), 'plVerbruik', '')
+    + tkKpi(plGetal(k.inBestelling), t('plKpiBesteld'), 'plBestellingen', k.inBestelling ? 'let' : '')
+    + tkKpi(plGetal(k.tekort), t('plKpiTekort'), 'plProducten', k.tekort ? 'let' : 'goed')
+    + tkKpi(plGetal(k.vervaltBinnen90), t('plKpiVervalt'), 'plLoten', k.vervaltBinnen90 ? 'let' : 'goed')
+    + tkKpi(plGetal(k.verlopen), t('plKpiVerlopen'), 'plLoten', k.verlopen ? 'kritiek' : 'goed')
+    + '</div>';
+
+  // Maattabel.
+  if (d.maattabel) {
+    const m = d.maattabel;
+    let tabel = '<div class="pl-matrix-wrap"><table class="pl-matrix"><tr><th class="pl-hoek">' + escapeHtml(m.rijLabel) + ' ↓ / ' + escapeHtml(m.kolomLabel) + ' →</th>'
+      + m.kolommen.map(function (c) { return '<th>' + plMaat(c) + ' ' + escapeHtml(m.kolomEenheid) + '</th>'; }).join('') + '</tr>';
+    m.rijen.forEach(function (r) {
+      tabel += '<tr><th>' + plMaat(r) + ' ' + escapeHtml(m.rijEenheid) + '</th>';
+      m.kolommen.forEach(function (c) {
+        const cel = m.cellen[String(r) + 'x' + String(c)];
+        if (!cel) { tabel += '<td class="pl-cel leeg">·</td>'; return; }
+        tabel += '<td class="pl-cel">' + cel.map(function (p) {
+          const kl = p.status === 'LEEG' ? 'nul' : (p.status === 'LAAG' ? 'laag' : (p.totaal > 0 ? 'ok' : 'nul'));
+          return '<a class="pl-maat ' + kl + '" data-ean="' + escapeAttr(p.ean) + '" title="' + escapeAttr(p.naam) + '">' + p.totaal + (cel.length > 1 && p.schacht ? '<span>' + plMaat(p.schacht) + ' cm</span>' : '') + '</a>';
+        }).join('') + '</td>';
+      });
+      tabel += '</tr>';
+    });
+    tabel += '</table></div><div class="pl-legenda"><span class="pl-maat ok">n</span> ' + t('plLegOk') + ' <span class="pl-maat laag">n</span> ' + t('plLegLaag') + ' <span class="pl-maat nul">0</span> ' + t('plLegLeeg') + ' <span class="pl-cel-leeg">·</span> ' + t('plLegNiet') + '</div>'
+      + (m.buiten ? '<p class="form-hint">' + escapeHtml(tf('plBuitenTabel', { n: m.buiten })) + '</p>' : '');
+    html += tkKaart('plMaten', '📐', t('plMatenTitel'), null, t('plMatenHint'), tabel);
+  }
+
+  // Producten.
+  const prodRijen = d.producten.map(function (p) {
+    const plekken = p.locaties.map(function (l) {
+      return '<span class="lot-plek' + (l.status === 'LEEG' ? ' nood' : '') + '">' + escapeHtml(l.locatie) + (l.kast ? ' › ' + escapeHtml(l.kast) : '') + ' <b>' + l.huidig + (l.max ? '/' + l.max : '') + '</b></span>';
+    }).join(' ');
+    const sub = '<div class="bv-item-sub">' + (p.artikelref ? '<code class="bs-artikelnr">' + escapeHtml(p.artikelref) + '</code> ' : '') + besteltypeBadgeHtml(p.besteltype)
+      + (p.verbruik12m ? ' · ' + escapeHtml(tf('plVerbruiktN', { n: p.verbruik12m })) : '') + (p.inBestelling ? ' · ' + escapeHtml(tf('plBesteldN', { n: p.inBestelling })) : '') + '</div>'
+      + (plekken ? '<div class="bv-route" style="margin-top:4px">' + plekken + '</div>' : '');
+    return tkRij(p.ean, p.naam, sub, '<strong class="tk-aantal' + (p.voorraadStatus === 'LEEG' ? ' kritiek' : '') + '">' + p.totaal + '</strong>' + (p.voorraadStatus !== 'OK' ? '<div>' + statusBadgeHtml(p.voorraadStatus) + '</div>' : ''));
+  });
+  html += tkKaart('plProducten', '📦', t('plProducten'), d.producten.length, '', tkLijst(prodRijen, 100000, 'plProductLijst'));
+
+  // Voorraad per locatie en kast.
+  let vInhoud = !d.perLocatie.length ? tkLeeg(t('plGeenVoorraad')) : '<div class="pl-locaties">' + d.perLocatie.map(function (l) {
+    return '<div class="pl-locatie"><div class="pl-locatie-kop"><span>📍 ' + escapeHtml(l.locatie) + '</span><b>' + plGetal(l.huidig) + '</b></div>'
+      + l.kasten.map(function (kk) { return '<div class="pl-kast' + (kk.nood ? ' nood' : '') + '"><span>' + escapeHtml(kk.kast || t('tlZonderKast')) + (kk.nood ? ' 🚨' : '') + '</span><span class="muted">' + escapeHtml(tf('plKastProducten', { n: kk.producten })) + '</span><b>' + kk.huidig + '</b></div>'; }).join('')
+      + '</div>';
+  }).join('') + '</div>';
+  html += tkKaart('plVoorraad', '🗄️', t('plVoorraadTitel'), null, '', vInhoud);
+
+  // Verbruik per maand.
+  const maxM = Math.max.apply(null, d.verbruikPerMaand.map(function (m) { return m.aantal; }).concat([1]));
+  let vb = '<div class="pl-staven">' + d.verbruikPerMaand.map(function (m) {
+    const h = Math.round(m.aantal / maxM * 100);
+    return '<div class="pl-staaf" title="' + escapeAttr(trendMaandLabel(m.maand) + ': ' + m.aantal) + '"><div class="pl-staaf-vak"><div class="pl-staaf-vul" style="height:' + (m.aantal ? Math.max(4, h) : 0) + '%"></div></div><div class="pl-staaf-getal">' + (m.aantal || '') + '</div><div class="pl-staaf-maand">' + escapeHtml(trendMaandLabel(m.maand).split(' ')[0]) + '</div></div>';
+  }).join('') + '</div>';
+  const top = d.producten.filter(function (p) { return p.verbruik12m > 0; }).sort(function (a, b) { return b.verbruik12m - a.verbruik12m; }).slice(0, 5);
+  if (top.length) vb += '<div class="pl-top"><div class="pl-top-kop">' + t('plTopVerbruik') + '</div>' + top.map(function (p) { return '<div class="pl-top-rij"><a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a><b>' + p.verbruik12m + '</b></div>'; }).join('') + '</div>';
+  else vb += '<p class="form-hint">' + t('plGeenVerbruik') + '</p>';
+  html += tkKaart('plVerbruik', '📈', t('plVerbruikTitel'), null, '', vb);
+
+  // Loten.
+  const lotRijen = d.loten.map(function (l) {
+    const dagen = l.dagen === null || l.dagen === undefined ? '' : (l.dagen < 0 ? '<span class="tk-dagen kort">' + escapeHtml(t('plVerlopen')) + '</span>' : (l.dagen <= 90 ? '<span class="tk-dagen' + (l.dagen <= 30 ? ' kort' : '') + '">' + escapeHtml(tf('hmNogDagen', { n: l.dagen })) + '</span>' : ''));
+    const waar = (l.kasten.length ? l.kasten : [{ kast: '', aantal: l.huidig, nood: false }]).map(function (kk) { return '<span class="lot-plek' + (kk.nood ? ' nood' : '') + '">' + escapeHtml(l.locatie) + (kk.kast ? ' › ' + escapeHtml(kk.kast) : '') + (kk.nood ? ' 🚨' : '') + ' <b>×' + kk.aantal + '</b></span>'; }).join(' ');
+    return tkRij(l.ean, l.naam, '<div class="bv-item-sub">' + escapeHtml(t('colLot') + ' ' + (l.lot || '-') + ' · ' + (l.vervaldatum || '-')) + '</div><div class="bv-route" style="margin-top:4px">' + waar + '</div>', dagen + '<div class="bv-item-sub">' + l.huidig + '×</div>', l.dagen !== null && l.dagen < 0 ? 'waarschuwing' : '');
+  });
+  html += tkKaart('plLoten', '🧾', t('plLotenTitel'), d.loten.length, t('plLotenHint'), lotRijen.length ? tkLijst(lotRijen, 12, 'plLotLijst') : tkLeeg(t('plGeenLoten')));
+
+  // Bestellingen.
+  const bRijen = d.bestellingen.map(function (b) {
+    return tkRij(b.ean, b.naam, '<div class="bv-item-sub">' + escapeHtml(String(b.tijdstempel).substring(0, 10).split('-').reverse().join('-') + (b.besteller ? ' · ' + b.besteller : '')) + ' · ' + escapeHtml(tf('plBesteldOntvangen', { besteld: b.hoeveelheid_besteld, ontvangen: b.hoeveelheid_ontvangen })) + '</div>', statusBadgeHtml(b.status));
+  });
+  html += tkKaart('plBestellingen', '🛒', t('plBestellingenTitel'), d.bestellingen.length, '', bRijen.length ? tkLijst(bRijen, 8, 'plBestelLijst') : tkLeeg(t('plGeenBestellingen')));
+
+  // Historie (laatste boekingen).
+  // Gelijke boekingen (zelfde minuut, soort, product, plek en persoon) samen op één regel.
+  const hist = [], histIdx = {};
+  d.transacties.forEach(function (r) {
+    const sleutel = [String(r.tijdstempel).substring(0, 16), r.transactietype, r.ean, r.locatie, r.kast, r.aangemaakt_door].join('|');
+    if (histIdx[sleutel] !== undefined) { hist[histIdx[sleutel]].hoeveelheid = Number(hist[histIdx[sleutel]].hoeveelheid) + Number(r.hoeveelheid); return; }
+    histIdx[sleutel] = hist.length;
+    hist.push(Object.assign({}, r));
+  });
+  const hRijen = hist.map(function (r) {
+    const soort = rtSoort(r.transactietype);
+    return '<div class="pl-hist-rij"><span class="pl-hist-tijd">' + escapeHtml(String(r.tijdstempel).substring(5, 16).replace(/^(\d\d)-(\d\d)/, '$2-$1')) + '</span><span>' + rtIcoon(soort) + '</span>'
+      + '<span class="pl-hist-wat"><b>' + escapeHtml(transactieTypeLabel(r.transactietype)) + ' ' + r.hoeveelheid + '×</b> ' + escapeHtml(r.naam) + '</span>'
+      + '<span class="muted">' + escapeHtml(r.locatie + (r.kast ? ' › ' + r.kast : '')) + '</span><span class="muted">' + escapeHtml(r.aangemaakt_door || '') + '</span></div>';
+  });
+  html += tkKaart('plHistorie', '📋', t('plHistorieTitel'), null, t('plHistorieHint'), hRijen.length ? '<div class="pl-hist">' + hRijen.join('') + '</div>' : tkLeeg(t('plGeenHistorie')));
+
+  content.innerHTML = html;
+  wire('backBtn', goBack);
+  content.querySelectorAll('.pl-nav-btn, .tk-kpi').forEach(function (b) {
+    b.addEventListener('click', function () { const el = document.getElementById(this.getAttribute('data-doel')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  });
+  content.querySelectorAll('.pl-maat').forEach(function (a) { a.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); }); });
+  content.querySelectorAll('.producent-link').forEach(function (el) { el.addEventListener('click', function () { showProducentDetail(this.getAttribute('data-producent-id')); }); });
+  bindTakenKnoppen(content); // product-links, "toon meer" en foto's
+}
+
+// =================================================================
+// Voerdradengids (v1.1.9): alle voerdraden per familie, met eigenschappen,
+// inzet en voorraad. Vakinhoud staat in includes/voerdraden.php.
+// =================================================================
+function showVoerdraden(familie) {
+  setRoute('voerdraden', familie || null);
+  currentPage = 'voerdraden';
+  document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
+  fetch('api/voerdraden.php', { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { renderVoerdraden(d, familie); })
+    .catch(function () { document.getElementById('content').innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+}
+
+// Welke families passen bij welke klus (keuzehulp).
+const VD_KLUSSEN = [
+  ['vdKlusToegang', '🚪', ['starter']],
+  ['vdKlusDiagnostiek', '🔁', ['emerald', 'radifocus']],
+  ['vdKlusSelectief', '🧭', ['radifocus', 'radifocus-stiff']],
+  ['vdKlusSteun', '🏗️', ['amplatz-extra', 'amplatz-super', 'radifocus-stiff']],
+  ['vdKlusStentgraft', '🛡️', ['meier', 'lunderquist']],
+  ['vdKlusKlein', '🦵', ['v18', 'thruway', 'command18', 'sion', 'command-es']],
+  ['vdKlusOcclusie', '⛏️', ['command18', 'winn', 'astato']],
+  ['vdKlusMicro', '🧠', ['transend', 'traxcess', 'traxcess-dock']],
+];
+
+function vdInch(v) { return v === null || v === undefined ? '' : Number(v).toFixed(3).replace('.', CURRENT_LANG === 'en' ? '.' : ',') + '"'; }
+function vdMm(v) { return (Math.round(v * 25.4 * 100) / 100).toFixed(2).replace('.', ',') + ' mm'; }
+function vdMeter(label, n) {
+  if (n === null || n === undefined) return '';
+  let h = '<div class="vd-meter"><span class="vd-meter-label">' + escapeHtml(label) + '</span><span class="vd-meter-balk">';
+  for (let i = 1; i <= 5; i++) h += '<i class="' + (i <= n ? 'aan' : '') + '"></i>';
+  return h + '</span></div>';
+}
+// Kleine tekening van de tipvorm.
+function vdTipSvg(tip) {
+  const t0 = String(tip || '').toLowerCase();
+  let pad = 'M2 10 H38';
+  if (t0.indexOf('angle') !== -1) pad = 'M2 10 H30 L38 4';
+  else if (t0.indexOf('j') === 0) pad = 'M2 10 H30 a5 5 0 1 0 0 -8';
+  else if (t0.indexOf('shape') !== -1) pad = 'M2 10 H30 Q35 10 38 6';
+  else if (t0.indexOf('taper') !== -1) return '<svg class="vd-tip" viewBox="0 0 40 16" aria-hidden="true"><path d="M2 8 H26" stroke-width="3"/><path d="M26 8 H38" stroke-width="1.4"/></svg>';
+  return '<svg class="vd-tip" viewBox="0 0 40 16" aria-hidden="true"><path d="' + pad + '" stroke-width="2.4" fill="none"/></svg>';
+}
+
+function renderVoerdraden(d, focusFamilie) {
+  const content = document.getElementById('content');
+  content.classList.remove('vd-filter');
+  if (!d || d.error) { content.innerHTML = '<p class="empty">' + escapeHtml((d && d.error) || t('somethingWrong')) + '</p>'; return; }
+  const families = [];
+  d.groepen.forEach(function (g) { g.families.forEach(function (f) { f.groepIcoon = g.icoon; families.push(f); }); });
+  const actief = families.filter(function (f) { return f.actief; });
+  const k = d.kpi;
+
+  let html = productTabsHtml('voerdraden');
+  html += '<div class="pl-kop"><div class="pl-kop-icoon">🧵</div><div><h2 style="margin:0">' + t('vdTitel') + '</h2><div class="pl-kop-sub">' + escapeHtml(t('vdSub')) + '</div></div></div>';
+  html += '<div class="bv-kpis pl-kpis">'
+    + tkKpi(k.producten, t('vdKpiProducten'), 'vdFamilies', '') + tkKpi(k.families, t('vdKpiFamilies'), 'vdFamilies', '')
+    + tkKpi(plGetal(k.stuks), t('vdKpiStuks'), 'vdMaten', '') + tkKpi(k.verbruik12m, t('vdKpiVerbruik'), 'vdFamilies', '') + '</div>';
+
+  // Keuzehulp
+  html += '<section class="tk-kaart vd-keuze" id="vdKeuze"><div class="tk-kaart-kop"><span class="tk-kaart-icoon">🤔</span><span class="tk-kaart-titel">' + t('vdKeuzeTitel') + '</span></div>'
+    + '<p class="tk-hint">' + t('vdKeuzeHint') + '</p><div class="vd-klussen">'
+    + VD_KLUSSEN.map(function (kl, i) { return '<button type="button" class="vd-klus" data-i="' + i + '"><span>' + kl[1] + '</span>' + escapeHtml(t(kl[0])) + '</button>'; }).join('')
+    + '</div><div class="vd-keuze-uit" id="vdKeuzeUit"></div></section>';
+
+  // De basis: dikte, lengte, tip en coating
+  const dikteRijen = [[0.035, t('vdDikte035')], [0.018, t('vdDikte018')], [0.014, t('vdDikte014')], [0.012, t('vdDikte012')]];
+  const basisDikte = '<div class="vd-dikte">' + dikteRijen.map(function (r) {
+    const px = Math.round(r[0] * 1000);
+    return '<div class="vd-dikte-rij"><span class="vd-dot-vak"><span class="vd-dot" style="width:' + px + 'px;height:' + px + 'px"></span></span><b>' + vdInch(r[0]) + '</b><span class="muted">' + vdMm(r[0]) + '</span><span>' + escapeHtml(r[1]) + '</span></div>';
+  }).join('') + '</div>';
+  const lengteZones = [[40, 80, t('vdLengteKort')], [150, 210, t('vdLengteStandaard')], [260, 300, t('vdLengteWissel')]];
+  const basisLengte = '<div class="vd-lengtes">' + lengteZones.map(function (z) {
+    return '<div class="vd-lengte"><div class="vd-lengte-balk"><span style="width:' + Math.round(z[1] / 300 * 100) + '%"></span></div><b>' + z[0] + '–' + z[1] + ' cm</b><span>' + escapeHtml(z[2]) + '</span></div>';
+  }).join('') + '<p class="form-hint">' + escapeHtml(t('vdLengteRegel')) + '</p></div>';
+  const tipVormen = [['Straight', t('vdTipRecht')], ['Angled', t('vdTipAngled')], ['J-tip', t('vdTipJ')], ['Shapeable', t('vdTipVormbaar')], ['Taper', t('vdTipTaper')]];
+  const basisTip = '<div class="vd-tips">' + tipVormen.map(function (tv) { return '<div class="vd-tip-rij">' + vdTipSvg(tv[0]) + '<span>' + escapeHtml(tv[1]) + '</span></div>'; }).join('') + '</div>'
+    + '<div class="vd-coatings"><div><b>💧 ' + t('vdCoatHydro') + '</b><span>' + escapeHtml(t('vdCoatHydroUitleg')) + '</span></div><div><b>🧴 ' + t('vdCoatPtfe') + '</b><span>' + escapeHtml(t('vdCoatPtfeUitleg')) + '</span></div></div>';
+  html += '<div class="vd-basis">'
+    + tkKaart('vdDikte', '⭕', t('vdBasisDikte'), null, '', basisDikte)
+    + tkKaart('vdLengte', '📏', t('vdBasisLengte'), null, '', basisLengte)
+    + tkKaart('vdTip', '〰️', t('vdBasisTip'), null, '', basisTip) + '</div>';
+
+  // Spectrum: steun (→) tegen glijden (↑)
+  let spec = '<div class="vd-spectrum"><div class="vd-as-y">' + t('vdGlijden') + ' ↑</div><div class="vd-raster">';
+  for (let g = 5; g >= 1; g--) {
+    for (let st = 1; st <= 5; st++) {
+      const hier = actief.filter(function (f) { return f.steun === st && f.glad === g; });
+      spec += '<div class="vd-vak">' + hier.map(function (f) { return '<a class="vd-chip vd-g-' + f.groep + '" data-fam="' + escapeAttr(f.id) + '">' + escapeHtml(f.naam) + '</a>'; }).join('') + '</div>';
+    }
+  }
+  spec += '</div><div class="vd-as-x"><span>' + t('vdNavigeren') + '</span><span>' + t('vdSteun') + ' →</span><span>' + t('vdOndersteunen') + '</span></div></div>';
+  spec += '<div class="vd-legenda">' + d.groepen.filter(function (g) { return g.id !== 'overig'; }).map(function (g) { return '<span><i class="vd-g-' + g.id + '"></i>' + escapeHtml(g.titel) + '</span>'; }).join('') + '</div>';
+  html += tkKaart('vdSpectrum', '🗺️', t('vdSpectrumTitel'), null, t('vdSpectrumHint'), spec);
+
+  // Maten-overzicht
+  const dias = Array.from(new Set(d.matrix.map(function (m) { return m.diameter; }))).sort(function (a, b) { return b - a; });
+  const lens = Array.from(new Set(d.matrix.map(function (m) { return m.lengte; }))).sort(function (a, b) { return a - b; });
+  let mt = '<div class="pl-matrix-wrap"><table class="pl-matrix"><tr><th class="pl-hoek">' + t('vdDikte') + ' ↓ / ' + t('vdLengte') + ' →</th>' + lens.map(function (l) { return '<th>' + l + '</th>'; }).join('') + '</tr>';
+  dias.forEach(function (di) {
+    mt += '<tr><th>' + vdInch(di) + '</th>';
+    lens.forEach(function (l) {
+      const c = d.matrix.find(function (m) { return m.diameter === di && m.lengte === l; });
+      mt += c ? '<td class="pl-cel"><span class="pl-maat ' + (c.stuks ? 'ok' : 'nul') + ' vd-maatcel" data-dia="' + di + '" data-len="' + l + '" title="' + escapeAttr(tf('vdMaatTitel', { n: c.producten })) + '">' + c.stuks + '</span></td>' : '<td class="pl-cel leeg">·</td>';
+    });
+    mt += '</tr>';
+  });
+  mt += '</table></div><p class="form-hint">' + escapeHtml(t('vdMatenHint')) + '</p>';
+  html += tkKaart('vdMaten', '📐', t('vdMatenTitel'), null, '', mt);
+
+  // Families per groep
+  html += '<div id="vdFamilies"></div>';
+  d.groepen.forEach(function (g) {
+    const fams = g.families.filter(function (f) { return f.actief; });
+    if (!fams.length) return;
+    html += '<div class="vd-groep" id="vdGroep-' + g.id + '"><div class="vd-groep-kop"><span>' + g.icoon + '</span><div><h3>' + escapeHtml(g.titel) + '</h3><p>' + escapeHtml(g.uitleg) + '</p></div></div><div class="vd-kaarten">';
+    fams.forEach(function (f) {
+      html += '<section class="vd-kaart vd-r-' + f.groep + '" id="vdFam-' + escapeAttr(f.id) + '" data-fam="' + escapeAttr(f.id) + '">'
+        + '<div class="vd-kaart-kop"><div><h4>' + escapeHtml(f.naam) + '</h4><div class="muted">' + (f.merk ? merkLinkHtml(f.merk) + ' ' : '') + escapeHtml(f.producent || '') + (f.kern ? ' · ' + escapeHtml(f.kern) : '') + '</div></div>'
+        + '<div class="vd-voorraad"><b>' + f.stuks + '</b><span>' + t('vdOpVoorraad') + '</span></div></div>'
+        + '<div class="vd-maten">' + f.diameters.map(function (x) { return '<span class="vd-maat-chip">' + vdInch(x) + '</span>'; }).join('') + f.lengtes.map(function (x) { return '<span class="vd-maat-chip len">' + x + ' cm</span>'; }).join('') + '</div>'
+        + (f.kort ? '<p class="vd-kort">' + escapeHtml(f.kort) + '</p>' : '')
+        + '<div class="vd-meters">' + vdMeter(t('vdSteun'), f.steun) + vdMeter(t('vdTipStijf'), f.tip) + vdMeter(t('vdGlijden'), f.glad) + '</div>'
+        + '<div class="vd-lijsten">'
+        + (f.inzet.length ? '<div><h5>🎯 ' + t('vdInzet') + '</h5><ul>' + f.inzet.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' : '')
+        + (f.sterk.length ? '<div><h5>👍 ' + t('vdSterk') + '</h5><ul class="sterk">' + f.sterk.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' : '')
+        + (f.letop.length ? '<div><h5>⚠️ ' + t('vdLetOp') + '</h5><ul class="letop">' + f.letop.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' : '')
+        + '</div><div class="vd-producten">'
+        + f.producten.filter(function (p) { return p.actief; }).map(function (p) {
+          const plek = p.locaties.filter(function (l) { return l.huidig > 0 || l.max > 0; }).map(function (l) { return escapeHtml(l.locatie + (l.kast ? ' › ' + l.kast : '')) + ' <b>' + l.huidig + '</b>'; }).join(' · ');
+          const kl = p.status === 'LEEG' || p.totaal === 0 ? 'nul' : (p.status === 'LAAG' ? 'laag' : 'ok');
+          return '<div class="vd-product" data-dia="' + p.diameter + '" data-len="' + p.lengte + '">' + vdTipSvg(p.tip)
+            + '<div class="vd-product-info"><a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + (p.diameter ? vdInch(p.diameter) + ' × ' : '') + (p.lengte ? p.lengte + ' cm' : escapeHtml(p.naam)) + '</a>'
+            + '<span class="muted">' + escapeHtml([p.tip, p.artikelref].filter(Boolean).join(' · ')) + '</span>' + (plek ? '<span class="vd-plek">' + plek + '</span>' : '') + '</div>'
+            + '<span class="pl-maat ' + kl + '">' + p.totaal + '</span></div>';
+        }).join('') + '</div></section>';
+    });
+    html += '</div></div>';
+  });
+  const oud = [];
+  families.forEach(function (f) { f.producten.forEach(function (p) { if (!p.actief) oud.push(p); }); });
+  if (oud.length) html += '<p class="form-hint">' + escapeHtml(t('vdNietMeer')) + ' ' + oud.map(function (p) { return '<a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a>'; }).join(', ') + '</p>';
+  html += '<p class="vd-disclaimer">ℹ️ ' + escapeHtml(t('vdDisclaimer')) + '</p>';
+
+  content.innerHTML = html;
+  wireProductTabs();
+  content.querySelectorAll('.tk-kpi').forEach(function (b) { b.addEventListener('click', function () { const el = document.getElementById(this.getAttribute('data-doel')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
+  content.querySelectorAll('.product-link').forEach(function (a) { a.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean')); }); });
+  function naarFamilie(id) {
+    const el = document.getElementById('vdFam-' + id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('vd-flits'); void el.offsetWidth; el.classList.add('vd-flits');
+  }
+  content.querySelectorAll('.vd-chip').forEach(function (c) { c.addEventListener('click', function () { naarFamilie(this.getAttribute('data-fam')); }); });
+  // Keuzehulp: markeer de passende families en toon ze als knoppen.
+  content.querySelectorAll('.vd-klus').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const was = this.classList.contains('actief');
+      content.querySelectorAll('.vd-klus').forEach(function (x) { x.classList.remove('actief'); });
+      content.classList.remove('vd-filter');
+      content.querySelectorAll('.vd-kaart, .vd-chip').forEach(function (x) { x.classList.remove('vd-match'); });
+      const uit = document.getElementById('vdKeuzeUit');
+      if (was) { uit.innerHTML = ''; return; }
+      this.classList.add('actief');
+      const ids = VD_KLUSSEN[+this.getAttribute('data-i')][2].filter(function (id) { return actief.some(function (f) { return f.id === id; }); });
+      content.classList.add('vd-filter');
+      ids.forEach(function (id) { content.querySelectorAll('[data-fam="' + id + '"]').forEach(function (x) { x.classList.add('vd-match'); }); });
+      uit.innerHTML = ids.map(function (id) {
+        const f = actief.find(function (x) { return x.id === id; });
+        return '<button type="button" class="vd-uit" data-fam="' + escapeAttr(id) + '"><b>' + escapeHtml(f.naam) + '</b><span>' + escapeHtml(f.kort) + '</span><em>' + f.stuks + ' ' + escapeHtml(t('vdOpVoorraad')) + ' · ' + escapeHtml(f.diameters.map(vdInch).join('/')) + '</em></button>';
+      }).join('');
+      uit.querySelectorAll('.vd-uit').forEach(function (u) { u.addEventListener('click', function () { naarFamilie(this.getAttribute('data-fam')); }); });
+    });
+  });
+  // Maatcel: markeer de producten met die maat.
+  content.querySelectorAll('.vd-maatcel').forEach(function (c) {
+    c.addEventListener('click', function () {
+      const dia = this.getAttribute('data-dia'), len = this.getAttribute('data-len');
+      const rijen = Array.from(content.querySelectorAll('.vd-product')).filter(function (r) { return r.getAttribute('data-dia') === dia && r.getAttribute('data-len') === len; });
+      content.querySelectorAll('.vd-product.vd-flits').forEach(function (r) { r.classList.remove('vd-flits'); });
+      rijen.forEach(function (r) { void r.offsetWidth; r.classList.add('vd-flits'); });
+      if (rijen[0]) rijen[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+  if (focusFamilie) setTimeout(function () { naarFamilie(focusFamilie); }, 50);
 }
 
 function showProducentDetail(id) {

@@ -5,7 +5,7 @@
  * GET                         -> { backups: [...], instellingen: {...}, map }
  * GET  ?download=<naam>       -> het back-upbestand (audit-log)
  * POST { actie: 'maken' }                                  -> nieuwe handmatige back-up
- * POST { actie: 'instellingen', dagelijks, bewaardagen }   -> opslaan
+ * POST { actie: 'instellingen', dagelijks, bewaardagen, bewaarmaanden } -> opslaan
  * POST { actie: 'verwijderen', naam }                      -> één back-up weg
  * POST { actie: 'terugzetten', naam, bevestiging, wachtwoord } -> back-up terugzetten
  *      (bevestiging = de datum van de back-up, JJJJ-MM-DD; wachtwoord = dat
@@ -44,10 +44,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($actie === 'instellingen') {
         apiTry(function () use ($body, $beheerder) {
             $dagen = (int) ($body['bewaardagen'] ?? 30);
+            $maanden = (int) ($body['bewaarmaanden'] ?? 12);
             if ($dagen < 1 || $dagen > 3650) return ['success' => false, 'error' => 'Bewaartermijn moet tussen 1 en 3650 dagen liggen'];
+            if ($maanden < 0 || $maanden > 120) return ['success' => false, 'error' => 'Maandback-ups: tussen 0 en 120 maanden'];
             zetAppInstelling('backup_dagelijks', !empty($body['dagelijks']) ? '1' : '0');
             zetAppInstelling('backup_bewaardagen', (string) $dagen);
-            logAudit($beheerder['naam'], 'backup_instellingen', 'backup', null, 'dagelijks=' . (!empty($body['dagelijks']) ? '1' : '0') . ", bewaardagen=$dagen");
+            zetAppInstelling('backup_bewaarmaanden', (string) $maanden);
+            logAudit($beheerder['naam'], 'backup_instellingen', 'backup', null, 'automatisch=' . (!empty($body['dagelijks']) ? '1' : '0') . ", bewaardagen=$dagen, bewaarmaanden=$maanden");
+            ruimOudeBackupsOp();
             return ['success' => true];
         });
     } elseif ($actie === 'terugzetten') {
@@ -87,5 +91,11 @@ if (isset($_GET['download'])) {
     exit;
 }
 
-apiTry(fn() => ['backups' => lijstBackups(), 'instellingen' => backupInstellingen(),
-    'uploadMax' => ini_get('upload_max_filesize'), 'versie' => defined('APP_VERSION') ? APP_VERSION : null]);
+apiTry(function () {
+    $lijst = lijstBackups();
+    $lagen = backupBewaarplan($lijst)['lagen'];
+    foreach ($lijst as &$b) $b['laag'] = $lagen[$b['naam']] ?? null; // uur/dag/maand voor automatische back-ups
+    unset($b);
+    return ['backups' => $lijst, 'instellingen' => backupInstellingen(),
+    'uploadMax' => ini_get('upload_max_filesize'), 'versie' => defined('APP_VERSION') ? APP_VERSION : null];
+});

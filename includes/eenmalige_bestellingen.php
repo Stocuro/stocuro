@@ -241,7 +241,7 @@ function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBl
         insertTransactieRegel(
             $tijdstempel, $artikel['ean'], $parsed['lot'], $vervaldatumSql, $bergingNaam,
             'Ontvangst', $artikel['hoeveelheid'], $artikel['prijs'], null, null,
-            'Eenmalige bestelling #' . $bestellingId, $item['line'], $artikel['naam'], $gebruikerNaam, $batchId
+            'Patiëntgebonden bestelling #' . $bestellingId, $item['line'], $artikel['naam'], $gebruikerNaam, $batchId
         );
     }
     foreach ($split['onbekend'] as $item) {
@@ -263,7 +263,7 @@ function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBl
     // onbekende regel komt óók in onbekende_scans terecht, zodat de
     // beheerder 'm terugziet op het "Onbekende Producten"-scherm en er
     // desgewenst een nieuw artikel van kan maken.
-    loggeOnbekendeScans($split['onbekend'], $omschrijvingen, null, 'Eenmalige bestelling', $gebruikerNaam);
+    loggeOnbekendeScans($split['onbekend'], $omschrijvingen, null, 'Patiëntgebonden bestelling', $gebruikerNaam);
 
     herbereekenEenmaligeBestellingRollup($bestellingId);
 
@@ -329,7 +329,7 @@ function verwerkAchterstalligeEenmaligeBestellingOntvangsten(string $ean, ?strin
         insertTransactieRegel(
             $tijdstempel, $artikel['ean'], $rij['lot'], $rij['vervaldatum'], $bergingNaam,
             'Ontvangst', $artikel['hoeveelheid'], $artikel['prijs'], null, null,
-            'Eenmalige bestelling #' . $rij['eenmalige_bestelling_id'] . ' (alsnog geboekt na aanmaken artikel)',
+            'Patiëntgebonden bestelling #' . $rij['eenmalige_bestelling_id'] . ' (alsnog geboekt na aanmaken artikel)',
             $rij['gs1_raw'], $artikel['naam'], $gebruikerNaam, $batchId
         );
 
@@ -359,7 +359,7 @@ function eenmaligeSpecialistFout(string $specialistNaam, string $procedureNaam):
         $p->execute([':naam' => $procedureNaam]);
         if ((int) $p->fetchColumn() === 1) return null;
     }
-    return 'Een eenmalige bestelling is voor een specialist. Een laborant kan alleen gekozen worden bij een procedure die daarvoor is opengezet (zoals PICC-lijn).';
+    return 'Een patiëntgebonden bestelling is voor een specialist. Een laborant kan alleen gekozen worden bij een procedure die daarvoor is opengezet (zoals PICC-lijn).';
 }
 
 function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): array {
@@ -420,7 +420,7 @@ function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): arr
         logAudit($gebruikerNaam, 'eenmalige_bestelling_aangemaakt', 'eenmalige_bestelling', $ean, "omschrijving=$omschrijving");
     }
 
-    return ['success' => true, 'message' => 'Eenmalige bestelling aangevraagd'];
+    return ['success' => true, 'message' => 'Patiëntgebonden bestelling aangevraagd'];
 }
 
 /**
@@ -462,7 +462,7 @@ function getEenmaligeBestellingDetail(int $id): array {
     $stmt = db()->prepare('SELECT * FROM eenmalige_bestellingen WHERE id = :id');
     $stmt->execute([':id' => $id]);
     $r = $stmt->fetch();
-    if (!$r) return ['error' => 'Eenmalige bestelling niet gevonden'];
+    if (!$r) return ['error' => 'Patiëntgebonden bestelling niet gevonden'];
 
     $result = eenmaligeBestellingNaarArray($r);
 
@@ -606,6 +606,7 @@ function getOpenEenmaligeBestellingen(): array {
         $result[] = array_merge(eenmaligeBestellingNaarArray($r), [
             'datum' => $besteldOp->format('d-m-Y H:i'),
             'dagenOpen' => (int) $today->diff($besteldOp)->format('%a'),
+            'artikelref' => ($r['ean'] ?? null) ? (artikelrefMap()[(string) $r['ean']] ?? '') : '',
         ]);
     }
 

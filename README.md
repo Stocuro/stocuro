@@ -60,6 +60,40 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.9 — Scan account: name instead of badge; Refill shows what is on order; patient-specific orders.** When the shared scan
+  account asks for the staff badge and the badge is not at hand, you can type
+  your name instead and pick it from the list (active colleagues with a
+  valid licence; `api/scanronde_namen.php`). The server checks the name just
+  as strictly as a badge (active account, valid licence); a scanned badge
+  always takes precedence. The audit log and the scan log (`bron = 'naam'`)
+  record that the round was linked by name.
+  Refill: products that must be ordered (Manual/One-off, not in the
+  warehouse) are shown again per location and for the Noodset, in a separate
+  block "Waiting for an order" with their order status (on order / partly
+  received / still to order); they are not part of the pick list to scan.
+  Hidden by default: "Show them here" in the 🛒 note shows them (and ⏳ with
+  the number waiting on the location buttons) without losing scans.
+  "One-off orders" are renamed to "Patient-specific orders" (🏥) throughout
+  the app, and Orders has a filter "Patient-specific". Scanning without
+  clicking: in every scan form the scanner is always listened to, wherever
+  the cursor is (typing in another field stays there); a sticky scan bar at
+  the bottom of the screen shows the last scan (green, orange "not on the
+  pick list", red for an incomplete or unknown scan), the total and the Save
+  button; in Refill the scanned product lights up in the pick list. Product
+  line page: click a brand/product line (e.g. Supera) in the product overview
+  or on a product page for one overview of the whole line - key figures, a
+  size table (stock per diameter x length), products with their places,
+  stock per location and cabinet, usage per month, lots by expiry date,
+  orders and recent bookings. The search box in the sidebar is hidden (people
+  used it to look for products). Guidewire guide (Products > Guidewires):
+  every guidewire family with sizes, support/tip/glide scales, what to use it
+  for, strengths and cautions, the stock per size and place, a size table, a
+  navigate-to-support map and a "which wire do I need?" helper. Backups:
+  automatic backups now run every hour while Stocuro is open, only when data
+  changed, as one consistent snapshot; retention keeps every backup of the
+  last 48 hours, the last of each day for 30 days and the last of each month
+  for 12 months (both adjustable in Admin > Backups). Orders shows the
+  supplier article number on each line instead of the order type column.
 - **v1.1.8 — Faster scanning.** Opening a scan form (Use, Receive,
   Return/Move, Write off, Refill, cabinet count, stock-take, Recount) puts
   the cursor in the scan field right away, without scrolling the page. The

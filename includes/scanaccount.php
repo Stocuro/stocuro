@@ -93,6 +93,28 @@ function normaliseerPersoneelsnummer(?string $waarde): ?string {
 }
 
 /** Actief (niet-scan)account bij een personeelsnummer, of null. */
+/**
+ * Pas niet bij de hand (v1.1.9): op het scanaccount kan iemand in plaats
+ * van de pas zijn naam kiezen. De frontend stuurt dan 'naam:<naam>' als pas.
+ */
+const SCANRONDE_NAAM_VOORVOEGSEL = 'naam:';
+
+function gebruikerBijNaam(string $naam): ?array {
+    $stmt = db()->prepare('SELECT id, naam, actief FROM users WHERE naam = :n AND is_scanaccount = 0');
+    $stmt->execute([':n' => trim($naam)]);
+    $rij = $stmt->fetch();
+    return $rij ?: null;
+}
+
+/** Namen die op het scanaccount gekozen kunnen worden: actief, met geldige licentie. @return list<string> */
+function scanrondeNamen(): array {
+    $namen = [];
+    foreach (db()->query('SELECT id, naam FROM users WHERE actief = 1 AND is_scanaccount = 0 ORDER BY naam')->fetchAll() as $u) {
+        if (controleerLicentieGebruiker((int) $u['id'])['ok']) $namen[] = (string) $u['naam'];
+    }
+    return $namen;
+}
+
 function gebruikerBijPersoneelsnummer(string $nummer): ?array {
     $stmt = db()->prepare(
         'SELECT id, naam, actief FROM users WHERE personeelsnummer = :nr AND is_scanaccount = 0'
@@ -150,8 +172,30 @@ function scanrondePersoon(array $user, string $gs1Raw, ?string $pas = null): arr
         return ['ok' => true, 'naam' => (string) $user['naam'], 'gs1Raw' => $gs1Schoon, 'viaScanaccount' => false];
     }
 
-    if ($pas !== null) $kandidaten[$pas] = true;
+    // Naam gekozen in plaats van een pas (alleen als er geen pas gescand is).
+    $opNaam = $pas !== null && str_starts_with($pas, SCANRONDE_NAAM_VOORVOEGSEL);
+    if ($opNaam && !$kandidaten) {
+        $persoon = gebruikerBijNaam(substr($pas, strlen(SCANRONDE_NAAM_VOORVOEGSEL)));
+        if ($persoon === null) {
+            return ['ok' => false, 'pasNodig' => true, 'error' => 'Die naam is niet bekend. Kies je naam uit de lijst, of scan je personeelspas.'];
+        }
+    } else {
+        if ($pas !== null && !$opNaam) $kandidaten[$pas] = true;
+        $persoon = null;
+    }
     $nummers = array_map('strval', array_keys($kandidaten));
+
+    if ($persoon !== null) {
+        // Op naam: dezelfde controles als bij een pas.
+        if (!(int) $persoon['actief']) {
+            return ['ok' => false, 'pasNodig' => true, 'error' => 'Het account van ' . $persoon['naam'] . ' staat op inactief -- neem contact op met een beheerder.'];
+        }
+        $licentie = controleerLicentieGebruiker((int) $persoon['id']);
+        if (!$licentie['ok']) {
+            return ['ok' => false, 'pasNodig' => true, 'error' => $persoon['naam'] . ' heeft geen geldige licentie (' . $licentie['reden'] . ') -- neem contact op met een beheerder.'];
+        }
+        return ['ok' => true, 'naam' => (string) $persoon['naam'], 'gs1Raw' => $gs1Schoon, 'viaScanaccount' => true, 'opNaam' => true];
+    }
 
     if (count($nummers) === 0) {
         return ['ok' => false, 'pasNodig' => true, 'error' => 'Scan je personeelspas om deze scanronde aan jou te koppelen.'];
@@ -186,7 +230,9 @@ function vereisScanrondePersoon(array $user, string $gs1Raw, ?string $pas): arra
         jsonResponse(['success' => false, 'pasNodig' => !empty($r['pasNodig']), 'error' => $r['error']]);
     }
     if ($r['viaScanaccount']) {
-        logAudit($r['naam'], 'scan_via_scanaccount', 'endpoint', basename($_SERVER['SCRIPT_NAME'] ?? ''), 'Scanaccount: ' . $user['naam']);
+        logAudit($r['naam'], 'scan_via_scanaccount', 'endpoint', basename($_SERVER['SCRIPT_NAME'] ?? ''),
+            'Scanaccount: ' . $user['naam'] . (!empty($r['opNaam']) ? ' (naam gekozen, geen pas gescand)' : ''));
+        if (!empty($r['opNaam'])) $GLOBALS['stocuro_scanronde_op_naam'] = true;
     }
     return $r;
 }
@@ -230,6 +276,8 @@ function registreerScanronde(string $naam, string $gs1Raw, array $body): void {
     $GLOBALS['stocuro_scanronde'] = [
         'naam' => $naam, 'soort' => $soort, 'aantal' => count($regels),
         'locatie' => $locatie !== null ? mb_substr((string) $locatie, 0, 100) : null,
+        // Herkenbaar in het scanlog: op naam gekozen i.p.v. pas (v1.1.9).
+        'bron' => !empty($GLOBALS['stocuro_scanronde_op_naam']) ? 'naam' : 'scan',
     ];
 }
 
@@ -242,8 +290,8 @@ function scanrondeAfronden(mixed $data): void {
     $aantal = $r['aantal'] - (is_array($data['fouten'] ?? null) ? count($data['fouten']) : 0);
     if ($aantal <= 0) return;
     try {
-        db()->prepare('INSERT INTO scan_log (gebruiker_naam, soort, locatie, aantal_scans) VALUES (?, ?, ?, ?)')
-            ->execute([$r['naam'], $r['soort'], $r['locatie'], $aantal]);
+        db()->prepare('INSERT INTO scan_log (gebruiker_naam, soort, locatie, aantal_scans, bron) VALUES (?, ?, ?, ?, ?)')
+            ->execute([$r['naam'], $r['soort'], $r['locatie'], $aantal, $r['bron'] ?? 'scan']);
     } catch (Throwable $e) {
         // Een mislukte telling mag de scan zelf nooit laten mislukken.
     }
