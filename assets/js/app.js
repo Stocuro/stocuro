@@ -474,6 +474,10 @@ const TRANSLATIONS = {
     lcNoodvoorraad: 'emergency stock',
     lcHoortBij: 'belongs to',
     pdLigtIn: 'Located in',
+    slMistLot: 'lot number missing',
+    slMistVervaldatum: 'expiry date missing',
+    peNoodTitel: 'Emergency stock',
+    peNoodHint: 'Min and max in the emergency stock (the Noodset). Leave at 0 if the product does not belong there. The min/max above for the location are for the regular cabinets.',
     managementCockpitTitle: '📊 Reporting',
     rtFilterAlles: 'All',
     rtFilterTelling: 'Count',
@@ -1974,6 +1978,10 @@ const TRANSLATIONS = {
     lcNoodvoorraad: 'noodvoorraad',
     lcHoortBij: 'hoort bij',
     pdLigtIn: 'Ligt in',
+    slMistLot: 'lotnummer ontbreekt',
+    slMistVervaldatum: 'vervaldatum ontbreekt',
+    peNoodTitel: 'Noodvoorraad',
+    peNoodHint: 'Min en max in de noodvoorraad (de Noodset). Laat op 0 als het product er niet in hoort. De min/max hierboven bij de locatie gaan over de gewone kasten.',
     managementCockpitTitle: '📊 Rapportage',
     rtFilterAlles: 'Alles',
     rtFilterTelling: 'Telling',
@@ -4943,7 +4951,7 @@ function takenLaborantHtml(d) {
     vInhoud = tkLijst(d.vervallen.map(function (v) {
       return tkRij(v.ean, v.productnaam, '<div class="bv-item-sub">' + escapeHtml([v.locatie + (v.kasten ? ' › ' + v.kasten : ''), v.lot ? t('colLot') + ' ' + v.lot : '', tf('tkVervallenOp', { datum: tkDatum(v.vervaldatum) })].filter(Boolean).join(' · ')) + '</div>',
         '<strong class="tk-aantal kritiek">' + v.huidig + '×</strong>', 'waarschuwing');
-    }), 8, 'tkVervallenLijst');
+    }), 100000, 'tkVervallenLijst'); // v1.1.8: alles direct zichtbaar, op locatie en kast
     vInhoud += '<div class="edit-actions"><button class="edit-save" id="takenGaScannenBtn">' + t('tkGoWriteOff') + '</button></div>';
   }
   html += tkKaart('tkVervallen', '⛔', t('tkPastExpiry'), d.vervallen.length, t('tkPastExpiryHint'), vInhoud);
@@ -5877,13 +5885,14 @@ function renderProductDetail(data) {
     // includes/lot_correcties.php), maar onthoudt de correctie ook voor
     // de exacte barcode zelf, zodat een volgende scan van hetzelfde lot
     // vanzelf de goede waarden gebruikt.
-    html += '<div class="section-title">' + t('pdLotsInStock') + '</div><table><tr><th></th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colQuantity') + '</th><th>' + t('pdLigtIn') + '</th><th>' + t('colStatus') + '</th><th>' + t('colBarcodeCol') + '</th><th></th></tr>';
+    // v1.1.8: geen aparte "Bekijk locaties"-knop meer; de kolom "Ligt in" toont
+    // per lot al locatie, kast en aantal.
+    html += '<div class="section-title">' + t('pdLotsInStock') + '</div><table><tr><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colQuantity') + '</th><th>' + t('pdLigtIn') + '</th><th>' + t('colStatus') + '</th><th>' + t('colBarcodeCol') + '</th><th></th></tr>';
     lotGroepen.forEach((groep, idx) => {
       const barcodeCel = groep.gs1Raw
         ? '<code style="font-size:11px; word-break:break-all;">' + escapeHtml(groep.gs1Raw) + '</code>'
         : '<span class="muted">' + t('lotGeenBarcode') + '</span>';
       html += '<tr class="' + statusRowClass(groep.status) + '">'
-        + '<td><button type="button" class="action-btn lot-loc-toggle" data-idx="' + idx + '">' + tf('ltBekijkLocaties', { n: groep.locaties.length }) + '</button></td>'
         + '<td>' + escapeHtml(groep.lot || '-') + '</td>'
         + '<td>' + groep.vervaldatum + '</td>'
         + '<td><strong>' + groep.huidig + '</strong></td>'
@@ -5892,14 +5901,7 @@ function renderProductDetail(data) {
         + '<td>' + barcodeCel + '</td>'
         + '<td>' + (magProductBewerken() ? '<button type="button" class="action-btn lot-edit-btn" data-idx="' + idx + '">' + t('lotBewerken') + '</button>' : '') + '</td>'
         + '</tr>';
-      html += '<tr id="lotLocRow' + idx + '" class="batch-lines-row" style="display:none;"><td colspan="8">'
-        + '<table class="batch-regels"><tr><th>' + t('colLocation') + '</th><th>' + t('colCabinet') + '</th><th>' + t('colQuantity') + '</th></tr>'
-        + plekkenVanGroep(groep).map(function (p) {
-          return '<tr><td>' + escapeHtml(p[0]) + '</td><td>' + (p[1].kast ? '<span class="kastlocatie-badge' + (p[1].nood ? ' nood' : '') + '">' + escapeHtml(p[1].kast) + '</span>' : '<span class="muted">' + t('tlZonderKast') + '</span>')
-            + (p[1].nood ? ' <span class="bt-badge bt-handmatig">🚨 ' + t('lcNoodvoorraad') + '</span>' : '') + '</td><td>' + p[1].aantal + '</td></tr>';
-        }).join('')
-        + '</table></td></tr>';
-      html += '<tr class="lot-edit-row" id="lotEditRow' + idx + '" style="display:none;"><td colspan="8">'
+      html += '<tr class="lot-edit-row" id="lotEditRow' + idx + '" style="display:none;"><td colspan="7">'
         + '<div class="form-group"><label>' + t('gs1LotScanLabel') + '</label><input type="text" id="lotEditScan' + idx + '" placeholder="' + escapeAttr(t('gs1LotScanPlaceholder')) + '"></div>'
         + '<div class="form-group" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">'
         + '<div><label>' + t('colLot') + '</label><input type="text" id="lotEditLot' + idx + '" value="' + escapeAttr(groep.lot || '') + '"></div>'
@@ -6023,21 +6025,6 @@ function renderProductDetail(data) {
   if (statusEditLink) statusEditLink.addEventListener('click', function () { showProductEdit(data.ean); });
   const vervangerLink = document.querySelector('.product-vervanger-link');
   if (vervangerLink) vervangerLink.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean-vervanger')); });
-
-  // Uitklapper
-  // die per lotgroep toont waar hoeveel ligt (zie de groepering hierboven
-  // in de render-code). Zelfde tekst-toggle-patroon als
-  // trans-view-btn/rtViewLines bij Recente Transacties.
-  document.querySelectorAll('.lot-loc-toggle').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const idx = this.getAttribute('data-idx');
-      const row = document.getElementById('lotLocRow' + idx);
-      if (!row) return;
-      const nowExpanded = row.style.display === 'none';
-      row.style.display = nowExpanded ? 'table-row' : 'none';
-      this.textContent = nowExpanded ? t('ltHideLocaties') : tf('ltBekijkLocaties', { n: data._lotGroepen[idx].locaties.length });
-    });
-  });
 
   // Lotnummer/vervaldatum per lot
   // corrigeren vanaf dit overzicht -- zie includes/lot_correcties.php.
@@ -6408,6 +6395,24 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
     html += '</div></div>';
   });
   html += '</div>';
+
+  // --- Noodvoorraad (bijv. de Noodset, v1.1.8): eigen min/max per kast.
+  // De locatievelden hierboven gaan over de overige kasten. ---
+  const noodVelden = data.commonFields.filter(function (f) { return /^kast_(min|max)_\d+$/.test(f.key); });
+  if (noodVelden.length > 0) {
+    const perKast = {};
+    noodVelden.forEach(function (f) { const id = f.key.replace(/^kast_(min|max)_/, ''); (perKast[id] = perKast[id] || { kast: f.kast, locatie: f.locatie, velden: [] }).velden.push(f); });
+    html += '<div class="edit-section-box pe-nood"><div class="section-title">🚨 ' + t('peNoodTitel') + '</div><p class="form-hint">' + t('peNoodHint') + '</p>';
+    Object.keys(perKast).forEach(function (id) {
+      const k = perKast[id];
+      html += '<div class="edit-room-group"><div class="edit-room-title">' + escapeHtml(k.kast) + ' <span class="muted">(' + escapeHtml(k.locatie) + ')</span></div><div class="edit-grid">';
+      k.velden.forEach(function (f) {
+        html += '<div class="form-group"><label>' + escapeHtml(f.label) + '</label><input type="number" min="0" data-key="' + f.key + '" value="' + escapeAttr(f.value) + '"></div>';
+      });
+      html += '</div></div>';
+    });
+    html += '</div>';
+  }
 
   // --- Extra locaties, alleen als dit artikel die heeft. ---
   const extraVelden = data.commonFields.filter(function (f) { return /^extra_(min|max)_\d+$/.test(f.key); });
@@ -8197,6 +8202,7 @@ function renderHertelling(stand) {
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
   initGs1ScanHint('htGs1', 'htGs1Hint');
+  focusScanVeld(document.getElementById('htGs1')); // v1.1.8: meteen klaar om te scannen
   const errorEl = document.getElementById('formError');
   const toonFout = function (m) { errorEl.textContent = m || t('somethingWrong'); errorEl.style.display = 'block'; };
 
@@ -11607,6 +11613,47 @@ function scanVakHtml(taId, hintId, lijstId) {
     + '<div id="' + lijstId + '" class="scanlijst"></div></div>';
 }
 
+// Geluidssignaal bij een onvolledige of onbekende scan (v1.1.8): twee korte
+// lage piepjes via de Web Audio API (geen geluidsbestand nodig). Mag pas na
+// een toetsaanslag van de gebruiker; de scanner typt, dus dat is zo.
+let scanAudio = null;
+function scanSignaal() {
+  try {
+    scanAudio = scanAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if (scanAudio.state === 'suspended') scanAudio.resume();
+    const t0 = scanAudio.currentTime + 0.01;
+    [0, 0.2].forEach(function (d) {
+      const osc = scanAudio.createOscillator();
+      const gain = scanAudio.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 330;
+      gain.gain.setValueAtTime(0.18, t0 + d);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + d + 0.15);
+      osc.connect(gain);
+      gain.connect(scanAudio.destination);
+      osc.start(t0 + d);
+      osc.stop(t0 + d + 0.16);
+    });
+  } catch (e) { /* geen geluid mogelijk: niet erg */ }
+}
+
+// Cursor in het scanveld zodra een scanformulier opent (v1.1.8), zodat de
+// scanner meteen kan scannen. Nog twee keer kort daarna, voor het geval iets
+// anders de cursor wegpakt (bijv. het menu dat sluit); niet als iemand al
+// zelf in een ander veld zit. De pagina schuift daarbij niet mee.
+function focusScanVeld(ta) {
+  if (!ta) return;
+  const zet = function () {
+    if (!document.body.contains(ta)) return;
+    const actief = document.activeElement;
+    if (actief && actief !== ta && ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(actief.tagName) !== -1) return;
+    try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
+  };
+  zet();
+  setTimeout(zet, 80);
+  setTimeout(zet, 350);
+}
+
 // opts: { ta, lijst, soort ('verbruik'|'ontvangst'|'afboeken'|'verplaatsen'|'retour'),
 //         locatie: fn -> naam, locatieKnoppen: [hidden-input-ids], knop: id, knopTekst: fn(stuks) }
 function initScanLijst(opts) {
@@ -11615,6 +11662,11 @@ function initScanLijst(opts) {
   const knop = opts.knop ? document.getElementById(opts.knop) : null;
   const standaardKnop = knop ? knop.textContent : '';
   let timer = null, volgnr = 0, groepen = [], laatsteStuks = 0;
+  let hoogsteGemeld = -1; // index van de laatste scanregel waarvoor al gepiept is
+  // Audio mag pas na een gebruikersactie: bij de eerste toets alvast klaarzetten.
+  ta.addEventListener('keydown', function () {
+    try { scanAudio = scanAudio || new (window.AudioContext || window.webkitAudioContext)(); if (scanAudio.state === 'suspended') scanAudio.resume(); } catch (e) {}
+  }, { once: true });
 
   function plan(direct) { clearTimeout(timer); timer = setTimeout(vernieuw, direct ? 0 : 250); }
   ta.addEventListener('input', function () { plan(false); if (opts.onInput) opts.onInput(); });
@@ -11626,10 +11678,20 @@ function initScanLijst(opts) {
   function vernieuw() {
     const raw = ta.value;
     const mijn = ++volgnr;
-    if (!raw.trim()) { groepen = []; render([]); return; }
+    if (!raw.trim()) { groepen = []; hoogsteGemeld = -1; render([]); return; }
     apiPost('api/scan_preview.php', { regels: raw, locatie: opts.locatie ? opts.locatie() : '' }, function (res) {
       if (mijn !== volgnr) return; // verouderd antwoord
-      render((res && res.regels) || []);
+      const regels = (res && res.regels) || [];
+      // Piepen bij een NIEUWE scan die onvolledig of onbekend is (niet
+      // opnieuw voor regels die er al stonden).
+      const hoogste = regels.reduce(function (m, r) { return Math.max(m, r.i); }, -1);
+      if (hoogste < hoogsteGemeld) hoogsteGemeld = hoogste; // regels weggehaald
+      const nieuwOnvolledig = regels.some(function (r) {
+        return r.i > hoogsteGemeld && (r.type === 'onbekend' || (r.type === 'product' && r.mist && r.mist.length));
+      });
+      hoogsteGemeld = Math.max(hoogsteGemeld, hoogste);
+      if (nieuwOnvolledig) scanSignaal();
+      render(regels);
     }, function () {});
   }
 
@@ -11646,6 +11708,9 @@ function initScanLijst(opts) {
       g.stuks += r.type === 'product' ? (r.hoeveelheid || 1) : 1;
       g.indexen.push(r.i);
     });
+    // Welke regel is het laatst gescand (hoogste regelnummer)? Die krijgt
+    // een markering en het vak schuift ernaartoe (v1.1.8).
+    const laatsteIndex = regels.reduce(function (m, r) { return Math.max(m, r.i); }, -1);
     const producten = groepen.filter(function (g) { return g.type === 'product'; });
     const stuks = producten.reduce(function (a, g) { return a + g.stuks; }, 0);
     const scans = groepen.reduce(function (a, g) { return a + g.scans; }, 0);
@@ -11671,6 +11736,7 @@ function initScanLijst(opts) {
               badges.push(['let', tf('slVervaltOver', { n: g.dagen })]);
             }
           }
+          (g.mist || []).forEach(function (m) { badges.push(['kritiek', '🔊 ' + t(m === 'lot' ? 'slMistLot' : 'slMistVervaldatum')]); });
           if (['verbruik', 'afboeken', 'verplaatsen', 'retour'].indexOf(opts.soort) !== -1 && g.opLocatie !== null && g.opLocatie !== undefined && g.opLocatie < g.stuks) {
             badges.push(['let', tf('slNietOpLocatie', { n: Math.max(0, g.opLocatie), loc: loc })]);
           }
@@ -11678,7 +11744,7 @@ function initScanLijst(opts) {
           badges.push(['let', '⚠️ ' + t('slOnbekend')]);
           sub = g.line;
         }
-        html += '<div class="scanlijst-rij' + (g.type !== 'product' ? ' onbekend' : '') + '">'
+        html += '<div class="scanlijst-rij' + (g.type !== 'product' ? ' onbekend' : '') + (laatsteIndex >= 0 && g.indexen.indexOf(laatsteIndex) !== -1 ? ' laatst' : '') + '">'
           + (g.type === 'product' ? '<span class="list-thumb-placeholder sl-foto" data-ean="' + escapeAttr(g.ean) + '">' + escapeHtml((g.naam || '?').charAt(0).toUpperCase()) + '</span>' : '<span class="list-thumb-placeholder">?</span>')
           + '<div class="scanlijst-info"><div class="scanlijst-naam">' + escapeHtml(g.type === 'product' ? g.naam : t('slOnbekendTitel')) + '</div>'
           + (sub ? '<div class="scanlijst-sub">' + escapeHtml(sub) + '</div>' : '')
@@ -11688,6 +11754,15 @@ function initScanLijst(opts) {
       });
     }
     lijstEl.innerHTML = html;
+    // Meeschuiven naar de laatst gescande regel, binnen het vak (de pagina zelf blijft staan).
+    const laatsteRij = lijstEl.querySelector('.scanlijst-rij.laatst');
+    if (laatsteRij) {
+      const kop = lijstEl.querySelector('.scanlijst-kop');
+      const boven = laatsteRij.offsetTop - (kop ? kop.offsetHeight : 0);
+      const onder = laatsteRij.offsetTop + laatsteRij.offsetHeight - lijstEl.clientHeight;
+      if (lijstEl.scrollTop > boven) lijstEl.scrollTop = boven;
+      else if (lijstEl.scrollTop < onder) lijstEl.scrollTop = onder + 4;
+    }
     if (knop) knop.textContent = stuks > 0 && opts.knopTekst ? opts.knopTekst(stuks) : standaardKnop;
     if (opts.onRender) opts.onRender(groepen);
     lijstEl.querySelectorAll('.scanlijst-weg').forEach(function (b) {
@@ -11718,6 +11793,7 @@ function initScanLijst(opts) {
   }
 
   render([]);
+  focusScanVeld(ta);
   return {
     vernieuw: function () { plan(true); },
     groepen: function () { return groepen.slice(); },

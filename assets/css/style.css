@@ -591,7 +591,7 @@ table.tr-compact td { font-variant-numeric: tabular-nums; }
 .scan-vak { display: grid; grid-template-columns: minmax(240px, 2fr) 3fr; gap: 1rem; align-items: start; }
 .scan-vak textarea { width: 100%; font-family: monospace; font-size: 13px; min-height: 220px; }
 @media (max-width: 900px) { .scan-vak { grid-template-columns: 1fr; } .scan-vak textarea { min-height: 120px; } }
-.scanlijst { border: 1px solid #e6e8f5; border-radius: 8px; background: #fafbff; min-height: 220px; max-height: 460px; overflow-y: auto; }
+.scanlijst { position: relative; border: 1px solid #e6e8f5; border-radius: 8px; background: #fafbff; min-height: 220px; max-height: 460px; overflow-y: auto; }
 .scanlijst-leeg { color: #888; padding: 1rem; margin: 0; }
 .scanlijst-kop { position: sticky; top: 0; background: #eef0fc; padding: 0.5rem 0.75rem; font-weight: 600; font-size: 13px; color: #3b4bb0; border-bottom: 1px solid #e0e3f7; }
 .scanlijst-pas { padding: 0.4rem 0.75rem; font-size: 13px; color: #555; border-bottom: 1px solid #eee; }
@@ -844,3 +844,7 @@ tr.lc-lade td:first-child { padding-left: 1.6rem; }
 /* Waar ligt een lot (v1.1.5) */
 .lot-plek { display: inline-block; font-size: 12px; background: #eef0fc; color: #3b4bb0; border-radius: 6px; padding: 2px 7px; margin: 1px 4px 1px 0; white-space: nowrap; }
 .lot-plek.nood, .kastlocatie-badge.nood { background: #fdecd3; color: #8a5300; }
+
+/* Laatst gescande regel in de scanlijst (v1.1.8) */
+.scanlijst-rij.laatst { background: #eef3ff; box-shadow: inset 4px 0 0 #667eea; animation: scanFlits 0.9s ease-out; }
+@keyframes scanFlits { from { background: #d6e0ff; } to { background: #eef3ff; } }

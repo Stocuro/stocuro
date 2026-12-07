@@ -60,6 +60,20 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.8 — Faster scanning.** Opening a scan form (Use, Receive,
+  Return/Move, Write off, Refill, cabinet count, stock-take, Recount) puts
+  the cursor in the scan field right away, without scrolling the page. The
+  live scan list scrolls along to the last scanned line and highlights it
+  (also when the same product is scanned again further up the list). An
+  incomplete scan gives a sound (two short low beeps) and a warning in the
+  live scan list: lot number missing for a lot-tracked product, expiry date
+  missing for a product that normally has one, or an unknown barcode.
+  Tasks: "Past expiry" shows all items at once, sorted by location and
+  cabinet. Product page: the "show locations" button on lots is gone, the
+  "Located in" column already shows where each lot lies. Product edit form:
+  the Noodset (emergency stock) has its own Min/Max block; the location
+  fields above it now cover the regular cabinets only, so nothing is counted
+  twice.
 - **v1.1.7 — Noodset.** The emergency-stock cabinet in the Container is
   called "Noodset" (was "Noodbak"; migration 062 renames it, places, stock
   and history follow). The Noodset is a choice in every scan form (Use,

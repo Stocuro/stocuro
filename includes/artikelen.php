@@ -276,7 +276,8 @@ function getArtikelEditData(string $ean): array {
         // Min/max/kast per locatie komen uit de plek (includes/plekken.php).
         $plekVeld = plekVeld($key);
         if ($plekVeld !== null) {
-            $waarde = plekVan($artikel, $plekVeld[1])[$plekVeld[0]];
+            // Min/max zonder de Noodset (die heeft hieronder een eigen blok), kast = vaste kast.
+            $waarde = plekVanZonderNood($artikel, $plekVeld[1])[$plekVeld[0]];
             $commonFields[] = ['key' => $key, 'label' => $label, 'value' => $waarde];
             continue;
         }
@@ -292,6 +293,15 @@ function getArtikelEditData(string $ean): array {
     // te weten van extra locaties -- het rendert gewoon elk veld dat hier
     // in commonFields staat.
     // extra_min_{id}: optionele kamer-min (migratie 044).
+    // Noodvoorraad-kasten (bijv. de Noodset, v1.1.8): eigen min/max per kast,
+    // sleutel kast_min_<id> / kast_max_<id>.
+    foreach (plekNoodKasten() as $nk) {
+        $hier = null;
+        foreach (plekKastenVan((string) $artikel['ean'], $nk['locatie']) as $k) if ($k['kastId'] === $nk['kastId']) $hier = $k;
+        $commonFields[] = ['key' => 'kast_min_' . $nk['kastId'], 'label' => 'Min ' . $nk['kast'], 'value' => (string) ($hier['min'] ?? 0), 'kast' => $nk['kast'], 'locatie' => $nk['locatie']];
+        $commonFields[] = ['key' => 'kast_max_' . $nk['kastId'], 'label' => 'Max ' . $nk['kast'], 'value' => (string) ($hier['max'] ?? 0), 'kast' => $nk['kast'], 'locatie' => $nk['locatie']];
+    }
+
     foreach (getArtikelLocatieExtraOverzicht($artikel['ean']) as $loc) {
         $commonFields[] = ['key' => 'extra_min_' . $loc['locatie_extra_id'], 'label' => 'Min ' . $loc['locatie_naam'], 'value' => (string) $loc['min_aantal']];
         $commonFields[] = ['key' => 'extra_max_' . $loc['locatie_extra_id'], 'label' => 'Max ' . $loc['locatie_naam'], 'value' => (string) $loc['max_aantal']];
@@ -728,6 +738,7 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
         // locatienaam => ['min' => ?, 'max' => ?, 'kast' => ?] -- min/max/kast
         // per locatie, na de lus via zetPlek() weggeschreven.
         $plekUpdates = [];
+        $kastUpdates = [];
 
         foreach ($updates as $key => $value) {
             // Doos_ean moet op dezelfde manier genormaliseerd
@@ -748,8 +759,15 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
                 // meerdere NULLs toe, maar niet meerdere lege strings.
                 $value = ($value !== null && trim((string) $value) !== '') ? trim((string) $value) : null;
             }
-            $plekVeld = plekVeld((string) $key);
-            if ($plekVeld !== null) {
+            $kastVeld = plekKastVeld((string) $key);
+            $plekVeld = $kastVeld === null ? plekVeld((string) $key) : null;
+            if ($kastVeld !== null) {
+                // Min/max van één kast (bijv. de Noodset).
+                [$soort, $locatieNaam, $kastNaam] = $kastVeld;
+                $kastUpdates[$locatieNaam . '|' . $kastNaam] ??= ['locatie' => $locatieNaam, 'kast' => $kastNaam];
+                $kastUpdates[$locatieNaam . '|' . $kastNaam][$soort] = max(0, (int) $value);
+                $written++;
+            } elseif ($plekVeld !== null) {
                 [$soort, $locatieNaam] = $plekVeld;
                 $plekUpdates[$locatieNaam][$soort] = $soort === 'kast'
                     ? (($value !== null && trim((string) $value) !== '') ? (string) $value : null)
@@ -770,8 +788,16 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
 
         // Min <= max per locatie, met de huidige waarde voor wat niet
         // meegestuurd is (zie minMaxFout()).
+        // Locatievelden gaan over de kasten zonder noodvoorraad (de Noodset
+        // heeft eigen velden), dus ook de controle.
         foreach ($plekUpdates as $locatieNaam => $w) {
-            $fout = plekFout($eanNorm, (string) $locatieNaam, $w['min'] ?? null, $w['max'] ?? null);
+            if (!array_key_exists('min', $w) && !array_key_exists('max', $w)) continue;
+            $huidigZN = plekVanZonderNood(['ean' => $eanNorm], (string) $locatieNaam);
+            $fout = minMaxFout((string) $locatieNaam, $w['min'] ?? $huidigZN['min'], $w['max'] ?? $huidigZN['max']);
+            if ($fout !== null) return ['success' => false, 'error' => $fout];
+        }
+        foreach ($kastUpdates as $w) {
+            $fout = kastPlekFout($eanNorm, $w['locatie'], $w['kast'], $w['min'] ?? null, $w['max'] ?? null);
             if ($fout !== null) return ['success' => false, 'error' => $fout];
         }
 
@@ -786,7 +812,14 @@ function updateArtikelVeld(string $ean, array $updates, ?string $gebruikerNaam =
         }
 
         foreach ($plekUpdates as $locatieNaam => $w) {
-            zetPlek($eanNorm, (string) $locatieNaam, $w['min'] ?? null, $w['max'] ?? null, array_key_exists('kast', $w) ? $w['kast'] : false);
+            zetPlek($eanNorm, (string) $locatieNaam, $w['min'] ?? null, $w['max'] ?? null, array_key_exists('kast', $w) ? $w['kast'] : false, $gebruikerNaam, true);
+        }
+        foreach ($kastUpdates as $w) {
+            $bestaat = false;
+            foreach (plekKastenVan($eanNorm, $w['locatie']) as $k) if (mb_strtolower($k['kast']) === mb_strtolower($w['kast'])) $bestaat = true;
+            // Ligt het product niet in deze kast en is er niets ingevuld: geen lege plek aanmaken.
+            if (!$bestaat && empty($w['min']) && empty($w['max'])) continue;
+            zetKastPlek($eanNorm, $w['locatie'], $w['kast'], $w['min'] ?? null, $w['max'] ?? null);
         }
 
         if ($gebruikerNaam !== null) {

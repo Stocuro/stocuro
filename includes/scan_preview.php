@@ -9,6 +9,7 @@ function scanPreview(array $regels, string $locatie): array {
     $passen = array_flip(array_map('strval', db()->query('SELECT personeelsnummer FROM users WHERE personeelsnummer IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)));
     $vandaag = new DateTime('today');
     $voorraadCache = [];
+    $verwachtCache = [];
     $uit = [];
     foreach ($regels as $i => $ruw) {
         $line = trim($ruw, "\" \t\r\0\x0B");
@@ -31,8 +32,20 @@ function scanPreview(array $regels, string $locatie): array {
             // Automatisch-producten wordt daar niet bijgehouden -> geen melding.
             $voorraadCache[$ean] = magazijnOnbeperktOp($ean, $locatie) ? null : scanLocatieVoorraad($ean, $locatie, huidigeVoorraadPerLocatie($ean));
         }
+        // Onvolledige scan (v1.1.8): lot of vervaldatum ontbreekt terwijl dit
+        // product die normaal wel heeft. Lot: zie isLotVerwacht(). Vervaldatum:
+        // als het product ooit met een vervaldatum is geboekt. Zo piept een
+        // product zonder datum (bijv. handschoenen) nooit.
+        if (!isset($verwachtCache[$ean])) {
+            $st = db()->prepare('SELECT 1 FROM transactielog WHERE ean = :ean AND vervaldatum IS NOT NULL LIMIT 1');
+            $st->execute([':ean' => $ean]);
+            $verwachtCache[$ean] = ['lot' => isLotVerwacht($ean), 'vervaldatum' => (bool) $st->fetchColumn()];
+        }
+        $mist = [];
+        if ($verwachtCache[$ean]['lot'] && trim((string) ($item['parsed']['lot'] ?? '')) === '') $mist[] = 'lot';
+        if ($verwachtCache[$ean]['vervaldatum'] && !$vervalSql) $mist[] = 'vervaldatum';
         $uit[] = [
-            'i' => $i, 'line' => $line, 'type' => 'product', 'ean' => $ean, 'naam' => $a['naam'],
+            'i' => $i, 'line' => $line, 'type' => 'product', 'ean' => $ean, 'naam' => $a['naam'], 'mist' => $mist,
             'hoeveelheid' => (int) $a['hoeveelheid'], 'lot' => $item['parsed']['lot'] ?? null,
             'vervaldatum' => $vervalSql ? date('d-m-Y', strtotime($vervalSql)) : null, 'dagen' => $dagen,
             'opLocatie' => ($locatie !== '' && $voorraadCache[$ean] !== null) ? (int) $voorraadCache[$ean] : null,

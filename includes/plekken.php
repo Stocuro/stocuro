@@ -116,6 +116,47 @@ function plekVan(array $artikel, string $locatie): array {
     return $p === null ? PLEK_LEEG : ['min' => $p['min'], 'max' => $p['max'], 'kast' => $p['kast']];
 }
 
+/**
+ * Min/max van een product op een locatie zónder de noodvoorraad-kasten
+ * (bijv. de Noodset), voor het bewerkformulier: de Noodset heeft daar een
+ * eigen blok, zodat niets dubbel telt (v1.1.8). Kast = de vaste kast.
+ */
+function plekVanZonderNood(array $artikel, string $locatie): array {
+    $sleutel = plekSleutel($locatie);
+    if ($sleutel === null) return PLEK_LEEG;
+    $p = plekCache()[$artikel['ean']][$sleutel] ?? null;
+    if ($p === null) return PLEK_LEEG;
+    $min = 0; $max = 0;
+    foreach ($p['kasten'] as $k) if (!$k['nood']) { $min += $k['min']; $max += $k['max']; }
+    return ['min' => $min, 'max' => $max, 'kast' => $p['kast']];
+}
+
+/**
+ * Alle noodvoorraad-kasten op actieve locaties (bijv. de Noodset), voor het
+ * bewerkformulier van een product.
+ * @return list<array{kastId:int, kast:string, locatie:string}>
+ */
+function plekNoodKasten(): array {
+    $uit = [];
+    foreach (db()->query("SELECT k.id, k.naam, l.naam AS locatie FROM kasten k JOIN locaties l ON l.sleutel = k.locatie_sleutel AND l.actief = 1 WHERE k.noodvoorraad = 1 ORDER BY l.volgorde, k.naam") as $r) {
+        $uit[] = ['kastId' => (int) $r['id'], 'kast' => (string) $r['naam'], 'locatie' => (string) $r['locatie']];
+    }
+    return $uit;
+}
+
+/**
+ * Veldsleutel kast_min_<id> / kast_max_<id> (min/max van één kast, bijv. de
+ * Noodset) -> [soort, locatienaam, kastnaam], of null.
+ * @return array{0:string, 1:string, 2:string}|null
+ */
+function plekKastVeld(string $sleutel): ?array {
+    if (!preg_match('/^kast_(min|max)_(\d+)$/', $sleutel, $m)) return null;
+    $st = db()->prepare('SELECT k.naam, l.naam AS locatie FROM kasten k JOIN locaties l ON l.sleutel = k.locatie_sleutel WHERE k.id = :id');
+    $st->execute([':id' => (int) $m[2]]);
+    $r = $st->fetch();
+    return $r ? [$m[1], (string) $r['locatie'], (string) $r['naam']] : null;
+}
+
 /** Zelfde als plekVan(), op ean. */
 function plekVanEan(string $ean, string $locatie): array {
     return plekVan(['ean' => $ean], $locatie);
@@ -655,7 +696,7 @@ function plekFout(string $ean, string $locatie, ?int $min, ?int $max): ?string {
  * Negatieve getallen worden 0. Roep eerst plekFout() aan: de database
  * weigert per kast een min boven de max.
  */
-function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null|false $kast, ?string $door = null): void {
+function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null|false $kast, ?string $door = null, bool $zonderNood = false): void {
     $sleutel = plekSleutel($locatie);
     if ($sleutel === null) throw new RuntimeException('Onbekende locatie');
     $pdo = db();
@@ -699,13 +740,26 @@ function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null
             $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal) VALUES (:e, :s, NULL, 1, :mi, :ma)')
                 ->execute([':e' => $ean, ':s' => $sleutel, ':mi' => max(0, (int) $min), ':ma' => max(0, (int) $max)]);
         } else {
+            // $zonderNood (bewerkformulier, v1.1.8): de opgegeven min/max gaan
+            // over de kasten zonder noodvoorraad; de Noodset blijft ongemoeid.
+            $kasten = $zonderNood ? array_values(array_filter($huidig['kasten'], fn($k) => !$k['nood'])) : $huidig['kasten'];
+            if (!$kasten) {
+                // Alleen een noodvoorraad-kast: een gewone plek (zonder kast) erbij, als er iets in te stellen is.
+                if (max(0, (int) $min) > 0 || max(0, (int) $max) > 0) {
+                    $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal) VALUES (:e, :s, NULL, 0, :mi, :ma)')
+                        ->execute([':e' => $ean, ':s' => $sleutel, ':mi' => max(0, (int) $min), ':ma' => max(0, (int) $max)]);
+                }
+                plekCache(true);
+                return;
+            }
             $vasteRij = null;
+            foreach ($kasten as $k) if ($k['vast']) { $vasteRij = $k; break; }
+            $vasteRij ??= $kasten[0];
             $overigMin = 0; $overigMax = 0;
-            foreach ($huidig['kasten'] as $k) {
-                if ($vasteRij === null && $k['vast']) { $vasteRij = $k; continue; }
+            foreach ($kasten as $k) {
+                if ($k['kastId'] === $vasteRij['kastId']) continue;
                 $overigMin += $k['min']; $overigMax += $k['max'];
             }
-            $vasteRij ??= $huidig['kasten'][0];
             $nieuwMin = $min !== null ? max(0, max(0, $min) - $overigMin) : $vasteRij['min'];
             $nieuwMax = $max !== null ? max(0, max(0, $max) - $overigMax) : $vasteRij['max'];
             $pdo->prepare('UPDATE product_plek SET min_aantal = :mi, max_aantal = :ma WHERE ean = :e AND locatie_sleutel = :s AND kast_id <=> :k')

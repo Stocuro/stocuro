@@ -305,6 +305,11 @@ function getTakenLaborant(): array {
     unset($b);
     foreach ($vervallen as &$v) $v['kasten'] = $kastTekst($v);
     unset($v);
+    // Op locatie en kast, zodat je in één keer langs de kasten loopt (v1.1.8).
+    usort($vervallen, fn($a, $b) => strnatcasecmp((string) $a['locatie'], (string) $b['locatie'])
+        ?: strnatcasecmp((string) $a['kasten'], (string) $b['kasten'])
+        ?: strnatcasecmp((string) $a['productnaam'], (string) $b['productnaam'])
+        ?: strcmp((string) $a['vervaldatum'], (string) $b['vervaldatum']));
     $vandaag = array_slice($steekproef['items'], 0, STEEKPROEF_PER_DAG);
     $steekproefOpen = count(array_filter($vandaag, fn($i) => !$i['klaar']));
     return [
