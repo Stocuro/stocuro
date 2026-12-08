@@ -15,7 +15,7 @@ function scanPreview(array $regels, string $locatie): array {
         $line = trim($ruw, "\" \t\r\0\x0B");
         if ($line === '') continue;
         if (isset($passen[$line])) { $uit[] = ['i' => $i, 'line' => $line, 'type' => 'pas']; continue; }
-        $split = splitsBekendOnbekend([$line]);
+        $split = splitsBekendOnbekend([$line], false); // voorbeeld: niets vastleggen
         if (!$split['bekend']) {
             $p = $split['onbekend'][0]['parsed'] ?? ['ean' => ''];
             $uit[] = ['i' => $i, 'line' => $line, 'type' => 'onbekend', 'ean' => $p['ean'] ?? ''];

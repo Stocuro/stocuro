@@ -35,6 +35,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             logAudit($user['naam'], 'instelling_gewijzigd', 'instelling', 'verbruik_procedure_specialist', $aan ? 'aan' : 'uit');
             return ['success' => true, 'aan' => $aan];
         }
+        if ($actie === 'catalogus') { // productlijnen bij deze procedure (v1.1.10)
+            require_once __DIR__ . '/../includes/procedure_catalogus.php';
+            return zetProcedureCatalogus((int) ($body['id'] ?? 0), (array) ($body['merken'] ?? []), $user['naam']);
+        }
         if ($actie === 'laborant_wisselen') {
             return setProcedureTypeLaborantToegestaan((int) ($body['id'] ?? 0), (bool) ($body['laborant_toegestaan'] ?? false), $user['naam']);
         }

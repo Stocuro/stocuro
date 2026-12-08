@@ -110,10 +110,11 @@ function getProductlijnDetail(string $merk): array {
     $maattabel = null;
     $paren = [
         ['diameter_mm', 'lengte_mm', 'Diameter', 'Lengte', 'mm', 'mm'],
+        // Vóór de sheathmaten: bij gelijke stand (stentgrafts hebben beide) wint diameter x lengte.
+        ['diameter_mm', 'lengte_cm', 'Diameter', 'Lengte', 'mm', 'cm'],
         ['french_size', 'lengte_cm', 'French', 'Lengte', 'F', 'cm'],
         ['sheath_fr', 'lengte_cm', 'French', 'Lengte', 'F', 'cm'],
         ['diameter_inch', 'lengte_cm', 'Dikte', 'Lengte', '"', 'cm'],
-        ['diameter_mm', 'lengte_cm', 'Diameter', 'Lengte', 'mm', 'cm'],
     ];
     // De combinatie die de meeste producten dekt.
     usort($paren, function ($x, $y) use ($producten) {

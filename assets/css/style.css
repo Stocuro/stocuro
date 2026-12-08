@@ -1023,3 +1023,101 @@ svg.vd-tip path { stroke: #3b4bb0; stroke-linecap: round; fill: none; }
 .bk-auto .inline-check input { margin-top: 3px; }
 .bk-auto .form-hint { margin: 0.25rem 0 0 1.25rem; }
 .bk-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 340px)); margin-bottom: 0.5rem; }
+
+/* Producten samenvoegen (v1.1.10) */
+.sv-venster { max-width: 620px; max-height: 90vh; overflow-y: auto; }
+.sv-bron { background: #f6f7fb; border-radius: 8px; padding: 0.5rem 0.7rem; font-size: 14px; margin-bottom: 0.8rem; }
+.sv-venster input#svZoek { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid #d8dbe6; border-radius: 8px; font-size: 15px; margin: 0.3rem 0 0.5rem; box-sizing: border-box; }
+.sv-resultaten { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
+.sv-hit { display: flex; flex-direction: column; text-align: left; gap: 2px; padding: 0.5rem 0.7rem; border: 1px solid #e6e8f2; border-radius: 8px; background: white; cursor: pointer; }
+.sv-hit:hover { border-color: #667eea; background: #f4f5ff; }
+.sv-hit span { font-size: 12px; color: #6b7088; }
+.sv-pijl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.8rem; }
+.sv-pijl > span { font-size: 22px; color: #667eea; }
+.sv-kaart { border-radius: 10px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.sv-kaart small { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; font-weight: 700; }
+.sv-kaart code { font-size: 12px; }
+.sv-kaart.weg { background: #fdeaea; color: #7f1d1d; }
+.sv-kaart.blijft { background: #e3f5ea; color: #14532d; }
+.sv-lijst { list-style: none; padding: 0; margin: 0 0 0.6rem; font-size: 14px; }
+.sv-lijst li { padding: 4px 0; border-bottom: 1px solid #f1f2f7; }
+.sv-lijst li.let { color: #8a5300; }
+.onb-aantal { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; color: #8a5300; background: #fdecd3; border-radius: 999px; padding: 1px 8px; }
+.edit-save.ov-rood { background: #c0392b; }
+.edit-save.ov-rood:hover { background: #a93226; }
+
+/* "Schap leeg" bij Bijvullen (v1.1.10) */
+.bv-schapleeg-knop { display: block; margin: 6px 0 0 auto; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid #f1c6c6; background: #fff5f5; color: #9b1c1c; cursor: pointer; white-space: nowrap; }
+.bv-schapleeg-knop:hover { background: #fdeaea; }
+.bv-schapleeg-knop:disabled { opacity: 0.5; cursor: default; }
+.bv-schapleeg-badge { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #9b1c1c; background: #fdeaea; border-radius: 6px; padding: 2px 8px; }
+.bv-schapleeg-badge.groot { font-size: 14px; padding: 6px 10px; margin-bottom: 4px; }
+.bv-schapleeg-blok { margin-top: 0.8rem; border: 1px dashed #f1c6c6; border-radius: 10px; padding: 0.4rem 0.6rem; background: #fffafa; }
+.bv-schapleeg-toggle { width: 100%; text-align: left; border: none; background: none; color: #9b1c1c; font-weight: 600; font-size: 14px; cursor: pointer; padding: 0.3rem 0; }
+.bv-schapleeg-toggle span { font-weight: 400; text-decoration: underline; margin-left: 6px; }
+.bv-item.gedimd { opacity: 0.75; }
+.bv-schapleeg-ongedaan { display: block; margin: 6px 0 0 auto; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid #d8dbe6; background: white; cursor: pointer; }
+.sl-product table tr.sl-open td { background: #fff5f5; }
+.sl-wie { white-space: nowrap; }
+.sl-wie + .sl-wie { margin-top: 2px; }
+
+/* Patiëntgebonden bestelling uit een procedurecatalogus (v1.1.10) */
+.ck { border: 1px solid #e3e6f2; border-radius: 12px; padding: 0.6rem 0.7rem; margin-bottom: 0.8rem; background: #fbfbfe; }
+.ck-kop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.ck-zoek { flex: 1; min-width: 200px; max-width: 320px; padding: 0.45rem 0.6rem; border: 1px solid #d8dbe6; border-radius: 8px; }
+.ck-groep { border-top: 1px solid #eceef5; }
+.ck-groep summary { cursor: pointer; padding: 0.55rem 0.2rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+.ck-groep summary .muted { margin-left: auto; font-weight: 400; font-size: 12px; }
+.ck-merk { font-size: 11px; font-weight: 700; color: #3b4bb0; background: #eef0fc; border-radius: 999px; padding: 1px 8px; }
+.ck-teller { font-size: 12px; font-weight: 700; color: #137a3d; }
+.ck-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; padding: 0 0 0.6rem; }
+.ck-rij { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.55rem; border: 1px solid #e6e8f2; border-radius: 8px; background: white; }
+.ck-rij.gekozen { border-color: #667eea; background: #f2f4ff; box-shadow: inset 3px 0 0 #667eea; }
+.ck-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ck-info b { font-size: 14px; }
+.ck-info code { font-size: 11px; color: #6b7088; }
+.ck-voorraad { font-size: 11px; color: #137a3d; font-weight: 600; }
+.ck-stepper { display: flex; align-items: center; gap: 4px; flex: none; }
+.ck-stepper button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #d8dbe6; background: white; font-size: 16px; line-height: 1; cursor: pointer; }
+.ck-stepper button:hover { border-color: #667eea; }
+.ck-n { min-width: 18px; text-align: center; font-weight: 700; }
+.eb-samenvatting { background: #f2f4ff; border-radius: 10px; padding: 0.6rem 0.8rem; margin: 0.4rem 0 0.6rem; font-size: 14px; }
+.eb-samenvatting ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.ea-voortgang { background: white; border-radius: 10px; padding: 0.7rem 0.9rem; box-shadow: 0 1px 3px rgba(20,25,60,0.06); }
+.ea-voortgang .bv-balk { margin-top: 6px; }
+.ea-voortgang.compleet strong { color: #137a3d; }
+.ea-nog { font-size: 12px; font-weight: 600; color: #8a5300; background: #fdecd3; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+table.ea-tabel tr.ea-klaar td { background: #f3fbf6; }
+.bs-banner { background: #eef0fc; border-radius: 10px; padding: 0.55rem 0.8rem; margin: 0.4rem 0 0.8rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.proc-cat { display: flex; gap: 6px; }
+.proc-cat input { flex: 1; min-width: 160px; }
+.ebe-catalogus { margin-top: 1.4rem; }
+.ebe-vervang { white-space: normal; margin: 0.4rem 0; font-weight: 600; }
+
+/* Bestellingen: patiëntgebonden regels per patiëntorder (v1.1.10) */
+tr.bs-pkop td { background: #eef0fc; border-top: 2px solid #c9cff5; padding: 0.55rem 0.8rem; }
+.bs-pkop-inhoud { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; font-size: 14px; }
+.bs-pkop-titel { font-weight: 700; color: #3b4bb0; }
+.bs-pkop-status { display: inline-flex; gap: 0.3rem; align-items: center; flex-wrap: wrap; font-size: 12px; }
+.bs-pkop-inhoud .action-btn { margin-left: auto; }
+tr.bs-pkop { cursor: pointer; }
+tr.bs-pkop:hover td { background: #e4e8fb; }
+.bs-pkop-refs { font-size: 12px; color: #6b7088; font-family: ui-monospace, monospace; }
+tr.eab-doorgestreept td { text-decoration: line-through; color: #9ca3af; }
+
+/* Retour van een patiëntorder (v1.1.10) */
+.po-blok { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(20,25,60,0.06); padding: 0.8rem 1rem; margin-bottom: 1rem; border-left: 4px solid #667eea; }
+.po-kop { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: baseline; margin-bottom: 0.6rem; }
+.po-kop .muted { font-size: 13px; }
+.po-orders { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.5rem; }
+.po-order { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 0.55rem 0.7rem; border: 1px solid #e3e6f2; border-radius: 10px; background: #fbfbfe; cursor: pointer; font-size: 13px; color: #2b2f3a; }
+.po-order b { font-size: 14px; }
+.po-order:hover { border-color: #667eea; }
+.po-order.actief { border-color: #667eea; background: #eef0fc; box-shadow: inset 3px 0 0 #667eea; }
+.po-tel { font-weight: 600; color: #3b4bb0; }
+.po-inhoud { font-family: ui-monospace, monospace; font-size: 11px; color: #6b7088; }
+table.po-items { margin-top: 0.8rem; }
+table.po-items tr.po-verbruikt td, table.po-items tr.po-voorraad td { color: #9ca3af; }
+table.po-items tr.po-retour td { color: #6b7088; }
+table.po-items tr.po-aanwezig td:last-child .po-status { color: #137a3d; font-weight: 600; }
+.po-acties { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }

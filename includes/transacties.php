@@ -31,6 +31,7 @@ require_once __DIR__ . '/artikelen.php';
 // PasGs1CorrectieToe() in
 // splitsBekendOnbekend() hieronder.
 require_once __DIR__ . '/lot_correcties.php';
+require_once __DIR__ . '/schap_leeg.php';
 
 /**
  * $ean kan het stuk-EAN, het doos-EAN, een
@@ -169,7 +170,7 @@ function lookupArtikelen(string $ean): ?array {
  *
  * @return array{bekend: array<int, array{line:string, parsed:array, artikel:array}>, onbekend: array<int, array{line:string, parsed:array}>}
  */
-function splitsBekendOnbekend(array $lines): array {
+function splitsBekendOnbekend(array $lines, bool $koppelen = true): array {
     $bekend = [];
     $onbekend = [];
 
@@ -185,6 +186,13 @@ function splitsBekendOnbekend(array $lines): array {
         $parsed = pasGs1CorrectieToe($line, $parsed);
         $zoekterm = $parsed['ean'] !== '' ? $parsed['ean'] : $line;
         $artikel = lookupArtikelen($zoekterm);
+        // Onbekende barcode met een catalogusnummer erin (GS1 AI 240, zo doet
+        // GORE het) dat hoort bij een product met een tijdelijke EAN: dat is
+        // dit product (v1.1.10). Bij het echte boeken ($koppelen) krijgt het
+        // product meteen deze barcode; in het voorbeeld alleen herkennen.
+        if (!$artikel) {
+            $artikel = $koppelen ? koppelBarcodeViaCatalogusnummer($parsed) : artikelViaCatalogusnummer($parsed);
+        }
 
         if ($artikel) {
             $bekend[] = ['line' => $line, 'parsed' => $parsed, 'artikel' => $artikel];
@@ -194,6 +202,54 @@ function splitsBekendOnbekend(array $lines): array {
     }
 
     return ['bekend' => $bekend, 'onbekend' => $onbekend];
+}
+
+// -----------------------------------------------------------------
+// Producten zonder barcode, aangemaakt op catalogusnummer (v1.1.10): hun EAN
+// is tijdelijk ("TIJD" + catalogusnummer). Bevat een gescande barcode het
+// catalogusnummer (GS1 AI 240) en is de GTIN nog onbekend, dan is dat
+// aantoonbaar hetzelfde product: de tijdelijke EAN wordt de echte barcode.
+// -----------------------------------------------------------------
+const TIJDELIJKE_EAN_PREFIX = 'TIJD';
+
+function isTijdelijkeEan(string $ean): bool {
+    return str_starts_with($ean, TIJDELIJKE_EAN_PREFIX);
+}
+
+/** Product met tijdelijke EAN waarvan het catalogusnummer in deze scan staat (alleen bij precies één). */
+function artikelViaCatalogusnummer(array $parsed): ?array {
+    $ref = strtoupper(trim((string) ($parsed['interneRef'] ?? '')));
+    if ($ref === '' || ($parsed['ean'] ?? '') === '') return null;
+    $st = db()->prepare("SELECT ean, productnaam, prijs FROM artikelen WHERE UPPER(TRIM(artikelref)) = :r AND ean LIKE :p");
+    $st->execute([':r' => $ref, ':p' => TIJDELIJKE_EAN_PREFIX . '%']);
+    $rijen = $st->fetchAll();
+    if (count($rijen) !== 1) return null;
+    return ['ean' => $rijen[0]['ean'], 'naam' => $rijen[0]['productnaam'], 'prijs' => (float) $rijen[0]['prijs'], 'hoeveelheid' => 1, 'viaCatalogusnummer' => true];
+}
+
+/** Als artikelViaCatalogusnummer(), en zet meteen de echte barcode op het product (met alle verwijzingen). */
+function koppelBarcodeViaCatalogusnummer(array $parsed): ?array {
+    $a = artikelViaCatalogusnummer($parsed);
+    if (!$a) return null;
+    $nieuw = normalizeEAN($parsed['ean']);
+    $pdo = db();
+    $eigen = !$pdo->inTransaction();
+    if ($eigen) $pdo->beginTransaction();
+    try {
+        $pdo->prepare('UPDATE artikelen SET ean = :n WHERE ean = :o')->execute([':n' => $nieuw, ':o' => $a['ean']]);
+        foreach (ARTIKEL_EAN_CASCADE_TABELLEN as $tabel) {
+            $pdo->prepare("UPDATE $tabel SET ean = :n WHERE ean = :o")->execute([':n' => $nieuw, ':o' => $a['ean']]);
+        }
+        if ($eigen) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($eigen) $pdo->rollBack();
+        logError('KOPPEL_VIA_CATALOGUSNUMMER', $nieuw, $e->getMessage());
+        return null;
+    }
+    if (function_exists('plekCacheLegen')) plekCacheLegen();
+    logAudit('systeem', 'barcode_gekoppeld_via_catalogusnummer', 'artikel', $nieuw,
+        "'{$a['naam']}': tijdelijke EAN {$a['ean']} vervangen door gescande barcode $nieuw (catalogusnummer " . ($parsed['interneRef'] ?? '') . ')');
+    return lookupArtikelen($nieuw);
 }
 
 /**
@@ -397,12 +453,15 @@ function maakArtikelenVoorOnbekendeRegels(array $onbekend, array $omschrijvingen
  * transactie via Recente Transacties verwijdert -- zie
  * ontkoppelEenmaligeBestellingItem() hieronder.
  */
-function koppelScanAanEenmaligeBestellingItems(array $bekendeItems, string $nieuweStatus, ?string $gebruikerNaam): void {
+function koppelScanAanEenmaligeBestellingItems(array $bekendeItems, string $nieuweStatus, ?string $gebruikerNaam, ?array $alleenBestellingIds = null): void {
     if (empty($bekendeItems)) return;
 
+    // $alleenBestellingIds (v1.1.10): retour van één patiëntorder -- dan alleen
+    // stukken van die order, niet het oudste stuk met hetzelfde lot uit een andere.
+    $beperk = $alleenBestellingIds ? ' AND eenmalige_bestelling_id IN (' . implode(',', array_map('intval', $alleenBestellingIds)) . ')' : '';
     $vind = db()->prepare(
         "SELECT id, eenmalige_bestelling_id FROM eenmalige_bestelling_items
-         WHERE ean = :ean AND status = 'ontvangen' AND lot <=> :lot
+         WHERE ean = :ean AND status = 'ontvangen' AND lot <=> :lot$beperk
          ORDER BY aangemaakt_op ASC LIMIT 1"
     );
     $bijwerken = db()->prepare(
@@ -456,9 +515,12 @@ function herbereekenEenmaligeBestellingStatusNaScan(int $bestellingId): void {
     $statussen = $stmt->fetchAll(PDO::FETCH_COLUMN);
     if (empty($statussen) || in_array('ontvangen', $statussen, true)) return;
 
-    $nieuweStatus = in_array('retour', $statussen, true) ? 'Retourneren' : 'Gebruikt';
+    // v1.1.10: 'voorraad' = bewust als gewone voorraad gehouden. Alleen
+    // voorraad (geen verbruik, geen retour) -> 'Op voorraad'.
+    $nieuweStatus = in_array('retour', $statussen, true) ? 'Retourneren'
+        : (in_array('verbruikt', $statussen, true) ? 'Gebruikt' : 'Op voorraad');
     db()->prepare(
-        "UPDATE eenmalige_bestellingen SET status = :status WHERE id = :id AND status NOT IN ('Gebruikt', 'Retourneren')"
+        "UPDATE eenmalige_bestellingen SET status = :status WHERE id = :id AND status NOT IN ('Gebruikt', 'Retourneren', 'Op voorraad')"
     )->execute([':status' => $nieuweStatus, ':id' => $bestellingId]);
 }
 
@@ -517,6 +579,11 @@ function insertTransactieRegel(
         // Retournering) de koppeling met een eenmalige-bestelling-item vast te
         // leggen -- zie koppelScanAanEenmaligeBestellingItems() hieronder.
         if ($eersteId === 0) $eersteId = (int) db()->lastInsertId();
+    }
+    // "Schap leeg" (v1.1.10): weer uit deze locatie gehaald of daar ontvangen
+    // = weer beschikbaar, de open periode sluit. Zie includes/schap_leeg.php.
+    if (in_array($type, ['Verplaatsing uit', 'Ontvangst'], true) && $hoeveelheid > 0) {
+        sluitSchapLeeg($ean, $locatie);
     }
     return $eersteId;
 }
@@ -833,20 +900,23 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     $split = splitsBekendOnbekend($lines);
 
     // Magazijn beheerd door Logistiek (migratie 048): een Automatisch-
-    // product alleen in het magazijn ontvangen als het team het zelf (extra)
-    // heeft besteld -- dan sluit deze ontvangst die bestelling af. Anders
-    // is het Logistieks voorraad en hoort de scan bij het bijvullen.
+    // product dat jullie niet zelf in bestelling hebben, werd hier vroeger
+    // geweigerd. Sinds v1.1.10 mag het wel (het team bestelt soms extra, en
+    // die bestelling staat niet altijd in Stocuro): het wordt geboekt als
+    // extra voorraad in het magazijn, met een melding. De magazijnvoorraad
+    // van zulke producten telt elders niet mee (magazijnOnbeperkt()), dus
+    // dit zit niets in de weg.
+    $meldingen = [];
     if ($transactieType === 'Ontvangst' && locatieSlotVoorNaam($locatie) === 'berging' && logistiekBeheertMagazijn()) {
         $onderweg = openOrderResterendPerEan();
-        $geweigerd = [];
+        $extra = [];
         foreach ($split['bekend'] as $item) {
             $ean = (string) $item['artikel']['ean'];
-            if (magazijnOnbeperkt($ean) && ($onderweg[$ean] ?? 0) <= 0) $geweigerd[$ean] = $item['artikel']['naam'];
+            if (magazijnOnbeperkt($ean) && ($onderweg[$ean] ?? 0) <= 0) $extra[$ean] = $item['artikel']['naam'];
         }
-        if ($geweigerd) {
-            return ['success' => false, 'error' => 'Niet geboekt: ' . implode(', ', $geweigerd)
-                . ' -- dit wordt in ' . $locatie . ' door Logistiek beheerd en staat niet bij jullie in bestelling. '
-                . 'Haal deze regel(s) weg en scan het product bij het bijvullen van de kamer.'];
+        if ($extra) {
+            $meldingen[] = 'Geboekt als extra voorraad in ' . $locatie . ': ' . implode(', ', $extra)
+                . '. Normaal beheert Logistiek dit product daar; er stond geen bestelling van jullie voor open.';
         }
     }
 
@@ -979,6 +1049,8 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         // naar een andere ruimte zijn omgeleid -- de frontend toont dit
         // als een informatieve melding na het indienen.
         'omgeleid' => $omgeleid,
+        // Informatieve meldingen, bijv. extra voorraad in een door Logistiek beheerd magazijn (v1.1.10).
+        'meldingen' => $meldingen,
     ];
 }
 
@@ -1291,7 +1363,7 @@ function ontkoppelEenmaligeBestellingItem(int $transactielogId, string $gebruike
     // gebruiker teniet kunnen doen.
     db()->prepare(
         "UPDATE eenmalige_bestellingen SET status = 'Ontvangen'
-         WHERE id = :id AND status IN ('Gebruikt', 'Retourneren')"
+         WHERE id = :id AND status IN ('Gebruikt', 'Retourneren', 'Op voorraad')"
     )->execute([':id' => (int) $item['eenmalige_bestelling_id']]);
 }
 
@@ -1525,7 +1597,7 @@ function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocat
  * Berging (zie de echte Ontvangst-boeking daarvandaan),
  * niet in de kliniekruimte die hier toevallig geselecteerd is.
  */
-function retournering(string $gs1RawBlock, string $vanLocatie, string $redenRetour, string $opmerking, ?string $gebruikerNaam = null, array $omschrijvingen = [], array $lotInvoer = []): array {
+function retournering(string $gs1RawBlock, string $vanLocatie, string $redenRetour, string $opmerking, ?string $gebruikerNaam = null, array $omschrijvingen = [], array $lotInvoer = [], ?array $alleenBestellingIds = null): array {
     $tijdstempel = date('Y-m-d H:i:s');
     $batchId = nieuweBatchId();
     $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
@@ -1601,7 +1673,7 @@ function retournering(string $gs1RawBlock, string $vanLocatie, string $redenReto
     // koppelScanAanEenmaligeBestellingItems() hierboven. $verwerkteItems
     // (i.p.v. $split['bekend']) draagt per regel het
     // bijbehorende transactielog_id mee.
-    koppelScanAanEenmaligeBestellingItems($verwerkteItems, 'retour', $gebruikerNaam);
+    koppelScanAanEenmaligeBestellingItems($verwerkteItems, 'retour', $gebruikerNaam, $alleenBestellingIds);
 
     return ['success' => true, 'verwerkt' => $verwerkt, 'fouten' => array_column($aangemaakt['nogOnbekend'], 'line'), 'omgeleid' => $omgeleid];
 }

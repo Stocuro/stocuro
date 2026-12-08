@@ -70,6 +70,13 @@ const SCANACCOUNT_SCHRIJF_ENDPOINTS = [
     'scan_ontvangst.php', 'scan_verbruik.php', 'verplaatsing.php', 'telling.php', 'inventarisatie.php', 'hertelling.php',
     // Bestellen: deze roepen pasVoorActie() aan.
     'bestelling.php', 'order_detail.php', 'eenmalige_bestelling.php',
+    // "Schap leeg" melden tijdens bijvullen (v1.1.10), zonder pas; de naam
+    // komt erbij bij het opslaan van de bijvullijst.
+    'schap_leeg.php',
+    // Retour van patiëntorders bij Verplaatsing & Retouren (v1.1.10), met pas.
+    'patientorder_retour.php',
+    // Patiëntorders ontvangen bij Goederenontvangst (v1.1.10), met pas.
+    'patientorder_ontvangst.php',
 ];
 
 function isScanaccount(?int $gebruikerId): bool {
@@ -309,9 +316,15 @@ function pasVoorActie(array &$user, array $body): void {
     $user['naam'] = $r['naam'];
 }
 
-/** Moet het patiëntnummer verborgen worden voor deze gebruiker (gedeeld scanaccount)? */
+/**
+ * Moet het patiëntnummer verborgen worden voor deze gebruiker?
+ * Sinds v1.1.10 niet meer voor het gedeelde Stocuro-account (besluit van de
+ * gebruiker, 2026-12-08: "hoeft onder het Stocuro-account niet verborgen te
+ * zijn, nergens niet"). Gasten zien het nog steeds niet; dat regelen de
+ * endpoints zelf met hun ROL_GAST-controle.
+ */
 function verbergPatientnummerVoor(array $user): bool {
-    return isScanaccount(isset($user['id']) ? (int) $user['id'] : null);
+    return false;
 }
 
 /** Alleen de pasregels eruit halen, zonder iets af te dwingen (bijv. voor het inventarisatie-voorbeeld). */

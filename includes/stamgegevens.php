@@ -75,7 +75,11 @@ function getNietGemigreerdeSpecialisten(): array {
 }
 
 function getProcedureTypen(): array {
-    return db()->query('SELECT id, naam, actief, laborant_toegestaan FROM procedure_typen ORDER BY naam')->fetchAll();
+    // 'catalogus': productlijnen voor patiëntgebonden bestellingen (v1.1.10, migratie 065).
+    $rijen = db()->query("SELECT p.id, p.naam, p.actief, p.laborant_toegestaan, GROUP_CONCAT(c.merk ORDER BY c.merk SEPARATOR '\n') AS catalogus
+                          FROM procedure_typen p LEFT JOIN procedure_catalogus c ON c.procedure_type_id = p.id GROUP BY p.id ORDER BY p.naam")->fetchAll();
+    foreach ($rijen as &$r) $r['catalogus'] = $r['catalogus'] !== null ? explode("\n", $r['catalogus']) : [];
+    return $rijen;
 }
 
 function addProcedureType(string $naam, ?string $gebruikerNaam = null): array {

@@ -583,6 +583,10 @@ const ARTIKEL_EAN_CASCADE_TABELLEN = [
     // 042_alternatieve_codes.sql) -- zelfde platte-EAN-waarde-opslag als
     // de andere tabellen hier, dus hoort in dezelfde cascade.
     'artikel_alternatieve_codes',
+    // Sinds v1.1.10 ook (stonden er ten onrechte niet bij, en werden bij een
+    // EAN-wijziging dus wees): controles, regels van patiëntgebonden
+    // bestellingen en GS1-correcties.
+    'controle_log', 'eenmalige_bestelling_items', 'gs1_correcties',
 ];
 
 /**

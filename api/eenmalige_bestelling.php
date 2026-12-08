@@ -49,6 +49,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/api_helpers.php';
 require_once __DIR__ . '/../includes/eenmalige_bestellingen.php';
+require_once __DIR__ . '/../includes/procedure_catalogus.php';
 
 $user = apiRequireLogin();
 // Patiëntnummer verbergen voor gast (demo) én voor het gedeelde
@@ -78,7 +79,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $bestaand = getEenmaligeBestellingDetail((int) ($body['id'] ?? 0));
         $body['patientnummer'] = (string) ($bestaand['patientnummer'] ?? '');
     }
-    if (($body['actie'] ?? '') === 'bewerken') {
+    $actie = (string) ($body['actie'] ?? '');
+    // Aanvragen met meerdere regels uit de procedurecatalogus (v1.1.10).
+    if ($actie === 'aanvraag_ontvangst') {
+        apiTry(fn() => verwerkAanvraagOntvangst((string) ($body['aanvraag_id'] ?? ''), (string) ($body['gs1_raw'] ?? ''), $user['naam']));
+    } elseif ($actie === 'aanvraag_regels') { // producten uit de catalogus bij een bestaande bestelling
+        apiTry(fn() => voegCatalogusRegelsToe((int) ($body['id'] ?? 0), (array) ($body['regels'] ?? []), !empty($body['vervang']), (string) ($body['procedure'] ?? ''), $user['naam']));
+    } elseif ($actie === 'aanvraag_bewerken') { // hele patiëntorder bewerken (v1.1.10)
+        $pn = $body['patientnummer'] ?? null;
+        if ($pn !== null && str_starts_with(trim((string) $pn), PATIENTNUMMER_MASKER)) $body['patientnummer'] = null; // gemaskeerd: niet wijzigen
+        apiTry(fn() => updateEenmaligeAanvraag((string) ($body['aanvraag_id'] ?? ''), $body + ['patientnummer' => null], $user['naam']));
+    } elseif ($actie === 'aanvraag_besteld') {
+        apiTry(fn() => markeerAanvraagBesteld((string) ($body['aanvraag_id'] ?? ''), isset($body['ids']) ? (array) $body['ids'] : null, !isset($body['besteld']) || !empty($body['besteld']), $user['naam']));
+    } elseif (isset($body['regels']) && is_array($body['regels'])) {
+        apiTry(fn() => addEenmaligeAanvraag($body, $user['naam']));
+    } elseif ($actie === 'bewerken') {
         apiTry(fn() => updateEenmaligeBestelling((int) ($body['id'] ?? 0), $body, $user['naam']));
     } else {
         apiTry(fn() => addEenmaligeBestelling($body, $user['naam']));
@@ -96,6 +111,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // zinvol. apiRequireScherm() hieronder is de enige poort.
         apiRequireScherm('mijn-bestellingen');
         apiTry(fn() => getEigenEenmaligeBestellingen($user['naam']));
+    } elseif (isset($_GET['catalogus'])) {
+        apiRequireScherm('eenmalige-bestelling');
+        apiTry(fn() => getProcedureCatalogus((string) $_GET['catalogus']));
+    } elseif (isset($_GET['aanvraag'])) {
+        apiRequireScherm('eenmalige-bestelling');
+        apiTry(function () use ($isGast) {
+            $a = getEenmaligeAanvraag((string) $_GET['aanvraag']);
+            return ($isGast && !isset($a['error'])) ? maskeerPatientnummer($a) : $a;
+        });
     } elseif (isset($_GET['id'])) {
         apiRequireScherm('eenmalige-bestelling');
         apiTry(function () use ($isGast) {

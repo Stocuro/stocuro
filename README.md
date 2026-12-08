@@ -60,6 +60,82 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.10 — Merge products; one description per new barcode.** A new,
+  unknown barcode gets its own temporary product while scanning. If it turns
+  out to be a product that already exists, merge it ("Belongs to existing
+  product" in Unknown products, or "Merge with existing product" on the edit
+  screen): bookings, stock, lots, orders, checks and GS1 corrections move to
+  the existing product, the barcode becomes an alternative barcode there
+  (next scans book straight onto it), places and fields move only where the
+  existing product has none, and the temporary product is removed. A preview
+  shows exactly what happens; a backup is made first and everything happens
+  in one transaction. When several scans of the same unknown product come in
+  (e.g. 10 at goods receipt, each with its own lot), you now fill in the
+  description once instead of once per scan. Changing an EAN now also carries
+  checks, patient-specific order lines and GS1 corrections along. Unknown
+  products that are simply wrong (e.g. a mis-scanned label) can be deleted
+  from Unknown products together with all their scan data (bookings with
+  their edit history, places, checks, orders, barcodes, reports), after a
+  preview and with a backup first; only products still open there can be
+  deleted this way. Goods receipt into a warehouse managed by Logistics no
+  longer refuses an Automatic product that is not on order with the team: it
+  is booked as extra warehouse stock with a notice. Refill: "Shelf empty"
+  button per pick-list line when the warehouse does not have the product; it
+  disappears from the list for the rest of the day (undo is possible) and
+  comes back the next day showing how many days it has not been available.
+  The period closes by itself when the product is refilled from or received
+  into the warehouse again. The product page shows the current status, the
+  history of these periods with who reported it when, and the total over the
+  last 12 months (migrations 063, 064). On the shared scan account the
+  button needs no badge: the report gets the name of whoever saves the
+  refill list in the same round (within the hour). Products can be created
+  from a catalogue before their barcode is known, with a temporary EAN
+  ("TIJD" + catalogue number); the first scan whose GS1 barcode carries that
+  catalogue number (AI 240, as GORE does) gives the product its real
+  barcode automatically, including all references. The preview never
+  changes anything. Product line size table prefers diameter x length.
+  Patient-specific orders per procedure (migration 065): each procedure can
+  have a product catalogue (product lines, set in Master data), e.g. EVAR
+  Gore = EXCLUDER, DRYSEAL, MOB and EVAR ALTO = ALTO. Choosing that
+  procedure shows the catalogue per component in build-up order (main
+  body, legs/limbs, extenders, sheaths, balloon, accessories) with search,
+  stock and a quantity per product; one request can hold several products.
+  The request page shows ordered/received per line and whether the order is
+  complete, copies the lines for OBZ, lets you tick lines as ordered, and
+  receives by scanning: each scan goes to the line with the same product
+  (also via the catalogue number for products whose barcode was not known
+  yet); a product not in the order is not booked. Catalogues imported: GORE
+  EXCLUDER Conformable/EXCLUDER legs/DRYSEAL Flex/MOB (59) and Endologix
+  ALTO with Ovation iX limbs and extensions, CustomSeal kit, Autoinjector
+  (49); new location EVAR Kar. The edit page of an existing patient-specific
+  order has a "Choose the supplier products" block: pick a catalogue (the
+  order's procedure, or guessed from the description, e.g. "Gore") and the
+  exact products; they become lines of the order, optionally replacing a
+  free-text line that has nothing received yet. Orders overview: the lines
+  of a patient-specific order are grouped under one header (patient,
+  procedure, specialist, date, number of products, statuses, Open order),
+  also when products were added later: one row per patient order (patient,
+  procedure, specialist, date, products, statuses, catalogue numbers);
+  clicking it opens the order page. A whole patient order can be edited from its page: details for all
+  lines, quantities (not below what was received), removing lines with
+  nothing received, and adding catalogue products, in one transaction.
+  On the order page, product names open the product page; products in an
+  open patient-specific order show as "On order" everywhere, and the product
+  page lists its patient-specific orders. Returns of patient orders
+  (Transfer & Returns, migration 066): in Return mode a block lists patient
+  orders with items still present; choosing one shows per item and lot
+  whether it was used (with date and specialist from Usage), returned or
+  is still present; scanning returns only items of THAT order (never an item
+  with the same lot from another order; anything else is refused and
+  nothing is booked); "Keep the rest as stock" closes the order (status
+  "In stock"). Goods receipt has a "Patient-specific order" block with the
+  orders that still expect items; choosing one shows ordered/received per
+  line and sends what you scan to that order (all or nothing), booked on the
+  location chosen there (e.g. EVAR Kar) instead of always the warehouse;
+  also works for older single orders with a free-text description. The
+  patient number is no longer hidden for the shared Stocuro (scan) account
+  (still hidden for guests); the product page shows it with its
+  patient-specific orders.
 - **v1.1.9 — Scan account: name instead of badge; Refill shows what is on order; patient-specific orders.** When the shared scan
   account asks for the staff badge and the badge is not at hand, you can type
   your name instead and pick it from the list (active colleagues with a

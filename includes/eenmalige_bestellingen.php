@@ -209,7 +209,7 @@ function herbereekenEenmaligeBestellingRollup(int $bestellingId): void {
  *
  * @return array{success:true, toegevoegd:int}|array{success:false, onbekend:true, onbekendeRegels:array, verwerkt:0}
  */
-function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBlock, array $omschrijvingen, ?string $gebruikerNaam = null): array {
+function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBlock, array $omschrijvingen, ?string $gebruikerNaam = null, ?string $locatie = null): array {
     $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
     $split = splitsBekendOnbekend($lines);
 
@@ -226,7 +226,8 @@ function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBl
 
     $tijdstempel = date('Y-m-d H:i:s');
     $batchId = nieuweBatchId();
-    $bergingNaam = locatieNaamVoorSlot('berging') ?? 'Berging';
+    // v1.1.10: bij Goederenontvangst de daar gekozen locatie (bijv. de EVAR Kar), anders het magazijn.
+    $bergingNaam = ($locatie !== null && trim($locatie) !== '') ? $locatie : (locatieNaamVoorSlot('berging') ?? 'Berging');
 
     foreach ($split['bekend'] as $item) {
         $parsed = $item['parsed'];
@@ -393,11 +394,14 @@ function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): arr
     // valt dit terug op de handmatig aangevraagde hoeveelheid.
     $hoeveelheid = $gs1['aantal'] !== null ? $gs1['aantal'] : max(1, (int) ($data['hoeveelheid'] ?? 1));
 
+    // aanvraag_id/aantal_aangevraagd (v1.1.10): regels van één aanvraag met
+    // meerdere producten, zie includes/procedure_catalogus.php.
     db()->prepare(
         'INSERT INTO eenmalige_bestellingen
-            (tijdstempel, patientnummer, artikelomschrijving, ean, lot, vervaldatum, hoeveelheid, procedure_type, specialist, besteller, opmerking, status)
-         VALUES (NOW(), :patientnummer, :omschrijving, :ean, :lot, :vervaldatum, :hoeveelheid, :procedure, :specialist, :besteller, :opmerking, \'Aangevraagd\')'
+            (aanvraag_id, tijdstempel, patientnummer, artikelomschrijving, ean, lot, vervaldatum, hoeveelheid, aantal_aangevraagd, procedure_type, specialist, besteller, opmerking, status)
+         VALUES (:aanvraag, NOW(), :patientnummer, :omschrijving, :ean, :lot, :vervaldatum, :hoeveelheid, :aangevraagd, :procedure, :specialist, :besteller, :opmerking, \'Aangevraagd\')'
     )->execute([
+        ':aanvraag' => $data['aanvraag_id'] ?? null, ':aangevraagd' => isset($data['aantal_aangevraagd']) ? (int) $data['aantal_aangevraagd'] : null,
         ':patientnummer' => $patientnummer, ':omschrijving' => $omschrijving,
         ':ean' => $gs1['ean'], ':lot' => $gs1['lot'], ':vervaldatum' => $gs1['vervaldatum'],
         ':hoeveelheid' => $hoeveelheid,
@@ -436,6 +440,7 @@ function eenmaligeBestellingNaarArray(array $r): array {
         'hoeveelheid' => (int) $r['hoeveelheid'],
         'procedure' => $r['procedure_type'], 'specialist' => $r['specialist'],
         'besteller' => $r['besteller'], 'opmerking' => $r['opmerking'], 'status' => $r['status'],
+        'aanvraagId' => $r['aanvraag_id'] ?? null,
     ];
 }
 
@@ -503,8 +508,8 @@ function getEenmaligeBestellingDetail(int $id): array {
  * Afgerond); 'Retourneren' = het artikel is NIET gebruikt
  * en gaat terug (ook afgerond, alleen niet als verbruik).
  */
-const EENMALIGE_BESTELLING_AFGEROND = ['Gebruikt', 'Retourneren'];
-const EENMALIGE_BESTELLING_STATUSSEN = ['Aangevraagd', 'Besteld', 'Ontvangen', 'Gebruikt', 'Retourneren'];
+const EENMALIGE_BESTELLING_AFGEROND = ['Gebruikt', 'Retourneren', 'Op voorraad'];
+const EENMALIGE_BESTELLING_STATUSSEN = ['Aangevraagd', 'Besteld', 'Ontvangen', 'Gebruikt', 'Retourneren', 'Op voorraad'];
 
 /**
  * Volledige bewerking (niet alleen de status, maar

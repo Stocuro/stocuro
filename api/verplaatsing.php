@@ -29,6 +29,7 @@ if (trim($gs1Raw) === '') {
 }
 
 // Personeelspas (verplicht op het gedeelde scanaccount), zie includes/scanaccount.php.
+$accountNaam = (string) $user['naam']; // vóór de pas: op het scanaccount is dit het account
 $gs1Raw = pasScanrondeToe($user, (string) $gs1Raw, $body);
 
 if ($actie === 'verplaatsen') {
@@ -38,7 +39,16 @@ if ($actie === 'verplaatsen') {
         http_response_code(400);
         jsonResponse(['error' => 'Van- en naar-locatie zijn verplicht']);
     }
-    apiTry(fn() => verplaatsing($gs1Raw, $van, $naar, $body['reden'] ?? '', $body['opmerking'] ?? '', $user['naam'], $body['omschrijvingen'] ?? [], $body['lot_invoer'] ?? []));
+    apiTry(function () use ($gs1Raw, $van, $naar, $body, $user, $accountNaam) {
+        $r = verplaatsing($gs1Raw, $van, $naar, $body['reden'] ?? '', $body['opmerking'] ?? '', $user['naam'], $body['omschrijvingen'] ?? [], $body['lot_invoer'] ?? []);
+        // Bijvullen (v1.1.10): "Schap leeg"-meldingen van deze ronde op naam
+        // zetten van wie de lijst opslaat (scanaccount meldt zonder pas).
+        if (!empty($r['success']) && !empty($body['schap_leeg_eans']) && is_array($body['schap_leeg_eans'])) {
+            require_once __DIR__ . '/../includes/schap_leeg.php';
+            schapLeegNaamToekennen($body['schap_leeg_eans'], (string) $van, (string) $user['naam'], $accountNaam);
+        }
+        return $r;
+    });
 } elseif ($actie === 'retourneren') {
     $van = $body['van_locatie'] ?? '';
     if ($van === '') {

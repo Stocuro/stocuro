@@ -76,6 +76,13 @@ function openOrderStatusMap(): array {
             $map[$r['ean']] = $status;
         }
     }
+    // v1.1.10: ook producten in een open patiëntgebonden bestelling staan
+    // "in bestelling" (productoverzicht, productpagina, voorraadlijsten).
+    try {
+        foreach (db()->query("SELECT DISTINCT ean FROM eenmalige_bestellingen WHERE ean IS NOT NULL AND status IN ('Aangevraagd', 'Besteld')")->fetchAll(PDO::FETCH_COLUMN) as $ean) {
+            $map[$ean] ??= 'In bestelling';
+        }
+    } catch (Throwable $e) { /* tabel nog niet gemigreerd */ }
     return $map;
 }
 
