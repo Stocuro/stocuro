@@ -60,6 +60,57 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.11 — Choose the cabinet when moving stock.** Under Transfer &
+  Returns you can choose a cabinet for both From and To, or "no cabinet yet
+  (assign later)". Moving between cabinets within the same room or cart is
+  now possible too. With "The place moves along", the chosen cabinet becomes
+  the product's fixed place, and a cabinet it came from that is now empty is
+  dropped for that product, with its min/max moving along. The Noodset only
+  moves along when it is chosen as the From cabinet; the Warehouse never
+  does. This is meant for closing the Container.
+- **v1.1.11 — Shared Stocuro account sees more.** Read-only: stock
+  overview, warehouse, expiry dates, lot tracking, expiry focus,
+  availability, action centre, write-offs, usage, trends, leaderboard, news, team, contacts and
+  manufacturers, plus the Tasks (AL) tab. Remarks on a product can be placed
+  and handled from the shared account: Stocuro asks for the staff card or a
+  name, and the remark is saved in that person's name.
+- **v1.1.11 — Patient-order return without choosing a location.** A
+  return for a chosen patient order is always booked from the location
+  where the order was received (usually the Warehouse); the form shows that
+  location instead of the From choice.
+- **v1.1.11 — product line page counts patient-specific orders.** The
+  "on order" key figure and the per-product count now include what is still
+  expected in open patient-specific orders, and the Orders list shows those
+  lines (procedure, specialist, patient, Open order). New category
+  Thrombectomy for the AngioJet sets (data, not code).
+- **v1.1.11 — Locations follow along with new products.** Giving a
+  product a cabinet at a location where it had stock "without cabinet"
+  (e.g. created during a scan, or booked where it did not lie) now moves that
+  stock into the cabinet instead of leaving it behind. Stocktake: after a
+  round, "Continue in <cabinet> (add to)" keeps the same location and
+  cabinet, so you no longer pick the cabinet again each round (and by
+  mistake a similar-looking one).
+- **v1.1.11 — Remarks on a product, as tasks for the attention lab
+  technician (AL).** On the product page anyone with their own account can
+  place a remark (about min/max, name/description, cabinet/location or
+  other). Open remarks show on the new tab Tasks (AL) (screen `taken-al`,
+  assign it to a group such as "Attention lab technician"); handle a remark
+  with a short reply, which stays visible on the product page. Remarks move
+  along when a product is merged or gets another barcode. Migration 067.
+- **v1.1.11 — Stock by location, clearer.** On the product page each
+  location is its own block with a fixed colour per location, the cabinets
+  indented below it and white space between locations.
+- **v1.1.11 — Save/Cancel always visible.** On long edit forms (product,
+  manufacturer, order, patient-specific order, patient order) the Save/Cancel
+  bar stays at the bottom of the screen, so no more scrolling down to save.
+- **v1.1.11 — patient orders: one line per product, tidy overview.** When
+  different products are scanned onto one free-text patient order (e.g. a
+  whole EVAR set on "Gore"), the order is split into one line per product
+  with exactly what was scanned, instead of looking like "10× the first
+  product". Orders and the patient-order overview ("View overview") show one
+  clickable card per patient order: procedure and specialist, patient,
+  date, requested by, contents by catalogue number, products and pieces,
+  status, "View order".
 - **v1.1.10 — Merge products; one description per new barcode.** A new,
   unknown barcode gets its own temporary product while scanning. If it turns
   out to be a product that already exists, merge it ("Belongs to existing

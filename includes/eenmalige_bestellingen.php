@@ -267,8 +267,72 @@ function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBl
     loggeOnbekendeScans($split['onbekend'], $omschrijvingen, null, 'Patiëntgebonden bestelling', $gebruikerNaam);
 
     herbereekenEenmaligeBestellingRollup($bestellingId);
+    splitsGemengdeEenmaligeBestelling($bestellingId, $gebruikerNaam);
 
     return ['success' => true, 'toegevoegd' => count($split['bekend']) + count($split['onbekend'])];
+}
+
+/**
+ * Eén bestelregel waarop verschillende producten zijn gescand (een losse
+ * bestelling met vrije tekst, bijv. "Gore", die als hele set binnenkomt)
+ * wordt opgesplitst: één regel per product binnen dezelfde patiëntorder
+ * (aanvraag_id). Anders lijkt het alsof er 10× hetzelfde product besteld is
+ * (de rollup zet ean = het eerste gescande product, hoeveelheid = alle items).
+ * Elke nieuwe regel krijgt de items van zijn product en als aantal precies
+ * wat er gescand is. Onbekende items blijven op de oorspronkelijke regel.
+ * Geeft het aantal nieuwe regels terug (0 = niets te splitsen).
+ */
+function splitsGemengdeEenmaligeBestelling(int $bestellingId, ?string $door = null): int {
+    $pdo = db();
+    $st = $pdo->prepare('SELECT * FROM eenmalige_bestellingen WHERE id = ?');
+    $st->execute([$bestellingId]);
+    $rij = $st->fetch();
+    if (!$rij) return 0;
+    $perEan = [];
+    foreach (getEenmaligeBestellingItems($bestellingId) as $item) {
+        if (!$item['onbekend']) $perEan[(string) $item['ean']][] = (int) $item['id'];
+    }
+    if (count($perEan) < 2) return 0;
+    $hoofdEan = isset($perEan[(string) $rij['ean']]) ? (string) $rij['ean'] : (string) array_key_first($perEan);
+    $aanvraagId = $rij['aanvraag_id'] ?: bin2hex(random_bytes(16));
+    // Wat gescand is, is binnen.
+    $status = in_array($rij['status'], ['Aangevraagd', 'Besteld'], true) ? 'Ontvangen' : $rij['status'];
+
+    $eigenTransactie = !$pdo->inTransaction();
+    if ($eigenTransactie) $pdo->beginTransaction();
+    try {
+        $artikel = $pdo->prepare('SELECT productnaam, artikelref FROM artikelen WHERE ean = ?');
+        $omschrijving = function (string $ean) use ($artikel): string {
+            $artikel->execute([$ean]);
+            $a = $artikel->fetch();
+            return $a ? $a['productnaam'] . ($a['artikelref'] ? ' (' . $a['artikelref'] . ')' : '') : $ean;
+        };
+        $insert = $pdo->prepare('INSERT INTO eenmalige_bestellingen
+                (aanvraag_id, tijdstempel, patientnummer, artikelomschrijving, ean, hoeveelheid, aantal_aangevraagd, procedure_type, specialist, besteller, opmerking, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $samenvatting = [];
+        foreach ($perEan as $ean => $itemIds) {
+            if ($ean === $hoofdEan) continue;
+            $n = count($itemIds);
+            $insert->execute([$aanvraagId, $rij['tijdstempel'], $rij['patientnummer'], $omschrijving($ean), $ean, $n, $n,
+                $rij['procedure_type'], $rij['specialist'], $rij['besteller'], $rij['opmerking'], $status]);
+            $nieuwId = (int) $pdo->lastInsertId();
+            $pdo->prepare('UPDATE eenmalige_bestelling_items SET eenmalige_bestelling_id = ? WHERE id IN (' . implode(',', array_fill(0, $n, '?')) . ')')
+                ->execute(array_merge([$nieuwId], $itemIds));
+            herbereekenEenmaligeBestellingRollup($nieuwId);
+            $samenvatting[] = "{$n}× $ean";
+        }
+        $pdo->prepare('UPDATE eenmalige_bestellingen SET aanvraag_id = ?, ean = ?, aantal_aangevraagd = ?, artikelomschrijving = ?, status = ? WHERE id = ?')
+            ->execute([$aanvraagId, $hoofdEan, count($perEan[$hoofdEan]), $omschrijving($hoofdEan), $status, $bestellingId]);
+        herbereekenEenmaligeBestellingRollup($bestellingId);
+        if ($eigenTransactie) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($eigenTransactie && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    logAudit($door ?? 'systeem', 'patientorder_gesplitst', 'eenmalige_bestelling', (string) $bestellingId,
+        "'{$rij['artikelomschrijving']}' opgesplitst per product: " . implode(', ', $samenvatting));
+    return count($samenvatting);
 }
 
 /**
@@ -452,7 +516,9 @@ function getEenmaligeBestellingen(): array {
         'SELECT * FROM eenmalige_bestellingen ORDER BY tijdstempel DESC LIMIT 200'
     )->fetchAll();
 
-    return array_map('eenmaligeBestellingNaarArray', $rows);
+    // Catalogusnummer erbij: het overzicht toont per patiëntorder de inhoud.
+    return array_map(fn($r) => eenmaligeBestellingNaarArray($r)
+        + ['artikelref' => ($r['ean'] ?? null) ? (artikelrefMap()[(string) $r['ean']] ?? '') : ''], $rows);
 }
 
 /**

@@ -7,6 +7,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/api_helpers.php';
 require_once __DIR__ . '/../includes/productlijn.php';
 
-apiRequireLogin();
+$user = apiRequireLogin();
 apiRequireScherm('product-search');
-apiTry(fn() => getProductlijnDetail((string) ($_GET['merk'] ?? '')));
+// Patiëntnummer alleen verbergen voor gasten (v1.1.10).
+apiTry(fn() => getProductlijnDetail((string) ($_GET['merk'] ?? ''), ($user['rol'] ?? '') === ROL_GAST));

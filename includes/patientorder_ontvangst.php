@@ -84,6 +84,14 @@ function verwerkPatientorderOntvangst(string $sleutel, string $gs1RawBlock, stri
     $pdo->prepare('UPDATE eenmalige_bestellingen SET aantal_aangevraagd = COALESCE(aantal_aangevraagd, hoeveelheid) WHERE id = ?')->execute([$regel['id']]);
     $r = verwerkEenmaligeBestellingGs1Regels($regel['id'], implode("\n", $lines), [], $door, $locatie);
     if (empty($r['success'])) return $r;
+    // Verschillende producten gescand: de regel is opgesplitst en nu een aanvraag.
+    $st = $pdo->prepare('SELECT aanvraag_id FROM eenmalige_bestellingen WHERE id = ?');
+    $st->execute([$regel['id']]);
+    $nieuweAanvraag = $st->fetchColumn();
+    if ($nieuweAanvraag) {
+        logAudit($door, 'patientorder_ontvangen', 'eenmalige_bestelling', (string) $regel['id'], count($lines) . " stuk(s) ontvangen in $locatie");
+        return ['success' => true, 'verwerkt' => count($lines), 'detail' => getEenmaligeAanvraag((string) $nieuweAanvraag) + ['sleutel' => (string) $nieuweAanvraag]];
+    }
     $na = getPatientorderOntvangstDetail($sleutel);
     if ($na['regels'][0]['compleet']) {
         $pdo->prepare("UPDATE eenmalige_bestellingen SET status = 'Ontvangen' WHERE id = ? AND status IN ('Aangevraagd', 'Besteld')")->execute([$regel['id']]);

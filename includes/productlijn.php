@@ -15,7 +15,7 @@ require_once __DIR__ . '/plekken.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/locaties.php';
 
-function getProductlijnDetail(string $merk): array {
+function getProductlijnDetail(string $merk, bool $verbergPatient = false): array {
     $merk = trim($merk);
     if ($merk === '') return ['error' => 'Geen merk opgegeven'];
     $pdo = db();
@@ -56,6 +56,12 @@ function getProductlijnDetail(string $merk): array {
 
     // Open bestellingen per product.
     $nogBesteld = openOrderResterendPerEan();
+    // v1.1.10: ook wat in een open patiëntgebonden bestelling nog binnen moet komen.
+    $pst = $pdo->prepare("SELECT e.ean, SUM(GREATEST(COALESCE(e.aantal_aangevraagd, e.hoeveelheid)
+                                   - (SELECT COUNT(*) FROM eenmalige_bestelling_items i WHERE i.eenmalige_bestelling_id = e.id AND i.onbekend = 0), 0)) AS n
+                          FROM eenmalige_bestellingen e WHERE e.ean IN ($in) AND e.status IN ('Aangevraagd', 'Besteld', 'Ontvangen') GROUP BY e.ean");
+    $pst->execute($eans);
+    foreach ($pst->fetchAll() as $r) $nogBesteld[$r['ean']] = ($nogBesteld[$r['ean']] ?? 0) + (int) $r['n'];
 
     // Producten.
     $producten = [];
@@ -184,8 +190,21 @@ function getProductlijnDetail(string $merk): array {
     $transacties = array_map(fn($r) => $r + ['naam' => $naamPerEan[$r['ean']] ?? $r['ean']], $st->fetchAll());
     $st = $pdo->prepare("SELECT id, tijdstempel, ean, hoeveelheid_besteld, hoeveelheid_ontvangen, besteller FROM orders WHERE ean IN ($in) ORDER BY tijdstempel DESC LIMIT 30");
     $st->execute($eans);
-    $bestellingen = array_map(fn($r) => $r + ['naam' => $naamPerEan[$r['ean']] ?? $r['ean'],
+    $bestellingen = array_map(fn($r) => $r + ['naam' => $naamPerEan[$r['ean']] ?? $r['ean'], 'soort' => 'order',
         'status' => orderStatus((int) $r['hoeveelheid_besteld'], (int) $r['hoeveelheid_ontvangen'])], $st->fetchAll());
+    // Patiëntgebonden bestellingen van deze lijn (v1.1.10).
+    $st = $pdo->prepare("SELECT e.id, e.aanvraag_id, e.tijdstempel, e.ean, e.besteller, e.status, e.procedure_type, e.specialist, e.patientnummer,
+                                COALESCE(e.aantal_aangevraagd, e.hoeveelheid) AS hoeveelheid_besteld,
+                                (SELECT COUNT(*) FROM eenmalige_bestelling_items i WHERE i.eenmalige_bestelling_id = e.id AND i.onbekend = 0) AS hoeveelheid_ontvangen
+                         FROM eenmalige_bestellingen e WHERE e.ean IN ($in) ORDER BY e.tijdstempel DESC LIMIT 30");
+    $st->execute($eans);
+    foreach ($st->fetchAll() as $r) {
+        // Let op: array_merge (niet +), anders blijft het echte patiëntnummer staan.
+        $bestellingen[] = array_merge($r, ['naam' => $naamPerEan[$r['ean']] ?? $r['ean'], 'soort' => 'patient',
+            'patientnummer' => $verbergPatient ? '••••' : $r['patientnummer']]);
+    }
+    usort($bestellingen, fn($x, $y) => strcmp((string) $y['tijdstempel'], (string) $x['tijdstempel']));
+    $bestellingen = array_slice($bestellingen, 0, 40);
 
     // Producent(en) van de lijn.
     $producenten = array_values(array_unique(array_filter(array_map(fn($a) => (string) ($a['producent'] ?? ''), $artikelen))));

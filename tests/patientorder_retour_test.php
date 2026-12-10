@@ -59,6 +59,18 @@ check('status: trunk "Op voorraad", legs "Retourneren"', $sA === 'Op voorraad' &
 check('order 1 staat niet meer in de retourlijst; order 2 wel', !in_array($o1, array_column(getPatientordersVoorRetour(), 'sleutel'), true) && in_array($r2['aanvraag_id'], array_column(getPatientordersVoorRetour(), 'sleutel'), true));
 check('gesloten order telt niet meer als open bestelling', !in_array($sA, ['Aangevraagd', 'Besteld', 'Ontvangen'], true) && in_array('Op voorraad', EENMALIGE_BESTELLING_AFGEROND, true));
 
+// v1.1.11: retour gaat altijd vanaf de locatie waar de order is ontvangen,
+// ook als er in het formulier iets anders gekozen stond.
+$kar = (string) $pdo->query("SELECT naam FROM locaties WHERE sleutel = 'extra_1'")->fetchColumn();
+if ($kar !== '') {
+    $r3 = addEenmaligeAanvraag(['patientnummer' => 'TEST-RETOUR-3', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $B, 'aantal' => 1]]], 'test');
+    verwerkAanvraagOntvangst($r3['aanvraag_id'], $scan($B, 'LB9'), 'test', $kar);
+    check("detail kent de ontvangstlocatie ($kar)", getPatientorderRetourDetail($r3['aanvraag_id'])['locatie'] === $kar);
+    $r = verwerkPatientorderRetour($r3['aanvraag_id'], $scan($B, 'LB9'), $mag, '', '', 'test'); // verkeerde locatie meegegeven
+    $loc = $pdo->query("SELECT locatie FROM transactielog WHERE ean = '$B' AND lot = 'LB9' AND transactietype = 'Retournering' ORDER BY id DESC LIMIT 1")->fetchColumn();
+    check("retour geboekt vanaf $kar, niet vanaf de gekozen locatie", !empty($r['success']) && $loc === $kar);
+}
+
 $opruimen();
 echo $fout ? "\n$fout FOUT(EN)\n" : "\nAlles goed\n";
 exit($fout ? 1 : 0);

@@ -621,6 +621,14 @@ table.tr-compact td { font-variant-numeric: tabular-nums; }
 .van-naar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.75rem; align-items: center; }
 .van-naar label { display: block; font-weight: 600; font-size: 13px; color: #555; margin-bottom: 0.35rem; }
 .van-naar-pijl { font-size: 28px; color: #667eea; }
+/* Kastkeuze bij verplaatsen (v1.1.11) */
+.van-naar { align-items: start; }
+.van-naar-pijl { align-self: center; }
+.vp-kast { margin-top: 0.6rem; padding: 0.6rem 0.7rem; background: #f5f6fe; border: 1px solid #dfe3fb; border-radius: 10px; }
+.vp-kast select { width: 100%; font-size: 15px; padding: 0.45rem; border-radius: 8px; border: 1px solid #c9cff5; background: #fff; }
+.van-naar .vp-plekmee { display: flex; gap: 0.45rem; align-items: flex-start; margin: 0.55rem 0 0; font-weight: 500; color: #333; cursor: pointer; }
+.vp-plekmee input { margin-top: 0.2rem; }
+.vp-plekmee-uitleg { margin: 0.3rem 0 0; }
 @media (max-width: 760px) { .van-naar { grid-template-columns: 1fr; } .van-naar-pijl { transform: rotate(90deg); justify-self: center; } }
 
 /* Startscherm (v1.0.81) */
@@ -1096,13 +1104,25 @@ table.ea-tabel tr.ea-klaar td { background: #f3fbf6; }
 
 /* Bestellingen: patiëntgebonden regels per patiëntorder (v1.1.10) */
 tr.bs-pkop td { background: #eef0fc; border-top: 2px solid #c9cff5; padding: 0.55rem 0.8rem; }
-.bs-pkop-inhoud { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; font-size: 14px; }
+.bs-pkop-raster { display: grid; grid-template-columns: 290px minmax(0, 1fr) 380px; gap: 0.3rem 1.2rem; align-items: center; font-size: 14px; }
+.bs-pkop-hoofd { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 .bs-pkop-titel { font-weight: 700; color: #3b4bb0; }
+.bs-pkop-meta { font-size: 12px; color: #4a4f66; }
+.bs-pkop-refs { font-size: 12px; color: #6b7088; font-family: ui-monospace, monospace; line-height: 1.45; }
+.bs-pkop-rechts { display: flex; align-items: center; justify-content: flex-end; gap: 0.7rem; }
+.bs-pkop-info { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.3rem 0.6rem; }
+.bs-pkop-aantal { font-size: 12px; color: #4a4f66; white-space: nowrap; }
+.bs-pkop-oud { font-size: 12px; color: #b91c1c; white-space: nowrap; }
 .bs-pkop-status { display: inline-flex; gap: 0.3rem; align-items: center; flex-wrap: wrap; font-size: 12px; }
-.bs-pkop-inhoud .action-btn { margin-left: auto; }
+.bs-pkop-rechts .action-btn { white-space: nowrap; }
 tr.bs-pkop { cursor: pointer; }
 tr.bs-pkop:hover td { background: #e4e8fb; }
-.bs-pkop-refs { font-size: 12px; color: #6b7088; font-family: ui-monospace, monospace; }
+table.bs-pkop-tabel { border-collapse: separate; border-spacing: 0 0.45rem; }
+table.bs-pkop-tabel tr.bs-pkop td { border: 1px solid #c9cff5; border-radius: 8px; }
+@media (max-width: 1000px) {
+  .bs-pkop-raster { grid-template-columns: 1fr; }
+  .bs-pkop-rechts, .bs-pkop-info { justify-content: flex-start; }
+}
 tr.eab-doorgestreept td { text-decoration: line-through; color: #9ca3af; }
 
 /* Retour van een patiëntorder (v1.1.10) */
@@ -1121,3 +1141,52 @@ table.po-items tr.po-verbruikt td, table.po-items tr.po-voorraad td { color: #9c
 table.po-items tr.po-retour td { color: #6b7088; }
 table.po-items tr.po-aanwezig td:last-child .po-status { color: #137a3d; font-weight: 600; }
 .po-acties { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.pl-po-link { cursor: pointer; color: #3b4bb0; font-weight: 600; text-decoration: underline; }
+
+/* Opslaan/Annuleren altijd zichtbaar onderin bij lange bewerkformulieren (v1.1.11).
+   Sticky binnen .app-main (de scrollcontainer); de negatieve marges laten de
+   balk de volle breedte van #content (padding 2rem) vullen. */
+.edit-actions.edit-actions-vast { position: sticky; bottom: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  margin: 1.5rem -2rem -2rem; padding: 0.8rem 2rem; background: #fff; border-top: 1px solid #e3e6f2;
+  box-shadow: 0 -4px 14px rgba(20,25,60,0.07); border-radius: 0 0 8px 8px; }
+.edit-actions.edit-actions-vast button { margin-right: 0; }
+/* Staat er nog inhoud onder de balk (bijv. transacties bij een order), dan niet tegen de onderrand trekken. */
+.edit-actions.edit-actions-vast:not(:last-child) { margin-bottom: 1.5rem; border-radius: 8px; }
+
+/* Opmerkingen bij producten (v1.1.11) */
+.opm-blok-product { border: 1px solid #e3e6f2; border-radius: 10px; padding: 0.8rem 1rem; margin: 0.5rem 0 1.2rem; background: #fbfbfe; }
+.opm-blok-kop { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.opm-formulier { margin-top: 0.7rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.opm-formulier textarea { width: 100%; box-sizing: border-box; }
+.opm-soorten { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.opm-formulier-knoppen { display: flex; gap: 0.5rem; }
+.opm-lijst { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.7rem; }
+.opm-leeg { margin: 0.5rem 0 0; font-size: 13px; }
+.opm-opm { background: white; border: 1px solid #e6e8f2; border-left: 4px solid #c9cdd9; border-radius: 8px; padding: 0.5rem 0.7rem; }
+.opm-opm.open { border-left-color: #f0a020; }
+.opm-opm-kop { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; font-size: 12px; }
+.opm-opm-wie { color: #4a4f66; }
+.opm-opm-tekst { margin-top: 0.3rem; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.opm-opm-reactie { margin-top: 0.3rem; font-size: 13px; color: #137a3d; }
+.opm-soort { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 600; background: #eef0fc; color: #3b4bb0; }
+.opm-soort-minmax { background: #e7f5ec; color: #137a3d; }
+.opm-soort-naam { background: #fdf0e1; color: #a35a00; }
+.opm-soort-kast { background: #e8f1fb; color: #1d5fa8; }
+.opm-status-open { color: #a35a00; font-weight: 600; }
+.opm-status-klaar { color: #137a3d; font-weight: 600; }
+.opm-weghalen { margin-left: auto; cursor: pointer; color: #b91c1c; text-decoration: underline; }
+.opm-afhandel-rij { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.opm-afhandel-rij input { flex: 1; min-width: 0; }
+.opm-afhandel-rij .edit-save { white-space: nowrap; padding: 0.45rem 0.9rem; }
+.opm-melding { background: #e7f5ec; color: #137a3d; border-radius: 8px; padding: 0.45rem 0.7rem; margin-bottom: 0.6rem; font-size: 13px; }
+.tk-rij.opm-taak .bv-item-info { flex: 1; }
+
+/* Productpagina: voorraad per locatie als blokken per locatie (v1.1.11) */
+tbody.pl-locgroep td:first-child { border-left: 5px solid var(--loc-kleur, #667eea); }
+tbody.pl-locgroep tr.pl-loc-hoofd td { background: color-mix(in srgb, var(--loc-kleur, #667eea) 9%, white); border-top: 1px solid color-mix(in srgb, var(--loc-kleur, #667eea) 35%, white); }
+.pl-loc-naam { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; color: color-mix(in srgb, var(--loc-kleur, #667eea) 75%, black); }
+.pl-loc-stip { width: 10px; height: 10px; border-radius: 50%; background: var(--loc-kleur, #667eea); flex: 0 0 auto; }
+tbody.pl-locgroep tr.pk-subrij td { background: color-mix(in srgb, var(--loc-kleur, #667eea) 3%, white); }
+.pl-kast-pijl { display: block; text-align: right; color: var(--loc-kleur, #667eea); font-weight: 700; padding-right: 0.3rem; }
+tbody.pl-locgroep tr:last-child td { border-bottom: 1px solid color-mix(in srgb, var(--loc-kleur, #667eea) 35%, white); }
+tbody.pl-loc-tussen td { height: 12px; padding: 0 !important; border: none !important; background: white !important; }

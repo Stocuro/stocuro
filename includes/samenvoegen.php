@@ -39,6 +39,7 @@ const SAMENVOEG_TABELLEN = [
     'controle_log' => 'controles',
     'gs1_correcties' => 'GS1-correcties',
     'artikel_alternatieve_codes' => 'alternatieve barcodes',
+    'product_opmerkingen' => 'opmerkingen',
 ];
 /** Velden die alleen meegaan als het doel ze nog niet heeft. */
 const SAMENVOEG_VELDEN = ['doos_ean', 'logistiek_code', 'artikelref', 'merk', 'producent', 'foto_link'];

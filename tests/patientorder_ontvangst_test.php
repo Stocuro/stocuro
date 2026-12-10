@@ -46,6 +46,16 @@ $res = verwerkPatientorderOntvangst('los-' . $los2, $scan($B, 'O6'), $kar, 'test
 check('1 van 2 binnen: nog niet compleet, gevraagd aantal bewaard', !empty($res['success']) && !$res['detail']['compleet'] && $res['detail']['aangevraagd'] === 2 && $res['detail']['ontvangen'] === 1);
 check('zonder locatie: geweigerd', empty(verwerkPatientorderOntvangst('los-' . $los2, $scan($B, 'O7'), '', 'test')['success']));
 
+// Vrije-tekstbestelling waarop een hele set binnenkomt (A, B, B): één regel per product.
+addEenmaligeBestelling(['patientnummer' => 'TEST-ONTV-4', 'artikelomschrijving' => 'EVAR set', 'procedure_type' => 'EVAR', 'specialist' => '', 'hoeveelheid' => 1], 'test');
+$los3 = (int) $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE patientnummer = 'TEST-ONTV-4'")->fetchColumn();
+$res = verwerkPatientorderOntvangst('los-' . $los3, $scan($A, 'O8') . "\n" . $scan($B, 'O9') . "\n" . $scan($B, 'O10'), $kar, 'test');
+$regels = $res['detail']['regels'] ?? [];
+$perEan = array_column($regels, 'aangevraagd', 'ean');
+check('gemengde set: opgesplitst in 2 regels (1× A, 2× B) binnen één order', !empty($res['success']) && count($regels) === 2 && ($perEan[$A] ?? 0) === 1 && ($perEan[$B] ?? 0) === 2);
+check('...alles ontvangen en compleet, procedure overgenomen', $res['detail']['compleet'] && $res['detail']['ontvangen'] === 3 && $res['detail']['procedure'] === 'EVAR'
+    && count(array_filter($regels, fn($r) => $r['status'] === 'Ontvangen')) === 2);
+
 $opruimen();
 echo $fout ? "\n$fout FOUT(EN)\n" : "\nAlles goed\n";
 exit($fout ? 1 : 0);

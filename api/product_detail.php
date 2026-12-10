@@ -18,10 +18,13 @@ $ingelogd = apiRequireLogin();
 apiRequireScherm('product-search');
 $ean = $_GET['ean'] ?? '';
 require_once __DIR__ . '/../includes/schap_leeg.php';
+require_once __DIR__ . '/../includes/product_opmerkingen.php';
 apiTry(function () use ($ean, $ingelogd) {
     $d = getProductDetail($ean);
     // "Schap leeg" bij bijvullen (v1.1.10): hoe vaak en hoe lang niet beschikbaar.
     if (!isset($d['error'])) $d['schapLeeg'] = schapLeegVoorProduct(normalizeEAN($ean));
+    // Opmerkingen van laboranten (v1.1.11).
+    if (!isset($d['error'])) $d['opmerkingen'] = productOpmerkingenVoorProduct(normalizeEAN($ean));
     // Patiëntgebonden bestellingen van dit product (v1.1.10); patiëntnummer niet voor gasten.
     if (!isset($d['error'])) {
         $st = db()->prepare("SELECT e.id, e.aanvraag_id, e.tijdstempel, e.patientnummer, e.procedure_type, e.specialist, e.besteller, e.status,

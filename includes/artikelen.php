@@ -587,6 +587,8 @@ const ARTIKEL_EAN_CASCADE_TABELLEN = [
     // EAN-wijziging dus wees): controles, regels van patiëntgebonden
     // bestellingen en GS1-correcties.
     'controle_log', 'eenmalige_bestelling_items', 'gs1_correcties',
+    // v1.1.11: opmerkingen bij een product.
+    'product_opmerkingen',
 ];
 
 /**

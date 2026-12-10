@@ -28,6 +28,24 @@ function patientorderBestellingIds(string $sleutel): array {
     return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
 }
 
+/**
+ * Waar is deze patiëntorder ontvangen (v1.1.11)? De Ontvangst-boekingen van de
+ * order (opmerking "Patiëntgebonden bestelling #<id>"); bij meerdere locaties
+ * die met de meeste stuks. Niets gevonden: het Magazijn. Een retour gaat altijd
+ * vanaf deze locatie; de gebruiker hoeft niets te kiezen.
+ */
+function patientorderOntvangstLocatie(array $ids): string {
+    if ($ids) {
+        $opm = array_map(fn($id) => 'Patiëntgebonden bestelling #' . (int) $id, $ids);
+        $st = db()->prepare("SELECT locatie, SUM(hoeveelheid) n FROM transactielog WHERE transactietype = 'Ontvangst' AND opmerking IN ("
+            . implode(',', array_fill(0, count($opm), '?')) . ') GROUP BY locatie ORDER BY n DESC LIMIT 1');
+        $st->execute($opm);
+        $loc = $st->fetchColumn();
+        if ($loc !== false && $loc !== null && $loc !== '') return (string) $loc;
+    }
+    return locatieNaamVoorSlot('berging') ?? 'Magazijn';
+}
+
 /** Patiëntorders waarvan nog stukken aanwezig zijn (ontvangen, niet verbruikt/retour/voorraad). */
 function getPatientordersVoorRetour(): array {
     $rijen = db()->query("SELECT COALESCE(e.aanvraag_id, CONCAT('los-', e.id)) AS sleutel, e.aanvraag_id, e.patientnummer, e.procedure_type, e.specialist,
@@ -55,6 +73,7 @@ function getPatientorderRetourDetail(string $sleutel): array {
     foreach ($items as $it) $telling[$it['status']] = ($telling[$it['status']] ?? 0) + 1;
     return ['sleutel' => $sleutel, 'patientnummer' => $kop['patientnummer'], 'procedure' => $kop['procedure_type'], 'specialist' => $kop['specialist'],
         'besteller' => $kop['besteller'], 'datum' => $kop['datum'], 'telling' => $telling,
+        'locatie' => patientorderOntvangstLocatie($ids),
         'items' => array_map(fn($i) => ['id' => (int) $i['id'], 'ean' => $i['ean'], 'naam' => $i['naam'], 'ref' => (string) ($i['artikelref'] ?? ''), 'lot' => $i['lot'],
             'vervaldatum' => $i['vervaldatum'], 'status' => $i['status'], 'op' => $i['afgehandeld_op'], 'door' => $i['afgehandeld_door'],
             'specialist' => $i['verbruikt_specialist']], $items)];
@@ -64,7 +83,9 @@ function getPatientorderRetourDetail(string $sleutel): array {
 function verwerkPatientorderRetour(string $sleutel, string $gs1RawBlock, string $vanLocatie, string $reden, string $opmerking, string $door): array {
     $ids = patientorderBestellingIds($sleutel);
     if (!$ids) return ['success' => false, 'error' => 'Patiëntorder niet gevonden'];
-    if (trim($vanLocatie) === '') return ['success' => false, 'error' => 'Kies de locatie waar het retour vandaan komt.'];
+    // v1.1.11: altijd vanaf de locatie waar de order is ontvangen (meestal het
+    // Magazijn), niet wat er in het formulier gekozen stond.
+    $vanLocatie = patientorderOntvangstLocatie($ids);
     $lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $gs1RawBlock)), fn($l) => $l !== ''));
     if (!$lines) return ['success' => false, 'error' => 'Scan wat retour gaat.'];
     $split = splitsBekendOnbekend($lines, false); // alleen controleren; het boeken doet retournering()

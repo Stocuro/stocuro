@@ -1491,10 +1491,37 @@ function verwijderTransactieBatch(string $batchKey, string $gebruikerNaam): arra
  * Verplaatsing tussen twee locaties: twee transactieregels per gescand
  * artikel (uit + in). Poort van handleVerplaatsing().
  */
-function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocatie, string $reden, string $opmerking, ?string $gebruikerNaam = null, array $omschrijvingen = [], array $lotInvoer = []): array {
+/**
+ * Kastkeuze bij verplaatsen (v1.1.11). $kastOpties:
+ *   'van_kast'  => niet gezet = Stocuro kiest (waar het lot ligt); '' = zonder kast; anders een kastnaam
+ *   'naar_kast' => niet gezet = Stocuro kiest (de vaste plek); '' = nog geen kast; anders een kastnaam
+ *   'plek_mee'  => true: de plek verhuist mee (zie verplaatsingPlekMee())
+ * Kasten worden hier niet aangemaakt: alleen bestaande kasten van die locatie.
+ * @return array{0:int|false|null, 1:int|false|null, 2:?string} [vanKastId, naarKastId, fout]
+ */
+function verplaatsingKastIds(string $vanLocatie, string $naarLocatie, array $kastOpties): array {
+    $los = function (string $locatie, string $veld) use ($kastOpties) {
+        if (!array_key_exists($veld, $kastOpties) || $kastOpties[$veld] === null || $kastOpties[$veld] === false) return [false, null];
+        $naam = trim((string) $kastOpties[$veld]);
+        if ($naam === '') return [null, null];
+        $id = plekBestaandeKastId($locatie, $naam);
+        return $id === null ? [false, "Kast \"$naam\" bestaat niet in $locatie."] : [$id, null];
+    };
+    [$van, $f1] = $los($vanLocatie, 'van_kast');
+    [$naar, $f2] = $los($naarLocatie, 'naar_kast');
+    $fout = $f1 ?? $f2;
+    if ($fout === null && $vanLocatie === $naarLocatie && ($naar === false || $van === $naar)) {
+        $fout = 'Van en naar zijn hetzelfde: kies bij Naar een andere kast.';
+    }
+    return [$van, $naar, $fout];
+}
+
+function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocatie, string $reden, string $opmerking, ?string $gebruikerNaam = null, array $omschrijvingen = [], array $lotInvoer = [], array $kastOpties = []): array {
     $tijdstempel = date('Y-m-d H:i:s');
     $batchId = nieuweBatchId();
     $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
+    [$vanKastId, $naarKastId, $kastFout] = verplaatsingKastIds($vanLocatie, $naarLocatie, $kastOpties);
+    if ($kastFout !== null) return ['success' => false, 'error' => $kastFout, 'verwerkt' => 0];
     $split = splitsBekendOnbekend($lines);
 
     $ontbrekend = ontbrekendeOmschrijvingen($split['onbekend'], $omschrijvingen);
@@ -1547,18 +1574,48 @@ function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocat
         array_map(fn($i) => $i + ['magazijnOnbeperkt' => true], $lotOnbeperkt['resolved'])
     );
 
+    // Gekozen van-kast (v1.1.11): ligt elk lot daar ook echt? Alles of niets.
+    if ($vanKastId !== false) {
+        $nodig = [];
+        foreach ($alleItems as $item) {
+            if ($item['magazijnOnbeperkt']) continue;
+            $k = $item['artikel']['ean'] . '|' . $item['lot'] . '|' . $item['expirySql'];
+            $nodig[$k] = ($nodig[$k] ?? ['item' => $item, 'n' => 0]);
+            $nodig[$k]['n'] += (int) $item['artikel']['hoeveelheid'];
+        }
+        $fouten = [];
+        foreach ($nodig as $r) {
+            $it = $r['item'];
+            $ligt = plekVoorraadPerKast($it['artikel']['ean'], $vanLocatie, true, $it['lot'], $it['expirySql'])[$vanKastId ?? 0] ?? 0;
+            if ($ligt < $r['n']) $fouten[] = $it['artikel']['naam'] . ($it['lot'] ? ' (lot ' . $it['lot'] . ')' : '') . ": $ligt in die kast, {$r['n']} gescand";
+        }
+        if ($fouten) return ['success' => false, 'error' => 'Niets geboekt, dit ligt niet (genoeg) in de gekozen van-kast: ' . implode('; ', $fouten), 'verwerkt' => 0];
+    }
+    // Voor "plek verhuist mee": voorraad per kast vóór de boeking.
+    $plekMee = !empty($kastOpties['plek_mee']) && $naarKastId !== false;
+    $voorPerKast = [];
+    if ($plekMee) foreach ($alleItems as $item) $voorPerKast[$item['artikel']['ean']] ??= plekVoorraadPerKast($item['artikel']['ean'], $vanLocatie);
+    $kastLabel = function (int|false|null $id) {
+        if ($id === false) return '';
+        if ($id === null) return ' (zonder kast)';
+        $st = db()->prepare('SELECT naam FROM kasten WHERE id = ?'); $st->execute([$id]);
+        return ' – ' . $st->fetchColumn();
+    };
+    $naarLabel = $naarLocatie . $kastLabel($naarKastId);
+    $vanLabel = $vanLocatie . $kastLabel($vanKastId);
+
     $verwerkt = 0;
     foreach ($alleItems as $item) {
         $artikel = $item['artikel'];
         $line = $item['line'];
 
         $extraNotitie = $item['lotNotitie'] !== null ? ' ' . $item['lotNotitie'] : '';
-        $opmerkingUit = "Verplaatst naar $naarLocatie - $reden. $opmerking" . $extraNotitie;
-        $opmerkingIn = "Verplaatst van $vanLocatie - $reden. $opmerking" . $extraNotitie
+        $opmerkingUit = "Verplaatst naar $naarLabel - $reden. $opmerking" . $extraNotitie;
+        $opmerkingIn = "Verplaatst van $vanLabel - $reden. $opmerking" . $extraNotitie
             . ($item['magazijnOnbeperkt'] ? ' (magazijn beheerd door Logistiek)' : '');
 
         if ($item['magazijnOnbeperkt']) {
-            insertTransactieRegel($tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $naarLocatie, 'Verplaatsing in', $artikel['hoeveelheid'], $artikel['prijs'], null, null, $opmerkingIn, $line, $artikel['naam'], $gebruikerNaam, $batchId);
+            insertTransactieRegel($tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $naarLocatie, 'Verplaatsing in', $artikel['hoeveelheid'], $artikel['prijs'], null, null, $opmerkingIn, $line, $artikel['naam'], $gebruikerNaam, $batchId, $naarKastId);
             $verwerkt++;
             continue;
         }
@@ -1568,8 +1625,8 @@ function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocat
         // doos-EAN, hoeveelheid = eenheden_per_doos) als losse, al
         // uitgepakte stuks die één voor één gescand worden (elke regel
         // hoeveelheid 1) -- zie lookupArtikelen().
-        insertTransactieRegel($tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $vanLocatie, 'Verplaatsing uit', $artikel['hoeveelheid'], $artikel['prijs'], null, null, $opmerkingUit, $line, $artikel['naam'], $gebruikerNaam, $batchId);
-        insertTransactieRegel($tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $naarLocatie, 'Verplaatsing in', $artikel['hoeveelheid'], $artikel['prijs'], null, null, $opmerkingIn, $line, $artikel['naam'], $gebruikerNaam, $batchId);
+        insertTransactieRegel($tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $vanLocatie, 'Verplaatsing uit', $artikel['hoeveelheid'], $artikel['prijs'], null, null, $opmerkingUit, $line, $artikel['naam'], $gebruikerNaam, $batchId, $vanKastId);
+        insertTransactieRegel($tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $naarLocatie, 'Verplaatsing in', $artikel['hoeveelheid'], $artikel['prijs'], null, null, $opmerkingIn, $line, $artikel['naam'], $gebruikerNaam, $batchId, $naarKastId);
         // Zie voorkomNegatieveVoorraad() -- alleen de 'uit'-
         // kant (vanLocatie) kan door deze boeking negatief worden, de
         // 'in'-kant (naarLocatie) krijgt er juist voorraad bij.
@@ -1580,7 +1637,81 @@ function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocat
 
     loggeOnbekendeScans($split['onbekend'], $omschrijvingen, $vanLocatie, 'Verplaatsing', $gebruikerNaam);
 
-    return ['success' => true, 'verwerkt' => $verwerkt, 'fouten' => array_column($aangemaakt['nogOnbekend'], 'line')];
+    $verhuisd = [];
+    if ($plekMee) {
+        foreach ($voorPerKast as $ean => $voor) {
+            $r = verplaatsingPlekMee((string) $ean, $vanLocatie, $naarLocatie, $naarKastId, $voor, $vanKastId, $gebruikerNaam);
+            if ($r !== null) $verhuisd[] = $r;
+        }
+    }
+
+    return ['success' => true, 'verwerkt' => $verwerkt, 'fouten' => array_column($aangemaakt['nogOnbekend'], 'line'), 'plekVerhuisd' => $verhuisd];
+}
+
+/**
+ * "Plek verhuist mee" bij verplaatsen (v1.1.11), bijvoorbeeld als de
+ * Container wordt opgeheven of materiaal naar de andere kant van de kamer
+ * gaat:
+ *   - de gekozen kast (of "nog geen kast") wordt de vaste plek van het
+ *     product op de naar-locatie (de plek wordt aangemaakt als die er nog
+ *     niet was);
+ *   - elke kast waar het product uit kwam en die nu leeg is, gaat op in de
+ *     nieuwe plek: min/max gaan mee, de oude plek vervalt. Een kast waar nog
+ *     iets ligt, blijft staan. Noodvoorraad (Noodset) verhuist alleen mee als
+ *     die kast zelf als van-kast gekozen is; het Magazijn (beheerd door
+ *     logistiek) nooit.
+ * Geeft een korte omschrijving terug voor het resultaatscherm, of null.
+ */
+function verplaatsingPlekMee(string $ean, string $vanLocatie, string $naarLocatie, ?int $naarKastId, array $voorPerKast, int|false|null $vanKastId, ?string $door): ?array {
+    $sNaar = plekSleutel($naarLocatie);
+    $sVan = plekSleutel($vanLocatie);
+    if ($sNaar === null || $sVan === null) return null;
+    $pdo = db();
+    $na = plekVoorraadPerKast($ean, $vanLocatie);
+    plekCache(true); // vergeten (geeft zelf niets terug), dan vers lezen
+    $plekken = plekCache()[$ean][$sVan]['kasten'] ?? [];
+    $doelRij = function () use ($pdo, $ean, $sNaar, $naarKastId) {
+        $st = $pdo->prepare('SELECT id, min_aantal, max_aantal FROM product_plek WHERE ean = ? AND locatie_sleutel = ? AND kast_id <=> ?');
+        $st->execute([$ean, $sNaar, $naarKastId]);
+        return $st->fetch() ?: null;
+    };
+    if ($doelRij() === null) {
+        $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal) VALUES (?, ?, ?, 0, 0, 0)')
+            ->execute([$ean, $sNaar, $naarKastId]);
+    }
+    $opgegaan = [];
+    if ($sVan !== 'berging') {
+        foreach ($plekken as $k) {
+            $id = $k['kastId'];
+            if ($sVan === $sNaar && $id === $naarKastId) continue;
+            $kwamEruit = ($voorPerKast[$id ?? 0] ?? 0) > ($na[$id ?? 0] ?? 0);
+            if (!$kwamEruit || ($na[$id ?? 0] ?? 0) > 0) continue;
+            if ($k['nood'] && $vanKastId !== $id) continue;
+            $doel = $doelRij();
+            $pdo->prepare('UPDATE product_plek SET min_aantal = ?, max_aantal = ? WHERE id = ?')
+                ->execute([(int) $doel['min_aantal'] + $k['min'], (int) $doel['max_aantal'] + $k['max'], $doel['id']]);
+            $pdo->prepare('DELETE FROM product_plek WHERE ean = ? AND locatie_sleutel = ? AND kast_id <=> ?')->execute([$ean, $sVan, $id]);
+            $opgegaan[] = $k['kast'] !== '' ? $k['kast'] : 'zonder kast';
+        }
+    }
+    plekMaakVast($ean, $sNaar, $naarKastId);
+    // Lag de oude vaste plek op de van-locatie in een kast die is opgegaan, dan wordt een overgebleven kast daar vast.
+    if ($sVan !== $sNaar) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM product_plek WHERE ean = ? AND locatie_sleutel = ? AND is_vast = 1');
+        $st->execute([$ean, $sVan]);
+        if (!(int) $st->fetchColumn()) {
+            $pdo->prepare('UPDATE product_plek SET is_vast = 1 WHERE ean = ? AND locatie_sleutel = ? ORDER BY max_aantal DESC LIMIT 1')->execute([$ean, $sVan]);
+        }
+    }
+    plekCache(true);
+    $kastNaam = 'nog geen kast';
+    if ($naarKastId !== null) { $st = $pdo->prepare('SELECT naam FROM kasten WHERE id = ?'); $st->execute([$naarKastId]); $kastNaam = (string) $st->fetchColumn(); }
+    $doel = $doelRij();
+    $tekst = "Plek verhuisd naar $naarLocatie – $kastNaam (min/max {$doel['min_aantal']}/{$doel['max_aantal']})"
+        . ($opgegaan ? '; vervallen: ' . $vanLocatie . ' – ' . implode(', ', $opgegaan) : '');
+    if ($door !== null) logAudit($door, 'plek_verhuisd', 'artikel', $ean, $tekst);
+    $naam = $pdo->prepare('SELECT productnaam FROM artikelen WHERE ean = ?'); $naam->execute([$ean]);
+    return ['ean' => $ean, 'naam' => (string) $naam->fetchColumn(), 'tekst' => $tekst];
 }
 
 /**

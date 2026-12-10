@@ -2,13 +2,23 @@
 /**
  * Vervangt het Google Forms-formulier "Verplaatsingen en Retouren"
  * (migratieplan hoofdstuk 6). Verwacht JSON-body met 'actie':
- *   'verplaatsen'  -> { actie, gs1_raw, van_locatie, naar_locatie, reden, opmerking? }
+ *   'verplaatsen'  -> { actie, gs1_raw, van_locatie, naar_locatie, reden, opmerking?,
+ *                       van_kast?, naar_kast?, plek_mee? }  (kastkeuze, v1.1.11;
+ *                       zie verplaatsingKastIds() in includes/transacties.php)
+ * GET ?kasten=<locatie> -> kasten van die locatie (keuzelijst in het formulier)
  *   'retourneren'  -> { actie, gs1_raw, van_locatie, reden, opmerking? }
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/api_helpers.php';
 require_once __DIR__ . '/../includes/transacties.php';
 
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['kasten'])) {
+    apiRequireLogin();
+    apiRequireScherm('verplaatsing');
+    require_once __DIR__ . '/../includes/locaties.php';
+    // Een kar met laden is zelf geen plek: alleen de laden.
+    apiTry(fn() => kastlocatiesVoorLocatie((string) $_GET['kasten'], true));
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     jsonResponse(['error' => 'Alleen POST toegestaan']);
@@ -39,8 +49,9 @@ if ($actie === 'verplaatsen') {
         http_response_code(400);
         jsonResponse(['error' => 'Van- en naar-locatie zijn verplicht']);
     }
-    apiTry(function () use ($gs1Raw, $van, $naar, $body, $user, $accountNaam) {
-        $r = verplaatsing($gs1Raw, $van, $naar, $body['reden'] ?? '', $body['opmerking'] ?? '', $user['naam'], $body['omschrijvingen'] ?? [], $body['lot_invoer'] ?? []);
+    $kastOpties = array_intersect_key($body, array_flip(['van_kast', 'naar_kast', 'plek_mee']));
+    apiTry(function () use ($gs1Raw, $van, $naar, $body, $user, $accountNaam, $kastOpties) {
+        $r = verplaatsing($gs1Raw, $van, $naar, $body['reden'] ?? '', $body['opmerking'] ?? '', $user['naam'], $body['omschrijvingen'] ?? [], $body['lot_invoer'] ?? [], $kastOpties);
         // Bijvullen (v1.1.10): "Schap leeg"-meldingen van deze ronde op naam
         // zetten van wie de lijst opslaat (scanaccount meldt zonder pas).
         if (!empty($r['success']) && !empty($body['schap_leeg_eans']) && is_array($body['schap_leeg_eans'])) {

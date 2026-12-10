@@ -49,6 +49,14 @@ const SCANACCOUNT_SCHERMEN = [
     // alleen als widget op Home. Verplaatsen zelf gaat via verplaatsing.php
     // (met personeelspas).
     'verplaatsadvies',
+    // v1.1.11: opmerkingen bij producten zien en afhandelen (Taken (AL)), met pas/naam.
+    'taken-al',
+    // Alleen-lezen (v1.1.11, besluit gebruiker 2026-12-09): voorraad & verval,
+    // activiteit, team & info. Schrijven kan hier niet: die endpoints staan
+    // niet op SCANACCOUNT_SCHRIJF_ENDPOINTS.
+    'overzicht', 'berging', 'vervaldatums', 'lot-tracking', 'vervalfocus', 'beschikbaarheid', 'actiecentrum',
+    'afboekingen', // Recente transacties bewust niet (besluit gebruiker 2026-12-09) 'verbruik', 'trends', 'leaderboard',
+    'nieuws', 'team', 'contactpersonen', 'producenten',
 ];
 
 const SCANACCOUNT_LANDINGSSCHERM = 'scan-verbruik';
@@ -77,6 +85,9 @@ const SCANACCOUNT_SCHRIJF_ENDPOINTS = [
     'patientorder_retour.php',
     // Patiëntorders ontvangen bij Goederenontvangst (v1.1.10), met pas.
     'patientorder_ontvangst.php',
+    // Opmerking bij een product plaatsen of afhandelen (v1.1.11), met pas of
+    // gekozen naam (pasVoorActie()): de opmerking komt op naam van die persoon.
+    'product_opmerking.php',
 ];
 
 function isScanaccount(?int $gebruikerId): bool {

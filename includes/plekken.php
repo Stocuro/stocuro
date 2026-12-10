@@ -726,6 +726,11 @@ function zetPlek(string $ean, string $locatie, ?int $min, ?int $max, string|null
             } else {
                 $pdo->prepare('INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast) VALUES (:e, :s, :k, 1)')
                     ->execute([':e' => $ean, ':s' => $sleutel, ':k' => $nieuwId]);
+                // v1.1.11: had het product hier nog geen plek, maar wel voorraad
+                // "zonder kast" (bijv. aangemaakt tijdens een scan, of geboekt op
+                // een locatie waar het niet lag), dan gaat die voorraad mee naar
+                // de nieuwe kast in plaats van los achter te blijven.
+                plekVerplaatsVoorraad($ean, $locatie, null, $nieuwId, "Kast toegekend: zonder kast → $naam", $door);
             }
         }
         plekCache(true);
