@@ -657,6 +657,37 @@ flow, just running through a container instead of shared hosting. This
 is also an officially documented pattern for the `php:*-apache` image
 (`docker run -v "$PWD":/var/www/html php:8.2-apache`), not a workaround.
 
+## Running online (security settings)
+
+Since v1.1.14 Stocuro is locked down by default:
+
+- **No guest mode.** Without signing in you see nothing: every page and API
+  call requires an account. For a demo installation you can switch the old
+  read-only guest view back on with `STOCURO_GAST_MODUS=1`.
+- **Sign-in limit.** After 5 wrong passwords for one account (or 30 from one
+  IP address) within 15 minutes, signing in is blocked for 15 minutes.
+- **Passwords** must be at least 12 characters (existing passwords keep
+  working until they are changed).
+- **Session cookie** is `HttpOnly` and `SameSite=Lax`, and `Secure` as soon as
+  the site runs over HTTPS (also behind a reverse proxy that sends
+  `X-Forwarded-Proto: https`).
+- **Security headers** (CSP, X-Frame-Options, nosniff, Referrer-Policy) on
+  every page, and HSTS over HTTPS. Error details and the PHP version are no
+  longer shown to the browser (`STOCURO_DEBUG=1` shows errors again).
+- **Requests that change data** must come from Stocuro itself (a check on
+  the browser's `Origin` / `Sec-Fetch-Site` headers against CSRF).
+
+When Stocuro runs on the internet, put HTTPS in front of it (your hoster's
+certificate, or a reverse proxy such as Caddy or Traefik) and add to `.env`:
+
+```
+STOCURO_FORCEER_HTTPS=1
+```
+
+Then every `http://` request is redirected to `https://`. Run
+`docker compose up -d` after changing `.env`. Also change the password of
+the shared scan account (`stocuro`) to a long one before going online.
+
 ## Troubleshooting
 
 **"dependency failed to start: container ... db-1 is unhealthy" on the

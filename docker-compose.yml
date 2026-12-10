@@ -18,6 +18,12 @@ services:
       - "${STOCURO_PORT:-8080}:80"
     volumes:
       - ./:/var/www/html
+    # Security switches (v1.1.14), see DOCKER.md "Running online". All off
+    # by default; set them in .env.
+    environment:
+      STOCURO_FORCEER_HTTPS: ${STOCURO_FORCEER_HTTPS:-0}
+      STOCURO_GAST_MODUS: ${STOCURO_GAST_MODUS:-0}
+      STOCURO_DEBUG: ${STOCURO_DEBUG:-0}
     depends_on:
       db:
         condition: service_healthy

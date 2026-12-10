@@ -648,6 +648,19 @@ function voorraadLotPositief(): array {
  *    gescand wordt, vandaar de handmatige override hierboven voor die
  *    allereerste-scan-situatie.
  */
+/**
+ * Lot altijd verplicht (v1.1.13): product staat handmatig op 'met_lot',
+ * bijv. implantaten. Dan neemt Stocuro bij een scan zonder lot nooit een lot
+ * aan op basis van vervaldatum (FEFO) of grootste partij, maar vraagt het.
+ * Alleen een ondubbelzinnig lot (het enige op de locatie, of al gescand in
+ * dezelfde indiening) wordt nog automatisch overgenomen.
+ */
+function lotAltijdVerplicht(string $ean): bool {
+    $stmt = db()->prepare('SELECT lot_tracking FROM artikelen WHERE ean = :ean');
+    $stmt->execute([':ean' => $ean]);
+    return $stmt->fetchColumn() === 'met_lot';
+}
+
 function isLotVerwacht(string $ean): bool {
     $stmt = db()->prepare('SELECT lot_tracking FROM artikelen WHERE ean = :ean');
     $stmt->execute([':ean' => $ean]);

@@ -60,6 +60,20 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.14 — Safe to put online.** Nobody sees anything without signing in
+  any more: the read-only guest view is off by default (switch it on for a
+  demo with `STOCURO_GAST_MODUS=1`). Guessing passwords is limited (5 wrong
+  attempts per account or 30 per IP address in 15 minutes, then a 15-minute
+  block), new passwords need at least 12 characters, the session cookie is
+  HttpOnly/SameSite (and Secure over HTTPS), every page sends security
+  headers (CSP, frame and sniffing protection, HSTS over HTTPS), error
+  details and the PHP version are no longer shown, and requests that change
+  data must come from Stocuro itself (CSRF). `STOCURO_FORCEER_HTTPS=1`
+  redirects all traffic to HTTPS. See DOCKER.md "Running online".
+  Implants: products set to "always with lot" never get an assumed lot when
+  scanned without one (no oldest lot, no largest batch, no booking without
+  lot); the scan stays red until the lot is scanned or chosen.
+
 - **v1.1.13 — Faster pages.** The stock calculation behind the stock
   overview, Restock, order lists, min/max advice and the Home widgets went
   from ~250 ms to ~25 ms: the list of locations is now read once per

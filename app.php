@@ -12,6 +12,11 @@ require_once __DIR__ . '/includes/auth.php';
  * includes/api_helpers.php) -- dit bestand regelt alleen de weergave
  * (banner + "Log in" i.p.v. "Sign out"), geen beveiliging op zich.
  */
+// v1.1.14: zonder gastmodus (standaard) eerst inloggen.
+if (!gastModusAan() && !currentUser()) {
+    header('Location: login.php');
+    exit;
+}
 $user = currentUserOfGast();
 $isGast = $user['rol'] === ROL_GAST;
 // Welke schermen deze gebruiker mag zien, één keer per

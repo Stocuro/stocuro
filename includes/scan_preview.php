@@ -46,6 +46,8 @@ function scanPreview(array $regels, string $locatie): array {
         if ($verwachtCache[$ean]['vervaldatum'] && !$vervalSql) $mist[] = 'vervaldatum';
         $uit[] = [
             'i' => $i, 'line' => $line, 'type' => 'product', 'ean' => $ean, 'naam' => $a['naam'], 'mist' => $mist,
+            // v1.1.13: lot verplicht (bijv. implantaat) -> geen "oudste lot"-label, blijft rood.
+            'lotVerplicht' => in_array('lot', $mist, true) && lotAltijdVerplicht($ean),
             'hoeveelheid' => (int) $a['hoeveelheid'], 'lot' => $item['parsed']['lot'] ?? null,
             'vervaldatum' => $vervalSql ? date('d-m-Y', strtotime($vervalSql)) : null, 'dagen' => $dagen,
             'opLocatie' => ($locatie !== '' && $voorraadCache[$ean] !== null) ? (int) $voorraadCache[$ean] : null,

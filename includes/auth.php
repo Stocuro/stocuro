@@ -24,6 +24,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
+// v1.1.14: sessiecookie, headers, HTTPS, inlogbegrenzing; zie dat bestand.
+require_once __DIR__ . '/beveiliging.php';
 // Groepen.php require't zelf alleen config/database.php
 // (niet dit bestand), dus geen circulaire require -- gebruikerMagSchrijven-
 // ViaGroep()/gebruikerSchermen() worden hieronder gebruikt.
@@ -149,6 +151,10 @@ function currentUserOfGast(): array {
 }
 
 function requireLoginOfGast(): array {
+    // v1.1.14: gastmodus staat standaard uit (gastModusAan(), includes/
+    // beveiliging.php). Dan is elk lezend endpoint net zo strikt als
+    // requireLogin(): zonder inloggen geen data.
+    if (!gastModusAan()) return requireLogin();
     return currentUserOfGast();
 }
 
@@ -222,6 +228,14 @@ function requireSchrijfToegang(array $user): array {
  * @return array{success:bool, error?:string}
  */
 function attemptLogin(string $email, string $wachtwoord): array {
+    // v1.1.14: te veel mislukte pogingen -> tijdelijk geblokkeerd. Geldt ook
+    // voor accounts die niet bestaan, zodat dit niets verraadt.
+    $wachtMinuten = loginGeblokkeerdMinuten($email);
+    if ($wachtMinuten > 0) {
+        http_response_code(429);
+        return ['success' => false, 'error' => 'Te veel mislukte pogingen. Probeer het over ' . $wachtMinuten . ' ' . ($wachtMinuten === 1 ? 'minuut' : 'minuten') . ' opnieuw.'];
+    }
+
     $stmt = db()->prepare(
         'SELECT id, naam, email, wachtwoord_hash, rol, is_beheerder, is_scanaccount, actief, taal FROM users WHERE email = :email'
     );
@@ -229,8 +243,10 @@ function attemptLogin(string $email, string $wachtwoord): array {
     $user = $stmt->fetch();
 
     if (!$user || !$user['actief'] || !password_verify($wachtwoord, $user['wachtwoord_hash'])) {
+        registreerMisluktLogin($email);
         return ['success' => false, 'error' => 'Onjuiste inloggegevens'];
     }
+    wisMisluktLogins($email);
 
     // Licentiecontrole bij ELKE login,
     // niet pas bij de eerstvolgende periodieke hercontrole -- zo krijgt

@@ -10,6 +10,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/auth.php';
 
+// v1.1.14 (CSRF): wijzigende API-verzoeken moeten van Stocuro zelf komen.
+controleerHerkomstVerzoek();
+
 function jsonResponse(mixed $data): never {
     // Scantelling (v1.0.78): een geslaagde scanronde vastleggen, zie
     // includes/scanaccount.php::registreerScanronde().

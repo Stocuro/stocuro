@@ -699,7 +699,9 @@ function voorkomNegatieveVoorraad(string $ean, string $locatie, ?string $lot, ?s
  * meerdere lotten het lot met de meeste stuks, zonder lot op voorraad
  * gewoon zonder lot. Het gaat om een kloppende voorraad per product.
  * Ontvangst en tellingen geven $altijdOplossen niet mee: daar blijft het
- * een vraag (je voegt voorraad toe c.q. telt per lot).
+ * een vraag (je voegt voorraad toe c.q. telt per lot). Producten op
+ * 'met_lot' (bijv. implantaten, zie lotAltijdVerplicht()) krijgen nooit
+ * een aangenomen lot: geen FEFO, geen grootste partij, geen "zonder lot".
  *
  * Alles-of-niets: bij één of meer onopgeloste regels is 'resolved' leeg
  * en bevat 'lotProblemen' precies welke regels nog een keuze nodig
@@ -787,7 +789,7 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
                     $lot = $lotenHier[0]['lot'];
                     $expirySql = $lotenHier[0]['vervaldatum_sql'];
                     $lotNotitie = '(lot automatisch afgeleid: enige partij van dit product op voorraad op deze locatie)';
-                } elseif (count($lotenHier) > 1 && ($fefoKeuze = fefoKiesLot($lotenHier)) !== null) {
+                } elseif (count($lotenHier) > 1 && !lotAltijdVerplicht($artikel['ean']) && ($fefoKeuze = fefoKiesLot($lotenHier)) !== null) {
                     // Meerdere lotten op voorraad -- geen onontkoombare
                     // vraag meer nodig als er een vervaldatum-gebaseerd
                     // "meest voor de hand liggende" lot is: FEFO
@@ -803,14 +805,14 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
                     $lot = $fefoKeuze['lot'];
                     $expirySql = $fefoKeuze['vervaldatum_sql'];
                     $lotNotitie = '(lot automatisch gekozen via FEFO: eerst-vervallende van ' . count($lotenHier) . ' lotten op voorraad op deze locatie)';
-                } elseif ($altijdOplossen && count($lotenHier) > 1) {
+                } elseif ($altijdOplossen && count($lotenHier) > 1 && !lotAltijdVerplicht($artikel['ean'])) {
                     // Geen vervaldatums om op te sorteren: het lot met de meeste stuks.
                     $grootste = $lotenHier;
                     usort($grootste, fn($a, $b) => $b['aantal'] <=> $a['aantal']);
                     $lot = $grootste[0]['lot'];
                     $expirySql = $grootste[0]['vervaldatum_sql'];
                     $lotNotitie = '(geen lot gescand: lot automatisch gekozen, grootste partij van ' . count($lotenHier) . ' lotten op deze locatie)';
-                } elseif ($altijdOplossen) {
+                } elseif ($altijdOplossen && !lotAltijdVerplicht($artikel['ean'])) {
                     $lotNotitie = '(geen lot gescand en geen lot op voorraad op deze locatie: zonder lot geboekt)';
                 } else {
                     $lotProblemen[] = [
