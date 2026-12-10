@@ -36,8 +36,20 @@ require_once __DIR__ . '/categorieen.php';
 /**
  * Alle artikelen, geïndexeerd op EAN. Poort van buildArtikelenMap().
  */
-function artikelenMap(): array {
-    $rows = db()->query('SELECT * FROM artikelen')->fetchAll();
+/**
+ * Alle artikelen per EAN. $metFoto = false (v1.1.12, performance) laat de
+ * productfoto's (foto_data, samen enkele MB's) weg voor berekeningen die ze
+ * niet tonen; 'foto_data' is dan null.
+ */
+function artikelenMap(bool $metFoto = true): array {
+    static $kolommenZonderFoto = null;
+    if ($metFoto) {
+        $rows = db()->query('SELECT * FROM artikelen')->fetchAll();
+    } else {
+        $kolommenZonderFoto ??= implode(', ', array_map(fn($k) => '`' . $k . '`',
+            array_values(array_filter(db()->query('SHOW COLUMNS FROM artikelen')->fetchAll(PDO::FETCH_COLUMN), fn($k) => $k !== 'foto_data'))));
+        $rows = db()->query('SELECT ' . $kolommenZonderFoto . ', NULL AS foto_data FROM artikelen')->fetchAll();
+    }
     $map = [];
     foreach ($rows as $row) {
         $map[$row['ean']] = $row;
@@ -340,7 +352,8 @@ function huidigeVoorraadVoorLot(string $ean, string $locatie, ?string $lot): int
  * apart door de sheet-rijen liep.
  */
 function voorraadStatus(): array {
-    $artikelen = artikelenMap();
+    $artikelen = artikelenMap(false); // foto's niet nodig (v1.1.12)
+    $locaties = actieveLocatieNamen(); // één keer, niet per artikel (v1.1.12)
     $netto = transactieNettoPerLocatie();
     $orderStatusMap = openOrderStatusMap();
 
@@ -356,7 +369,7 @@ function voorraadStatus(): array {
     // "Markeer als besteld" op Bestellijst Berging crashte hierdoor.
     foreach ($artikelen as $eanRaw => $artikel) {
         $ean = (string) $eanRaw;
-        foreach (actieveLocatieNamen() as $locatie) {
+        foreach ($locaties as $locatie) {
             // Magazijnvoorraad beheerd door Logistiek (migratie 048): voor
             // Stocuro bestaat hier geen eigen voorraadpunt -- onbeperkt.
             if (magazijnOnbeperktOp($ean, $locatie, (string) $artikel['besteltype'])) continue;
@@ -566,7 +579,7 @@ function voorraadLot(): array {
             // v1.0.82: de actuele productnaam (een product kan na het scannen
             // nog hernoemd zijn, bv. een voorlopige naam uit de inventarisatie);
             // de naam uit de boeking alleen als het product niet meer bestaat.
-            'product' => ($huidigeNamen ??= array_map(fn($a) => $a['productnaam'], artikelenMap()))[$r['ean']] ?? ($r['product'] ?: 'Onbekend'),
+            'product' => ($huidigeNamen ??= array_map(fn($a) => $a['productnaam'], artikelenMap(false)))[$r['ean']] ?? ($r['product'] ?: 'Onbekend'),
             'lot' => $r['lot'],
             'vervaldatum' => $vervaldatum ? (new DateTime($vervaldatum))->format('d-m-Y') : null,
             'vervaldatum_sql' => $vervaldatum,

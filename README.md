@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.13 — Faster pages.** The stock calculation behind the stock
+  overview, Restock, order lists, min/max advice and the Home widgets went
+  from ~250 ms to ~25 ms: the list of locations is now read once per
+  request instead of once per product (cleared on every location change),
+  product photos are no longer loaded where they are not shown, and saving
+  scans without a lot looks up the lots once per product and location.
+  Browsers now keep `app.js` and `style.css` (`assets/.htaccess`); the
+  `?v=` in their URLs still brings in a new version right away.
 - **v1.1.12 — Scanning: clearer feedback.** The item you just scanned
   flashes bright green in the scan list (red if the scan is incomplete or
   unknown), with a thick border and a "Just scanned" label, so it is visible

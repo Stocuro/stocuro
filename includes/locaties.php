@@ -41,8 +41,18 @@ require_once __DIR__ . '/plekken.php';
 // hun sleutel ('ik', 'hybok', 'kar', 'berging'); extra locaties hebben de
 // sleutel 'extra_<nr>'. De functies hieronder geven nog dezelfde vorm terug
 // als vroeger, zodat de rest van de code niet verandert.
+// Per aanvraag onthouden (v1.1.12, performance): deze twee lijsten werden
+// honderden keren per aanvraag opgehaald (o.a. via actieveLocatieNamen() in
+// lussen per product). Elke schrijfactie op de tabel locaties staat in dit
+// bestand en roept locatiesCacheLeeg() aan, zodat na een wijziging altijd
+// opnieuw gelezen wordt.
+$GLOBALS['__locatiesCache'] = [];
+function locatiesCacheLeeg(): void {
+    $GLOBALS['__locatiesCache'] = [];
+}
+
 function getLocatieInstellingen(): array {
-    return db()->query('SELECT sleutel AS slot, naam, volgorde, actief, laatst_geteld_op, logistiek_automatisch FROM locaties WHERE vast_slot = 1 ORDER BY volgorde')->fetchAll();
+    return $GLOBALS['__locatiesCache']['vast'] ??= db()->query('SELECT sleutel AS slot, naam, volgorde, actief, laatst_geteld_op, logistiek_automatisch FROM locaties WHERE vast_slot = 1 ORDER BY volgorde')->fetchAll();
 }
 
 /**
@@ -92,8 +102,9 @@ function actieveLocatieNamenBestelling(): array {
 // slots hierboven.
 // ---------------------------------------------------------------------
 function getLocatiesExtra(): array {
+    if (isset($GLOBALS['__locatiesCache']['extra'])) return $GLOBALS['__locatiesCache']['extra'];
     $rows = db()->query("SELECT sleutel, naam, volgorde, actief, laatst_geteld_op FROM locaties WHERE vast_slot = 0 ORDER BY volgorde, naam")->fetchAll();
-    return array_map(fn($r) => ['id' => (int) substr($r['sleutel'], 6), 'naam' => $r['naam'], 'volgorde' => $r['volgorde'], 'actief' => $r['actief'], 'laatst_geteld_op' => $r['laatst_geteld_op']], $rows);
+    return $GLOBALS['__locatiesCache']['extra'] = array_map(fn($r) => ['id' => (int) substr($r['sleutel'], 6), 'naam' => $r['naam'], 'volgorde' => $r['volgorde'], 'actief' => $r['actief'], 'laatst_geteld_op' => $r['laatst_geteld_op']], $rows);
 }
 
 function voegLocatieToe(string $naam, ?string $gebruikerNaam = null): array {
@@ -125,6 +136,7 @@ function voegLocatieToe(string $naam, ?string $gebruikerNaam = null): array {
     try {
         db()->prepare('INSERT INTO locaties (sleutel, vast_slot, naam, volgorde) VALUES (:s, 0, :naam, :volgorde)')
             ->execute([':s' => 'extra_' . $nieuwId, ':naam' => $naam, ':volgorde' => $maxVolgorde + 1]);
+        locatiesCacheLeeg();
     } catch (PDOException $e) {
         if ((string) $e->getCode() === '23000') {
             return ['success' => false, 'error' => 'Er bestaat al een locatie met deze naam'];
@@ -152,6 +164,7 @@ function updateLocatieExtra(int $id, string $naam, bool $actief, ?string $gebrui
     try {
         db()->prepare('UPDATE locaties SET naam = :naam, actief = :actief WHERE sleutel = :s AND vast_slot = 0')
             ->execute([':naam' => $naam, ':actief' => $actief ? 1 : 0, ':s' => 'extra_' . $id]);
+        locatiesCacheLeeg();
     } catch (PDOException $e) {
         if ((string) $e->getCode() === '23000') {
             return ['success' => false, 'error' => 'Er bestaat al een locatie met deze naam'];
@@ -345,10 +358,12 @@ function updateLocatieInstelling(string $slot, string $naam, bool $actief, ?stri
 
     db()->prepare('UPDATE locaties SET naam = :naam, actief = :actief WHERE sleutel = :slot AND vast_slot = 1')
         ->execute([':naam' => $naam, ':actief' => $actief ? 1 : 0, ':slot' => $slot]);
+    locatiesCacheLeeg();
     // Alleen zinvol voor het magazijn (Berging-slot), zie logistiekBeheertMagazijn().
     if ($slot === 'berging' && $logistiekAutomatisch !== null) {
         db()->prepare("UPDATE locaties SET logistiek_automatisch = :v WHERE sleutel = 'berging'")
             ->execute([':v' => $logistiekAutomatisch ? 1 : 0]);
+        locatiesCacheLeeg();
     }
 
     if ($oudeNaam !== null) {
@@ -507,4 +522,5 @@ function kastOuderZetten(string $locatieNaam, string $kast, string $ouder, ?stri
 function zetLaatstGeteld(string $locatieNaam, string $tijdstempel): void {
     db()->prepare('UPDATE locaties SET laatst_geteld_op = :t WHERE naam = :naam')
         ->execute([':t' => $tijdstempel, ':naam' => $locatieNaam]);
+    locatiesCacheLeeg();
 }

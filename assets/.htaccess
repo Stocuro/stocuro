@@ -1,0 +1,9 @@
+# Browsercache voor CSS en JavaScript (v1.1.12, performance).
+# Veilig om lang te bewaren: app.php, login.php en install.php laden deze
+# bestanden altijd met ?v=<wijzigingstijd>, dus na elke wijziging haalt de
+# browser vanzelf de nieuwe versie op.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

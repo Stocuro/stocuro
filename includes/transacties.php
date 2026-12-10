@@ -734,6 +734,7 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
 
     $resolved = [];
     $lotProblemen = [];
+    $lotenCache = [];
     foreach ($items as $item) {
         $parsed = $item['parsed'];
         $artikel = $item['artikel'];
@@ -767,8 +768,10 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
                 // zinvol is: staat er nu precies één lot van dit product
                 // op de effectieve locatie, dan is dat ondubbelzinnig het
                 // juiste (geen gok, er is geen alternatief).
+                // Eén keer per product+locatie per indiening (v1.1.12,
+                // performance): voorraadLot() rekent de hele voorraad door.
                 $lotenHier = $gebruiktVoorraadResolutie
-                    ? lotenOpVoorraadVoorEanLocatie($artikel['ean'], $effectieveLocatie) : [];
+                    ? ($lotenCache[$artikel['ean'] . '|' . $effectieveLocatie] ??= lotenOpVoorraadVoorEanLocatie($artikel['ean'], $effectieveLocatie)) : [];
                 if (count($kandidatenInIndiening) === 1) {
                     // (string) cast is nodig: een puur numeriek lotnummer
                     // (bv. "2026050903") wordt door PHP automatisch als
