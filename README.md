@@ -60,6 +60,39 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.12 — Scanning: clearer feedback.** The item you just scanned
+  flashes bright green in the scan list (red if the scan is incomplete or
+  unknown), with a thick border and a "Just scanned" label, so it is visible
+  from a distance. Removing a scan is now a round − button that takes off one
+  scan (like a self-checkout), instead of an ✕ that looked like it removed
+  the whole item. Applies to every scan screen.
+- **v1.1.12 — Scanning: the page moves to what matters.** After saving, the
+  page scrolls to the top so the confirmation is in view. When a new product
+  needs a description or a lot is missing, the page jumps straight to that
+  block and makes it blink.
+- **v1.1.12 — Choose the location on purpose.** Scan screens (Receive,
+  Usage, Write off expired, Transfer/Return, Restock, Stocktake) open
+  without a preselected location; the scan field stays locked until one is
+  chosen, then the cursor goes straight into it. Scanning too early beeps
+  and highlights the location step. Exceptions: only one location to choose
+  from, Restock right after saving (same location continues), and a
+  patient-order return (location comes from the order).
+- **v1.1.12 — Missing lot: complete it or carry on.** Scanning the bare
+  EAN by mistake and then the full barcode (lot + expiry) of the same
+  product now replaces the bare scan (one unit, with lot) instead of
+  booking two. Carry on with another product instead, and the scan without
+  lot is accepted: Usage, Write off expired, Transfer and Return no longer
+  ask for a lot on saving but pick one (earliest expiry; without expiry
+  dates the largest batch; without any lot in stock, no lot), noted in the
+  transaction log. Write off expired now also picks the lot automatically.
+  Receive and stocktakes still ask.
+- **v1.1.12 — No more losing unsaved scans.** With scans not yet saved,
+  leaving the page (menu, Back, browser back, reload, closing the tab,
+  signing out) first asks for confirmation.
+- **v1.1.12 — Tasks (AL) is now Tasks (Coordination).** The tab for product
+  remarks is renamed, since these are shared consultation tasks rather than
+  one person's. The screen key stays `taken-al`, so group permissions are
+  unchanged.
 - **v1.1.11 — Choose the cabinet when moving stock.** Under Transfer &
   Returns you can choose a cabinet for both From and To, or "no cabinet yet
   (assign later)". Moving between cabinets within the same room or cart is

@@ -1,6 +1,6 @@
 <?php
 /**
- * Test (v1.1.11): opmerkingen bij een product plaatsen, als taak (AL) tonen,
+ * Test (v1.1.11): opmerkingen bij een product plaatsen, als taak (Coördinatie) tonen,
  * afhandelen, weghalen; meegaan bij een EAN-wijziging.
  * Draaien: docker exec -u www-data stocuro-app-1 php tests/product_opmerkingen_test.php
  */
@@ -29,7 +29,7 @@ $lijst = productOpmerkingenVoorProduct($A);
 check('onbekende soort wordt "overig"', count($lijst) === 2 && in_array('overig', array_column($lijst, 'soort'), true));
 $taken = productOpmerkingenTaken();
 $mijn = array_values(array_filter($taken['open'], fn($o) => $o['ean'] === $A));
-check('beide staan open bij Taken (AL), met productnaam', count($mijn) === 2 && $mijn[0]['productnaam'] === 'TEST Opmerking');
+check('beide staan open bij Taken (Coördinatie), met productnaam', count($mijn) === 2 && $mijn[0]['productnaam'] === 'TEST Opmerking');
 check('afhandelen met reactie', !empty(handelProductOpmerkingAf($r1['id'], 'aangepast naar 2/4', 'test-al')['success']));
 check('nog een keer afhandelen: geweigerd', empty(handelProductOpmerkingAf($r1['id'], '', 'test-al')['success']));
 $lijst = productOpmerkingenVoorProduct($A);

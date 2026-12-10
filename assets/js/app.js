@@ -353,7 +353,7 @@ const TRANSLATIONS = {
     // lab technician floor-work tasks.
     tasksAdmin: '🗒️ Tasks (Admin)',
     tasksLab: '🗒️ Tasks (Lab)',
-    tasksAL: '💬 Tasks (AL)',
+    tasksAL: '💬 Tasks (Coordination)',
     ivVerderInKast: 'Continue in {kast} (add to)',
     opmTitel: 'Remarks',
     opmTitelTaken: 'Remarks on products',
@@ -375,7 +375,7 @@ const TRANSLATIONS = {
     opmWeghalenVraag: 'Remove this remark?',
     opmReactiePlaceholder: 'Reply (optional), e.g. "changed to 2/4"',
     opmAfhandelen: '✓ Handle',
-    opmGeplaatst: 'Remark placed. It is now a task for the attention lab technician (AL).',
+    opmGeplaatst: 'Remark placed. It is now a task for Coordination.',
     opmGeenOpen: 'No open remarks.',
     opmRecentAfgehandeld: 'Recently handled',
     opmViaScanaccount: 'You are on the shared account: when placing, scan your staff card or choose your name, so the remark is in your name.',
@@ -755,6 +755,13 @@ const TRANSLATIONS = {
     slOnbekendTitel: 'Unknown barcode',
     slStuks: '= {n} units',
     slWeg: 'Remove one scan',
+    slZojuist: 'Just scanned',
+    slKiesLocatie: 'Choose a location first',
+    slAangevuld: 'Completed with lot',
+    slAanvullenHint: 'scan the full barcode, or just continue with the next product',
+    slOudsteLot: 'no lot: oldest lot is booked',
+    slKiesLocatieUitleg: 'Choose the location above first. Then you can start scanning.',
+    slVerlaten: 'You have scanned items that have not been saved yet. If you leave this page, these scans will be lost.\n\nLeave anyway?',
     nieuweScanronde: 'New scan round',
     stapScannen: 'Scan',
     roHint2: 'Scan the barcodes of what comes in. You see right away what Stocuro recognises.',
@@ -2113,7 +2120,7 @@ const TRANSLATIONS = {
     tasks: '🗒️ Taken',
     tasksAdmin: '🗒️ Taken (Beheerder)',
     tasksLab: '🗒️ Taken (Laborant)',
-    tasksAL: '💬 Taken (AL)',
+    tasksAL: '💬 Taken (Coördinatie)',
     ivVerderInKast: 'Verder in {kast} (aanvullen)',
     opmTitel: 'Opmerkingen',
     opmTitelTaken: 'Opmerkingen bij producten',
@@ -2135,7 +2142,7 @@ const TRANSLATIONS = {
     opmWeghalenVraag: 'Deze opmerking weghalen?',
     opmReactiePlaceholder: 'Reactie (optioneel), bijv. "aangepast naar 2/4"',
     opmAfhandelen: '✓ Afhandelen',
-    opmGeplaatst: 'Opmerking geplaatst. Hij staat nu als taak bij de aandachtslaborant (AL).',
+    opmGeplaatst: 'Opmerking geplaatst. Hij staat nu als taak bij Coördinatie.',
     opmGeenOpen: 'Geen open opmerkingen.',
     opmRecentAfgehandeld: 'Recent afgehandeld',
     opmViaScanaccount: 'Je bent op het gedeelde account: bij plaatsen scan je je personeelspas of kies je je naam, zodat de opmerking op jouw naam komt.',
@@ -2495,6 +2502,13 @@ const TRANSLATIONS = {
     slOnbekendTitel: 'Onbekende barcode',
     slStuks: '= {n} stuks',
     slWeg: 'Eén scan weghalen',
+    slZojuist: 'Zojuist gescand',
+    slKiesLocatie: 'Kies eerst een locatie',
+    slAangevuld: 'Aangevuld met lot',
+    slAanvullenHint: 'scan de volledige barcode, of ga gewoon door met het volgende product',
+    slOudsteLot: 'geen lot: oudste lot wordt afgeboekt',
+    slKiesLocatieUitleg: 'Kies hierboven eerst de locatie. Daarna kun je scannen.',
+    slVerlaten: 'Je hebt producten gescand die nog niet zijn opgeslagen. Als je deze pagina verlaat, gaan deze scans verloren.\n\nToch verlaten?',
     nieuweScanronde: 'Nieuwe scanronde',
     stapScannen: 'Scannen',
     roHint2: 'Scan de barcodes van wat er binnenkomt. Je ziet direct wat Stocuro herkent.',
@@ -4047,7 +4061,11 @@ let currentPage = 'home';
 // =======================================================================
 let navigatingViaHistory = false;
 
+let huidigeRoute = null;
 function setRoute(key, param) {
+  // Onopgeslagen scans: eerst vragen; bij Annuleren breekt de hele
+  // showXxx() hier af, vóórdat het scherm vervangen wordt (v1.1.12).
+  if (!bevestigScansWeggooien()) throw new NavigatieGeannuleerd();
   scanrondePas = null; // nieuwe pagina = nieuwe scanronde, zie apiPost()
   if (key !== 'bijvullen') bvSchapLeegRonde = []; // Bijvullen verlaten = ronde voorbij (v1.1.10)
   // De zijbalk-highlight hangt hier
@@ -4065,8 +4083,9 @@ function setRoute(key, param) {
   const appMain = document.querySelector('.app-main');
   if (appMain) appMain.scrollTop = 0;
   const hash = '#' + key + (param !== undefined && param !== null && param !== '' ? '/' + encodeURIComponent(String(param)) : '');
-  if (window.location.hash === hash) return;
   const state = { key: key, param: param !== undefined ? param : null };
+  huidigeRoute = { state: state, hash: hash };
+  if (window.location.hash === hash) return;
   if (navigatingViaHistory) {
     history.replaceState(state, '', hash);
   } else {
@@ -4189,6 +4208,12 @@ function dispatchRoute(state) {
 }
 
 window.addEventListener('popstate', function (event) {
+  // Terug/vooruit met onopgeslagen scans: bij Annuleren de adresbalk
+  // terugzetten op dit scherm en verder niets doen (v1.1.12).
+  if (!bevestigScansWeggooien()) {
+    if (huidigeRoute) history.pushState(huidigeRoute.state, '', huidigeRoute.hash);
+    return;
+  }
   navigatingViaHistory = true;
   try {
     dispatchRoute(event.state);
@@ -5524,7 +5549,7 @@ function tkOnvolledigLijst(onv, veld) {
 
 // ---------- Opmerkingen bij producten (v1.1.11) ----------
 // Laboranten plaatsen een opmerking op de productpagina; open opmerkingen
-// staan op het tabblad Taken (AL) (scherm 'taken-al'). Zie
+// staan op het tabblad Taken (Coördinatie) (scherm 'taken-al'). Zie
 // includes/product_opmerkingen.php.
 function opmDatum(d) { return d ? String(d).substring(0, 16).replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3-$2-$1') : ''; }
 function opmSoortBadge(soort) { return '<span class="opm-soort opm-soort-' + escapeAttr(soort) + '">' + escapeHtml(t('opmSoort_' + soort)) + '</span>'; }
@@ -5637,7 +5662,7 @@ function renderTaken(laborantData, beheerderData, heeftLaborant, heeftBeheerder,
   }
   const content = document.getElementById('content');
   let html = '<h2>' + t('tkTitle') + '</h2>';
-  // Tabbladen (alleen als je er meer dan één hebt): Laborant, Beheerder, AL.
+  // Tabbladen (alleen als je er meer dan één hebt): Laborant, Beheerder, Coördinatie.
   const weergaven = [];
   if (heeftLaborant) weergaven.push(['laborant', 'tkLaborant', t('tasksLab'), laborantData ? laborantData.totaal : 0]);
   if (heeftBeheerder) weergaven.push(['beheerder', 'tkBeheerder', t('tasksAdmin'), beheerderData ? (beheerderData.onbekendeScans || []).length + (beheerderData.ontbrekendeBatch || []).length : 0]);
@@ -5818,6 +5843,7 @@ function renderTellingForm(locatie, kastlocatie, plank) {
 }
 
 function renderTellingResultaat(locatie, kastlocatie, result, plank) {
+  scrollNaarBoven();
   const titelSuffix = (kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie)) + (plank ? ' – ' + escapeHtml(t('tkPlank')) : '');
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tlTitle') + titelSuffix + '</h2>';
   html += '<p class="form-hint">' + tf('tlProcessed', { n: result.verwerkt }) + (result.fouten.length ? tf('tlAndErrors', { n: result.fouten.length }) : '') + '.</p>';
@@ -5895,7 +5921,7 @@ function showInventarisatie(vorigeLocatie, verder) {
 
 function renderInventarisatieForm(locRows, startLocatie, verder) {
   const locaties = actieveLocatieNamen(locRows || []);
-  const gekozen = startLocatie && locaties.indexOf(startLocatie) !== -1 ? startLocatie : locaties[0];
+  const gekozen = startLocatie && locaties.indexOf(startLocatie) !== -1 ? startLocatie : standaardKeuze(locaties);
   inventarisatieStaat = { locRows: locRows, locatie: gekozen, kast: '', gs1: '', omschrijvingen: {}, lotInvoer: {}, aanvullen: false };
 
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('ivTitel') + '</h2>';
@@ -5958,6 +5984,11 @@ function renderInventarisatieForm(locRows, startLocatie, verder) {
     const staat = inventarisatieStaat;
     const nieuweKast = document.getElementById('ivNieuweKast').value.trim();
     if (nieuweKast !== '') staat.kast = nieuweKast;
+    if (!staat.locatie) {
+      errorEl.textContent = t('slKiesLocatie');
+      errorEl.style.display = 'block';
+      return;
+    }
     staat.gs1 = document.getElementById('ivGs1').value;
     staat.aanvullen = document.getElementById('ivAanvullen').checked;
     staat.omschrijvingen = omschrijvingen || {};
@@ -5991,6 +6022,7 @@ function inventarisatieTitel(staat) {
 }
 
 function renderInventarisatieControle(voorbeeld) {
+  scrollNaarBoven();
   const staat = inventarisatieStaat;
   let html = '<h2>' + inventarisatieTitel(staat) + '</h2>';
   html += '<div class="section-title">' + t('ivControleTitel') + '</div>';
@@ -6149,6 +6181,7 @@ function renderInventarisatieControle(voorbeeld) {
 }
 
 function renderInventarisatieResultaat(result) {
+  scrollNaarBoven();
   const staat = inventarisatieStaat;
   let html = '<h2>' + inventarisatieTitel(staat) + '</h2>';
   html += '<p class="form-hint">' + tf('ivKlaar', { n: (result.maxGezet || []).length, c: result.verwerkt })
@@ -7998,7 +8031,8 @@ function renderBijvullen(voorraad, locRows) {
   });
   const keuzeLocaties = kamerLocaties.concat(scanKeuzes.map(function (sk) { return sk.naam; }))
     .sort(function (a, b) { return (perLocatie[b] ? 1 : 0) - (perLocatie[a] ? 1 : 0); });
-  let gekozen = (bvGekozenLocatie && keuzeLocaties.indexOf(bvGekozenLocatie) !== -1) ? bvGekozenLocatie : (locatiesMetTekort[0] || keuzeLocaties[0] || '');
+  // v1.1.12: niet vooraf kiezen, behalve direct na opslaan (dan ga je door op dezelfde locatie).
+  let gekozen = (bvNaResultaat && bvGekozenLocatie && keuzeLocaties.indexOf(bvGekozenLocatie) !== -1) ? bvGekozenLocatie : standaardKeuze(keuzeLocaties);
   // Wat vandaag als "schap leeg" gemeld is, telt niet mee in de tellers (v1.1.10).
   const vandaagSchapLeeg = function (r) { const st = bvSchapLeeg[r.ean + '|' + (bergingNaam || '')]; return !!(st && st.vandaag); };
   const totaalStuks = rijen.reduce(function (a, r) { return a + (r.magBijvullen && !vandaagSchapLeeg(r) ? r.bijvullenHoeveel : 0); }, 0);
@@ -8069,6 +8103,7 @@ function renderBijvullen(voorraad, locRows) {
     return h + '</div></div>';
   }
   function paklijstHtml(loc) {
+    if (!loc) return '<p class="scanlijst-leeg">📍 ' + escapeHtml(t('slKiesLocatieUitleg')) + '</p>';
     const lijst = (perLocatie[loc] || []).slice();
     if (!lijst.length) return '<p class="scanlijst-leeg">' + escapeHtml(tf('bvLocatieOpPeil', { loc: loc })) + '</p>' + wachtHtml(loc);
     // "Schap leeg" (v1.1.10): vandaag gemeld = vandaag niet in de paklijst.
@@ -8247,6 +8282,7 @@ function renderBijvullen(voorraad, locRows) {
       // de bevestiging van wat er net verplaatst is.
       bvNaResultaat = { titel: tf('tfProcessed', { n: result.verwerkt }), groepen: bvLijst.groepen() };
       bvSchapLeegRonde = []; // op naam gezet
+      actiefScanVeld = null; // opgeslagen: herladen zonder "niet opgeslagen"-vraag
       showBijvullen();
     }, function (err) {
       btn.disabled = false;
@@ -12257,7 +12293,8 @@ function toonOnbekendeBarcodesPaneel(containerId, onbekendeRegels, onIndienen, t
   html += '</div>';
   container.innerHTML = html;
   const eerste = container.querySelector('.onb-omschrijving-input');
-  if (eerste) eerste.focus();
+  if (eerste) { try { eerste.focus({ preventScroll: true }); } catch (e) { eerste.focus(); } }
+  toonActieVereist(container.firstElementChild);
 
   document.getElementById('onbIndienBtn').addEventListener('click', function () {
     // De server verwacht per scanregel een omschrijving: elke regel van de
@@ -12375,6 +12412,7 @@ function toonLotOntbrekendPaneel(containerId, lotProblemen, onIndienen) {
   html += '<button type="button" class="edit-save" id="lotIndienBtn">' + t('lotIndienen') + '</button>';
   html += '</div>';
   container.innerHTML = html;
+  toonActieVereist(container.firstElementChild);
 
   // Scannen vult de handmatige lot-/vervaldatumvelden van dezelfde regel.
   document.querySelectorAll('.lot-gs1-scan-input').forEach(function (scanEl) {
@@ -12795,6 +12833,7 @@ function scanVanger(e) {
   const teken = e.key === 'Enter' ? '\n' : (e.key && e.key.length === 1 ? e.key : null);
   if (teken === null) return;
   if (teken === '\n' && doel && doel.tagName === 'BUTTON' && !ta.value) return; // gewone Enter op een knop
+  if (ta.disabled) { e.preventDefault(); meldKiesLocatie(); return; } // eerst een locatie kiezen (v1.1.12)
   e.preventDefault();
   try { ta.focus({ preventScroll: true }); } catch (err) { ta.focus(); }
   ta.value += teken;
@@ -12820,6 +12859,68 @@ function focusScanVeld(ta) {
   setTimeout(zet, 350);
 }
 
+// Na het voltooien van een scanronde de pagina naar boven (v1.1.12), zodat
+// de bevestiging bovenaan in beeld is. Via setTimeout, zodat het ná een
+// eventuele focus() op het scanveld gebeurt (die de pagina anders weer
+// naar beneden trekt).
+function scrollNaarBoven() {
+  setTimeout(function () {
+    const m = document.querySelector('.app-main');
+    if (m) m.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 0);
+}
+
+// Er moet nog iets ingevuld worden (nieuw product, ontbrekend lot): direct
+// naar dat blok schuiven en het laten oplichten (v1.1.12).
+function toonActieVereist(el) {
+  if (!el) return;
+  el.classList.remove('actie-vereist');
+  void el.offsetWidth; // animatie opnieuw starten
+  el.classList.add('actie-vereist');
+  setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 0);
+}
+
+// Locatie bewust kiezen (v1.1.12): scanformulieren openen zonder vooraf
+// gekozen locatie. Alleen als er maar één keuze is, staat die al aan (dan
+// kan het niet fout gaan).
+function standaardKeuze(opties) {
+  return opties && opties.length === 1 ? opties[0] : '';
+}
+// Er wordt gescand terwijl het scanveld nog op slot zit (geen locatie):
+// piepen en de locatiestap laten oplichten. Een scan is een reeks
+// toetsaanslagen, dus hooguit één keer per 1,5 seconde.
+let laatsteLocatieMelding = 0;
+function meldKiesLocatie() {
+  const nu = Date.now();
+  if (nu - laatsteLocatieMelding < 1500) return;
+  laatsteLocatieMelding = nu;
+  scanSignaal();
+  toonActieVereist(document.querySelector('.stap.kies-locatie'));
+}
+
+// Niet zomaar wegklikken met onopgeslagen scans (v1.1.12). Elke navigatie
+// binnen de app loopt via setRoute() (en terug/vooruit via popstate);
+// herladen, tabblad sluiten en uitloggen via beforeunload.
+function heeftOnopgeslagenScans() {
+  const ta = actiefScanVeld;
+  return !!(ta && document.body.contains(ta) && ta.value.trim() !== '');
+}
+function bevestigScansWeggooien() {
+  if (!heeftOnopgeslagenScans()) return true;
+  if (!window.confirm(t('slVerlaten'))) return false;
+  actiefScanVeld = null; // bevestigd: niet nog eens vragen tijdens deze navigatie
+  return true;
+}
+function NavigatieGeannuleerd() { this.message = 'Navigatie geannuleerd (onopgeslagen scans)'; }
+window.addEventListener('error', function (e) { if (e.error instanceof NavigatieGeannuleerd) e.preventDefault(); });
+window.addEventListener('unhandledrejection', function (e) { if (e.reason instanceof NavigatieGeannuleerd) e.preventDefault(); });
+window.addEventListener('beforeunload', function (e) {
+  if (!heeftOnopgeslagenScans()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
 // opts: { ta, lijst, soort ('verbruik'|'ontvangst'|'afboeken'|'verplaatsen'|'retour'),
 //         locatie: fn -> naam, locatieKnoppen: [hidden-input-ids], knop: id, knopTekst: fn(stuks) }
 function initScanLijst(opts) {
@@ -12829,7 +12930,44 @@ function initScanLijst(opts) {
   const standaardKnop = knop ? knop.textContent : '';
   let timer = null, volgnr = 0, groepen = [], laatsteStuks = 0;
   let hoogsteGemeld = -1; // index van de laatste scanregel waarvoor al gepiept is
+  let hoogsteGeflitst = -1; // index van de laatste scanregel die al opgelicht is (v1.1.12)
+  let netAangevuld = false; // vorige onvolledige scan net vervangen door de volledige (v1.1.12)
   actiefScanVeld = ta;
+  // Locatie verplicht vóór het scannen (v1.1.12). opts.vereist (standaard
+  // opts.locatieKnoppen): keuzeknop-groepen die een waarde moeten hebben.
+  // Een groep die niet zichtbaar is (bijv. "Naar" bij Retour) telt niet mee.
+  const vereist = opts.vereist || opts.locatieKnoppen || [];
+  const vak = ta.closest('.scan-vak');
+  let blokkade = null, geblokkeerd = false;
+  if (vak && vereist.length) {
+    blokkade = document.createElement('div');
+    blokkade.className = 'scan-blokkade';
+    blokkade.innerHTML = '<span>📍 ' + escapeHtml(t('slKiesLocatieUitleg')) + '</span>';
+    blokkade.addEventListener('click', function () { toonActieVereist(document.querySelector('.stap.kies-locatie')); });
+    vak.appendChild(blokkade);
+  }
+  function werkBlokkadeBij() {
+    if (!vereist.length) return;
+    const mist = vereist.filter(function (id) {
+      const inp = document.getElementById(id), c = document.getElementById(id + 'Knoppen');
+      if (!inp || !c || c.offsetParent === null) return false;
+      return !inp.value;
+    });
+    const was = geblokkeerd;
+    geblokkeerd = mist.length > 0;
+    ta.disabled = geblokkeerd;
+    if (vak) vak.classList.toggle('geblokkeerd', geblokkeerd);
+    if (blokkade) blokkade.style.display = geblokkeerd ? '' : 'none';
+    vereist.forEach(function (id) { const c = document.getElementById(id + 'Knoppen'); const st = c && c.closest('.stap'); if (st) st.classList.remove('kies-locatie'); });
+    mist.forEach(function (id) { const st = document.getElementById(id + 'Knoppen').closest('.stap'); if (st) st.classList.add('kies-locatie'); });
+    // Net vrijgegeven: cursor direct in het scanveld, zodat de scanner meteen kan beginnen.
+    if (was && !geblokkeerd) {
+      try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
+      ta.classList.remove('scan-klaar');
+      void ta.offsetWidth;
+      ta.classList.add('scan-klaar');
+    }
+  }
   // Vaste scanbalk onderaan het scherm (v1.1.9): laatste scan, totaal en
   // Opslaan, zodat je niet naar het scanblok hoeft te scrollen.
   const content = document.getElementById('content');
@@ -12845,7 +12983,11 @@ function initScanLijst(opts) {
   function werkBalkBij(laatste, stuks, scans) {
     const r1 = balk.querySelector('.scanbalk-regel1'), r2 = balk.querySelector('.scanbalk-regel2');
     balk.classList.remove('fout', 'let');
-    if (!laatste) {
+    if (!laatste && geblokkeerd) {
+      balk.classList.add('let');
+      r1.textContent = '📍 ' + t('slKiesLocatie');
+      r2.textContent = t('slKiesLocatieUitleg');
+    } else if (!laatste) {
       r1.textContent = t('sbKlaar');
       r2.textContent = t('sbKlaarSub');
     } else if (laatste.type !== 'product') {
@@ -12857,7 +12999,7 @@ function initScanLijst(opts) {
       const extra = opts.balkMelding ? opts.balkMelding(laatste) : null;
       if (mist.length) balk.classList.add('fout'); else if (extra) balk.classList.add('let');
       r1.textContent = (mist.length ? '⚠️ ' : '✓ ') + laatste.naam + (laatste.lot ? ' · ' + t('colLot') + ' ' + laatste.lot : '');
-      r2.textContent = mist.length ? mist.join(', ') : (extra || tf('sbTotaal', { stuks: stuks, scans: scans }));
+      r2.textContent = mist.length ? mist.join(', ') + ' — ' + t('slAanvullenHint') : (extra || tf('sbTotaal', { stuks: stuks, scans: scans }));
     }
     if (balkKnop) {
       balkKnop.textContent = knop ? knop.textContent : '';
@@ -12883,6 +13025,23 @@ function initScanLijst(opts) {
     apiPost('api/scan_preview.php', { regels: raw, locatie: opts.locatie ? opts.locatie() : '' }, function (res) {
       if (mijn !== volgnr) return; // verouderd antwoord
       const regels = (res && res.regels) || [];
+      // Onvolledige scan direct gevolgd door de volledige barcode van
+      // hetzelfde product (v1.1.12): per ongeluk de kale EAN gescand, daarna
+      // de barcode met lot en vervaldatum. Dan vervangt de tweede de eerste
+      // (één stuk, met lot) i.p.v. twee stuks; niets handmatig weghalen.
+      const scans = regels.filter(function (r) { return r.type !== 'pas'; }).sort(function (a, b) { return a.i - b.i; });
+      if (scans.length >= 2 && ta.value === raw) {
+        const nu = scans[scans.length - 1], vorige = scans[scans.length - 2];
+        if (nu.type === 'product' && vorige.type === 'product' && nu.ean === vorige.ean
+          && vorige.mist && vorige.mist.length && !(nu.mist && nu.mist.length)) {
+          const regelsTa = ta.value.split('\n');
+          regelsTa.splice(vorige.i, 1);
+          ta.value = regelsTa.join('\n');
+          netAangevuld = true;
+          plan(true);
+          return;
+        }
+      }
       // Piepen bij een NIEUWE scan die onvolledig of onbekend is (niet
       // opnieuw voor regels die er al stonden).
       const hoogste = regels.reduce(function (m, r) { return Math.max(m, r.i); }, -1);
@@ -12897,6 +13056,7 @@ function initScanLijst(opts) {
   }
 
   function render(regels) {
+    werkBlokkadeBij();
     const perSleutel = {};
     groepen = [];
     let pas = 0;
@@ -12912,6 +13072,15 @@ function initScanLijst(opts) {
     // Welke regel is het laatst gescand (hoogste regelnummer)? Die krijgt
     // een markering en het vak schuift ernaartoe (v1.1.8).
     const laatsteIndex = regels.reduce(function (m, r) { return Math.max(m, r.i); }, -1);
+    // Alleen bij een NIEUWE scan flitsen, niet bij weghalen of locatie wisselen.
+    const nieuweScan = laatsteIndex > hoogsteGeflitst || netAangevuld;
+    const aangevuld = netAangevuld;
+    netAangevuld = false;
+    hoogsteGeflitst = laatsteIndex;
+    // Bij afboeken uit voorraad mag een scan zonder lot (v1.1.12): zodra er
+    // daarna iets anders gescand is, is dat geaccepteerd en boekt Stocuro bij
+    // opslaan het oudste lot af. Alleen de laatste scan blijft rood.
+    const lotUitVoorraad = ['verbruik', 'afboeken', 'verplaatsen', 'retour'].indexOf(opts.soort) !== -1;
     const producten = groepen.filter(function (g) { return g.type === 'product'; });
     const stuks = producten.reduce(function (a, g) { return a + g.stuks; }, 0);
     const scans = groepen.reduce(function (a, g) { return a + g.scans; }, 0);
@@ -12937,7 +13106,12 @@ function initScanLijst(opts) {
               badges.push(['let', tf('slVervaltOver', { n: g.dagen })]);
             }
           }
-          (g.mist || []).forEach(function (m) { badges.push(['kritiek', '🔊 ' + t(m === 'lot' ? 'slMistLot' : 'slMistVervaldatum')]); });
+          const isLaatsteScan = laatsteIndex >= 0 && g.indexen.indexOf(laatsteIndex) !== -1;
+          if (lotUitVoorraad && !isLaatsteScan && (g.mist || []).indexOf('lot') !== -1) {
+            badges.push(['info', 'ℹ️ ' + t('slOudsteLot')]);
+          } else {
+            (g.mist || []).forEach(function (m) { badges.push(['kritiek', '🔊 ' + t(m === 'lot' ? 'slMistLot' : 'slMistVervaldatum')]); });
+          }
           if (['verbruik', 'afboeken', 'verplaatsen', 'retour'].indexOf(opts.soort) !== -1 && g.opLocatie !== null && g.opLocatie !== undefined && g.opLocatie < g.stuks) {
             badges.push(['let', tf('slNietOpLocatie', { n: Math.max(0, g.opLocatie), loc: loc })]);
           }
@@ -12945,13 +13119,15 @@ function initScanLijst(opts) {
           badges.push(['let', '⚠️ ' + t('slOnbekend')]);
           sub = g.line;
         }
-        html += '<div class="scanlijst-rij' + (g.type !== 'product' ? ' onbekend' : '') + (laatsteIndex >= 0 && g.indexen.indexOf(laatsteIndex) !== -1 ? ' laatst' : '') + '">'
+        const isLaatst = laatsteIndex >= 0 && g.indexen.indexOf(laatsteIndex) !== -1;
+        const probleem = g.type !== 'product' || (g.mist && g.mist.length);
+        html += '<div class="scanlijst-rij' + (g.type !== 'product' ? ' onbekend' : '') + (isLaatst ? ' laatst' + (probleem ? ' probleem' : '') + (nieuweScan ? ' flits' : '') : '') + '">'
           + (g.type === 'product' ? '<span class="list-thumb-placeholder sl-foto" data-ean="' + escapeAttr(g.ean) + '">' + escapeHtml((g.naam || '?').charAt(0).toUpperCase()) + '</span>' : '<span class="list-thumb-placeholder">?</span>')
-          + '<div class="scanlijst-info"><div class="scanlijst-naam">' + escapeHtml(g.type === 'product' ? g.naam : t('slOnbekendTitel')) + '</div>'
+          + '<div class="scanlijst-info">' + (isLaatst ? '<span class="sl-zojuist">' + escapeHtml(t(aangevuld ? 'slAangevuld' : 'slZojuist')) + '</span>' : '') + '<div class="scanlijst-naam">' + escapeHtml(g.type === 'product' ? g.naam : t('slOnbekendTitel')) + '</div>'
           + (sub ? '<div class="scanlijst-sub">' + escapeHtml(sub) + '</div>' : '')
           + badges.map(function (b) { return '<span class="sl-badge sl-' + b[0] + '">' + escapeHtml(b[1]) + '</span>'; }).join('') + '</div>'
           + '<div class="scanlijst-aantal">' + g.scans + '×' + (g.type === 'product' && g.stuks !== g.scans ? '<div class="scanlijst-sub">' + escapeHtml(tf('slStuks', { n: g.stuks })) + '</div>' : '') + '</div>'
-          + '<button type="button" class="scanlijst-weg" data-groep="' + gi + '" title="' + escapeAttr(t('slWeg')) + '">✕</button></div>';
+          + '<button type="button" class="scanlijst-weg" data-groep="' + gi + '" title="' + escapeAttr(t('slWeg')) + '" aria-label="' + escapeAttr(t('slWeg')) + '">−</button></div>';
       });
     }
     lijstEl.innerHTML = html;
@@ -13020,7 +13196,7 @@ function toonScanResultaat(containerId, titel, groepen, extraRegels, taId) {
   (extraRegels || []).forEach(function (r) { html += '<p class="form-hint">' + escapeHtml(r) + '</p>'; });
   html += '<button type="button" class="action-btn" id="' + containerId + 'Nieuw">' + t('nieuweScanronde') + '</button></div>';
   el.innerHTML = html;
-  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  scrollNaarBoven();
   const nieuw = document.getElementById(containerId + 'Nieuw');
   if (nieuw) nieuw.addEventListener('click', function () { el.innerHTML = ''; const ta = document.getElementById(taId); if (ta) ta.focus(); });
 }
@@ -13040,7 +13216,7 @@ function renderScanOntvangstForm(locRows) {
   html += '<p class="form-hint">' + t('roHint2') + '</p>';
   html += '<div id="scanResultaat"></div>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
-  html += stapHtml(1, t('roLocation'), keuzeknoppenHtml('ontvangstLocatie', locaties, locaties[0]));
+  html += stapHtml(1, t('roLocation'), keuzeknoppenHtml('ontvangstLocatie', locaties, standaardKeuze(locaties)));
   // Patiëntgebonden bestelling ontvangen (v1.1.10).
   html += '<div id="roPatientorders" style="display:none"></div>';
   html += stapHtml(2, t('stapScannen'), scanVakHtml('ontvangstGs1', 'ontvangstGs1Hint', 'ontvangstLijst') + opmerkingUitklapHtml('ontvangstOpmerking'));
@@ -13263,7 +13439,7 @@ function renderScanVerbruikForm(specialisten, procedures, locRows) {
   }
   html += '<div id="scanResultaat"></div>';
   let stapNr = 1;
-  html += stapHtml(stapNr++, t('suLocationUsed'), keuzeknoppenHtml('verbruikLocatie', locNamen, locNamen[0]));
+  html += stapHtml(stapNr++, t('suLocationUsed'), keuzeknoppenHtml('verbruikLocatie', locNamen, standaardKeuze(locNamen)));
   if (toonProcSpec) {
     html += stapHtml(stapNr++, t('suProcedure') + ' &amp; ' + t('suSpecialist'),
       '<div class="form-group"><label>' + t('suProcedure') + '</label>' + keuzeknoppenHtml('verbruikProcedure', procedureNamen, '') + '</div>'
@@ -13383,7 +13559,7 @@ function renderVervalAfboekenForm(locRows) {
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
   const vervalLocaties = scanLocatieNamen(locRows); // inclusief de Noodset (noodvoorraad)
   html += '<div id="scanResultaat"></div>';
-  html += stapHtml(1, t('wfLocation'), keuzeknoppenHtml('vervalLocatie', vervalLocaties, vervalLocaties[0]));
+  html += stapHtml(1, t('wfLocation'), keuzeknoppenHtml('vervalLocatie', vervalLocaties, standaardKeuze(vervalLocaties)));
   html += stapHtml(2, t('stapScannen'), scanVakHtml('vervalGs1', 'vervalGs1Hint', 'vervalLijst') + opmerkingUitklapHtml('vervalOpmerking'));
   html += '<div id="onbekendPaneel"></div>';
   html += '<div class="edit-actions"><button class="edit-save" id="vervalSubmit">' + t('wfSubmit') + '</button></div>';
@@ -13463,11 +13639,11 @@ function renderVerplaatsingForm(locRows) {
   // Retour van een patiëntorder (v1.1.10): zichtbaar bij Retour.
   html += '<div id="vpPatientorders" style="display:none"></div>';
   html += stapHtml(2, t('tfWaar'), '<p class="form-hint vp-order-locatie" id="vpOrderLocatie" style="display:none"></p>'
-    + '<div class="van-naar" id="vpVanNaar"><div><label>' + t('tfFromLocation') + '</label>' + keuzeknoppenHtml('vpVanLocatie', locaties, locaties[0])
+    + '<div class="van-naar" id="vpVanNaar"><div><label>' + t('tfFromLocation') + '</label>' + keuzeknoppenHtml('vpVanLocatie', locaties, standaardKeuze(locaties))
     // Kastkeuze (v1.1.11): uit welke kast, naar welke kast (of nog geen kast).
     + '<div class="vp-kast" id="vpVanKastWrap" style="display:none"><label for="vpVanKast">' + t('vpVanKast') + '</label><select id="vpVanKast"></select></div></div>'
     + '<div class="van-naar-pijl" id="vpPijl">→</div>'
-    + '<div id="vpNaarGroup"><label>' + t('tfToLocation') + '</label>' + keuzeknoppenHtml('vpNaarLocatie', locaties, locaties[1] || locaties[0])
+    + '<div id="vpNaarGroup"><label>' + t('tfToLocation') + '</label>' + keuzeknoppenHtml('vpNaarLocatie', locaties, '')
     + '<div class="vp-kast" id="vpNaarKastWrap" style="display:none"><label for="vpNaarKast">' + t('vpNaarKast') + '</label><select id="vpNaarKast"></select>'
     + '<label class="vp-plekmee" id="vpPlekMeeWrap" style="display:none"><input type="checkbox" id="vpPlekMee" checked> <span>📌 ' + t('vpPlekMee') + '</span></label>'
     + '<p class="form-hint vp-plekmee-uitleg" id="vpPlekMeeUitleg" style="display:none">' + escapeHtml(t('vpPlekMeeUitleg')) + '</p></div></div></div>'
@@ -13489,7 +13665,7 @@ function renderVerplaatsingForm(locRows) {
   const vanKast = function () { const s = document.getElementById('vpVanKast'); return actie() === 'verplaatsen' && s.options.length ? s.value : AUTO; };
   const naarKast = function () { const s = document.getElementById('vpNaarKast'); return actie() === 'verplaatsen' && s.options.length ? s.value : AUTO; };
   const kastTekst = function (k) { return k === AUTO ? '' : (k === '' ? ' – ' + t('vpGeenKastKort') : ' – ' + k); };
-  const zelfde = function () { return actie() === 'verplaatsen' && van() === naar() && (naarKast() === AUTO || naarKast() === vanKast()); };
+  const zelfde = function () { return actie() === 'verplaatsen' && van() !== '' && van() === naar() && (naarKast() === AUTO || naarKast() === vanKast()); };
   const controleerZelfde = function () {
     const z = document.getElementById('vpZelfde');
     z.textContent = t(document.getElementById('vpNaarKast').options.length ? 'vpZelfdeKast' : 'tfZelfdeLocatie');
@@ -13506,6 +13682,7 @@ function renderVerplaatsingForm(locRows) {
     const sel = document.getElementById(soort === 'van' ? 'vpVanKast' : 'vpNaarKast');
     const nr = ++kastVolg[soort];
     sel.innerHTML = ''; wrap.style.display = 'none'; controleerZelfde();
+    if (!loc) return; // nog geen locatie gekozen
     fetch('api/verplaatsing.php?kasten=' + encodeURIComponent(loc), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (kasten) {
       if (nr !== kastVolg[soort] || !Array.isArray(kasten) || !kasten.length) return;
       let h = '<option value="' + AUTO + '">' + escapeHtml(t(soort === 'van' ? 'vpVanAuto' : 'vpNaarAuto')) + '</option>';
@@ -13869,6 +14046,7 @@ function renderEenmaligeAanvraag(a, netAangemaakt, melding) {
         btn.disabled = false;
         if (!res || res.success === false) { errorEl.textContent = (res && res.error) || t('somethingWrong'); errorEl.style.display = 'block'; return; }
         lijst.wissen();
+        scrollNaarBoven();
         renderEenmaligeAanvraag(res.aanvraag, false, '<div class="scan-resultaat"><div class="scan-resultaat-titel">✓ ' + escapeHtml(tf('eaOntvangenMelding', { n: res.verwerkt })) + '</div></div>');
       }, function (err) { btn.disabled = false; errorEl.textContent = (err && err.error) || t('somethingWrong'); errorEl.style.display = 'block'; });
     });
@@ -13878,6 +14056,7 @@ function renderEenmaligeAanvraag(a, netAangemaakt, melding) {
 // Hele patiëntorder bewerken (v1.1.10): gegevens voor alle regels, aantallen,
 // regels weghalen (als er nog niets ontvangen is) en producten toevoegen.
 function bewerkEenmaligeAanvraag(a) {
+  if (!bevestigScansWeggooien()) return;
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
   StocuroRun.withSuccessHandler(function (specialisten) {
     StocuroRun.withSuccessHandler(function (procedures) {

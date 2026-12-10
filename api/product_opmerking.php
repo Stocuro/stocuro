@@ -2,7 +2,7 @@
 /**
  * Opmerkingen bij een product (v1.1.11), zie includes/product_opmerkingen.php.
  * GET ?ean=...                       -> opmerkingen van dat product (productpagina)
- * GET                                -> Taken (AL): open + laatst afgehandeld
+ * GET                                -> Taken (Coördinatie): open + laatst afgehandeld
  * POST { actie: 'plaatsen', ean, soort, tekst }
  * POST { actie: 'afhandelen', id, reactie }   (alleen met scherm 'taken-al')
  * POST { actie: 'verwijderen', id }           (eigen, nog open opmerking)

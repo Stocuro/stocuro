@@ -3,8 +3,8 @@
  * Opmerkingen bij een product (v1.1.11). Een laborant ziet iets dat anders
  * moet ("min/max mag naar 4", "naam klopt niet", "ligt in een andere kast")
  * en plaatst een opmerking op de productpagina. Open opmerkingen komen als
- * taak op het tabblad Taken (AL) (scherm 'taken-al', via een groep toe te
- * kennen, bijv. aan de aandachtslaborant). Afhandelen = met een korte
+ * taak op het tabblad Taken (Coördinatie) (scherm 'taken-al', via een groep toe te
+ * kennen, bijv. aan de coördinatie). Afhandelen = met een korte
  * reactie op afgehandeld zetten; de opmerking blijft met reactie zichtbaar
  * op de productpagina. Tabel: product_opmerkingen (migratie 067).
  */
@@ -49,7 +49,7 @@ function productOpmerkingenVoorProduct(string $ean): array {
     return array_map('productOpmerkingNaarArray', $st->fetchAll());
 }
 
-/** Voor Taken (AL): open opmerkingen (oudste eerst) en de laatst afgehandelde. */
+/** Voor Taken (Coördinatie): open opmerkingen (oudste eerst) en de laatst afgehandelde. */
 function productOpmerkingenTaken(): array {
     $sql = 'SELECT o.*, a.productnaam FROM product_opmerkingen o LEFT JOIN artikelen a ON a.ean = o.ean WHERE o.status = ?';
     $open = db()->prepare($sql . ' ORDER BY o.aangemaakt_op ASC');

@@ -691,6 +691,16 @@ function voorkomNegatieveVoorraad(string $ean, string $locatie, ?string $lot, ?s
  * assets/js/app.js) -- map ruwe regel -> ['bevestigd'=>true] of
  * ['lot'=>?, 'vervaldatum'=>? (SQL 'Y-m-d' of null)].
  *
+ * $altijdOplossen (v1.1.12): afboeken uit voorraad (Verbruik, Vervallen,
+ * Verplaatsen, Retour) blokkeert nooit meer op een ontbrekend lot. De
+ * laborant krijgt tijdens het scannen een melding en kan de volledige
+ * barcode alsnog scannen; doet hij dat niet, dan is dat geaccepteerd. Lukt
+ * het hierboven niet (geen lot met vervaldatum op voorraad), dan: bij
+ * meerdere lotten het lot met de meeste stuks, zonder lot op voorraad
+ * gewoon zonder lot. Het gaat om een kloppende voorraad per product.
+ * Ontvangst en tellingen geven $altijdOplossen niet mee: daar blijft het
+ * een vraag (je voegt voorraad toe c.q. telt per lot).
+ *
  * Alles-of-niets: bij één of meer onopgeloste regels is 'resolved' leeg
  * en bevat 'lotProblemen' precies welke regels nog een keuze nodig
  * hebben -- de aanroeper boekt dan NIETS (ook niet de regels zonder
@@ -701,7 +711,7 @@ function voorkomNegatieveVoorraad(string $ean, string $locatie, ?string $lot, ?s
  *   resolved heeft dezelfde items als $items, aangevuld met 'lot',
  *   'expirySql' en 'lotNotitie'.
  */
-function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotInvoer): array {
+function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotInvoer, bool $altijdOplossen = false): array {
     // Lotten die in DEZE indiening zelf al voor een EAN zijn meegescand --
     // bijv. twee combi-barcodes (met lot) plus een kale barcode (zonder
     // lot) van dezelfde levering, allemaal in één indiening. isLotVerwacht()
@@ -790,6 +800,15 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
                     $lot = $fefoKeuze['lot'];
                     $expirySql = $fefoKeuze['vervaldatum_sql'];
                     $lotNotitie = '(lot automatisch gekozen via FEFO: eerst-vervallende van ' . count($lotenHier) . ' lotten op voorraad op deze locatie)';
+                } elseif ($altijdOplossen && count($lotenHier) > 1) {
+                    // Geen vervaldatums om op te sorteren: het lot met de meeste stuks.
+                    $grootste = $lotenHier;
+                    usort($grootste, fn($a, $b) => $b['aantal'] <=> $a['aantal']);
+                    $lot = $grootste[0]['lot'];
+                    $expirySql = $grootste[0]['vervaldatum_sql'];
+                    $lotNotitie = '(geen lot gescand: lot automatisch gekozen, grootste partij van ' . count($lotenHier) . ' lotten op deze locatie)';
+                } elseif ($altijdOplossen) {
+                    $lotNotitie = '(geen lot gescand en geen lot op voorraad op deze locatie: zonder lot geboekt)';
                 } else {
                     $lotProblemen[] = [
                         'line' => $line, 'ean' => $artikel['ean'], 'naam' => $artikel['naam'],
@@ -977,7 +996,8 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     // voorraad om op te varen (lotenOpVoorraadVoorEanLocatie()/FEFO); bij
     // Ontvangst VOEG je net toe, dus blijft een onopgeloste regel daar
     // altijd een echte vraag.
-    $lotUitkomst = losLottenOp($itemsMetLocatie, $transactieType === 'Verbruik', $lotInvoer);
+    $uitVoorraad = in_array($transactieType, ['Verbruik', 'Vervallen'], true); // v1.1.12: ook Vervallen afboeken
+    $lotUitkomst = losLottenOp($itemsMetLocatie, $uitVoorraad, $lotInvoer, $uitVoorraad);
     if (!empty($lotUitkomst['lotProblemen'])) {
         return ['success' => false, 'lotOntbrekend' => true, 'lotProblemen' => $lotUitkomst['lotProblemen'], 'verwerkt' => 0];
     }
@@ -1563,7 +1583,7 @@ function verplaatsing(string $gs1RawBlock, string $vanLocatie, string $naarLocat
             $gewoon[] = $item + ['effectieveLocatie' => $vanLocatie];
         }
     }
-    $lotUitkomst = losLottenOp($gewoon, true, $lotInvoer);
+    $lotUitkomst = losLottenOp($gewoon, true, $lotInvoer, true);
     $lotOnbeperkt = losLottenOp($onbeperkt, false, $lotInvoer);
     $lotProblemen = array_merge($lotUitkomst['lotProblemen'], $lotOnbeperkt['lotProblemen']);
     if (!empty($lotProblemen)) {
@@ -1766,7 +1786,7 @@ function retournering(string $gs1RawBlock, string $vanLocatie, string $redenReto
 
     // Lot-resolutie (gedeeld, zie losLottenOp() hierboven) -- er is al
     // bestaande voorraad op de effectieve locatie om op te varen.
-    $lotUitkomst = losLottenOp($itemsMetLocatie, true, $lotInvoer);
+    $lotUitkomst = losLottenOp($itemsMetLocatie, true, $lotInvoer, true);
     if (!empty($lotUitkomst['lotProblemen'])) {
         return ['success' => false, 'lotOntbrekend' => true, 'lotProblemen' => $lotUitkomst['lotProblemen'], 'verwerkt' => 0];
     }

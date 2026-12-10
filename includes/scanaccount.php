@@ -49,7 +49,7 @@ const SCANACCOUNT_SCHERMEN = [
     // alleen als widget op Home. Verplaatsen zelf gaat via verplaatsing.php
     // (met personeelspas).
     'verplaatsadvies',
-    // v1.1.11: opmerkingen bij producten zien en afhandelen (Taken (AL)), met pas/naam.
+    // v1.1.11: opmerkingen bij producten zien en afhandelen (Taken (Coördinatie)), met pas/naam.
     'taken-al',
     // Alleen-lezen (v1.1.11, besluit gebruiker 2026-12-09): voorraad & verval,
     // activiteit, team & info. Schrijven kan hier niet: die endpoints staan

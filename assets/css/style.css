@@ -595,18 +595,20 @@ table.tr-compact td { font-variant-numeric: tabular-nums; }
 .scanlijst-leeg { color: #888; padding: 1rem; margin: 0; }
 .scanlijst-kop { position: sticky; top: 0; background: #eef0fc; padding: 0.5rem 0.75rem; font-weight: 600; font-size: 13px; color: #3b4bb0; border-bottom: 1px solid #e0e3f7; }
 .scanlijst-pas { padding: 0.4rem 0.75rem; font-size: 13px; color: #555; border-bottom: 1px solid #eee; }
-.scanlijst-rij { display: grid; grid-template-columns: 44px 1fr auto 28px; gap: 0.6rem; align-items: center; padding: 0.5rem 0.75rem; border-bottom: 1px solid #eef0f6; background: white; }
+.scanlijst-rij { display: grid; grid-template-columns: 44px 1fr auto 36px; gap: 0.6rem; align-items: center; padding: 0.5rem 0.75rem; border-bottom: 1px solid #eef0f6; background: white; }
 .scanlijst-rij.onbekend { background: #fffaf0; }
 .scanlijst-rij .list-thumb, .scanlijst-rij .list-thumb-placeholder { width: 44px; height: 44px; margin: 0; border-radius: 6px; }
 .scanlijst-naam { font-weight: 600; font-size: 14px; color: #222; line-height: 1.3; }
 .scanlijst-sub { font-size: 12px; color: #777; margin-top: 2px; word-break: break-all; }
 .scanlijst-aantal { font-size: 18px; font-weight: 700; color: #333; text-align: right; white-space: nowrap; }
 .scanlijst-aantal .scanlijst-sub { font-weight: normal; }
-.scanlijst-weg { border: none; background: none; color: #aaa; font-size: 16px; cursor: pointer; padding: 4px; border-radius: 4px; }
-.scanlijst-weg:hover { background: #fdeaea; color: #b91c1c; }
+/* Min-knop: één scan weghalen, zoals bij een zelfscankassa (v1.1.12) */
+.scanlijst-weg { width: 32px; height: 32px; padding: 0; border: 2px solid #c9ccd8; background: white; color: #555; font-size: 22px; font-weight: 700; line-height: 1; cursor: pointer; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.scanlijst-weg:hover { background: #fdeaea; border-color: #e08b8b; color: #b91c1c; }
 .sl-badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; margin: 3px 4px 0 0; border: 1px solid transparent; }
 .sl-kritiek { background: #fdeaea; color: #b91c1c; border-color: #f3c1c1; }
 .sl-let { background: #fff4e5; color: #8a5300; border-color: #f3d6a8; }
+.sl-info { background: #eef2f7; color: #475569; border-color: #d5dde8; }
 .opmerking-uitklap { margin-top: 0.6rem; }
 .opmerking-uitklap summary { cursor: pointer; color: #667eea; font-size: 14px; }
 .opmerking-uitklap textarea { width: 100%; margin-top: 0.4rem; }
@@ -854,8 +856,35 @@ tr.lc-lade td:first-child { padding-left: 1.6rem; }
 .lot-plek.nood, .kastlocatie-badge.nood { background: #fdecd3; color: #8a5300; }
 
 /* Laatst gescande regel in de scanlijst (v1.1.8) */
-.scanlijst-rij.laatst { background: #eef3ff; box-shadow: inset 4px 0 0 #667eea; animation: scanFlits 0.9s ease-out; }
-@keyframes scanFlits { from { background: #d6e0ff; } to { background: #eef3ff; } }
+.scanlijst-rij.laatst { background: #dcfce7; box-shadow: inset 8px 0 0 #16a34a, inset 0 0 0 2px #16a34a; }
+.scanlijst-rij.laatst .scanlijst-naam { color: #14532d; font-size: 15px; }
+.scanlijst-rij.laatst .scanlijst-aantal { color: #15803d; font-size: 22px; }
+.scanlijst-rij.laatst.probleem { background: #fee2e2; box-shadow: inset 8px 0 0 #dc2626, inset 0 0 0 2px #dc2626; }
+.scanlijst-rij.laatst.probleem .scanlijst-naam { color: #7f1d1d; }
+.scanlijst-rij.laatst.probleem .scanlijst-aantal { color: #b91c1c; }
+.sl-zojuist { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; background: #16a34a; color: white; border-radius: 4px; padding: 1px 7px; margin-bottom: 3px; }
+.scanlijst-rij.laatst.probleem .sl-zojuist { background: #dc2626; }
+/* Flits bij een nieuwe scan (v1.1.12): fel en duidelijk zichtbaar vanaf afstand */
+.scanlijst-rij.laatst.flits { animation: scanFlits 1.4s ease-out; }
+.scanlijst-rij.laatst.probleem.flits { animation: scanFlitsRood 1.4s ease-out; }
+.scanlijst-rij.laatst.flits .scanlijst-aantal { animation: scanAantalPop 0.5s ease-out; }
+@keyframes scanFlits { 0%, 25% { background: #4ade80; } 100% { background: #dcfce7; } }
+@keyframes scanFlitsRood { 0%, 25% { background: #f87171; } 100% { background: #fee2e2; } }
+@keyframes scanAantalPop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+/* Er moet nog iets ingevuld worden (nieuw product / ontbrekend lot) (v1.1.12) */
+.actie-vereist { border-width: 2px !important; animation: actieVereist 0.8s ease-in-out 3; }
+@keyframes actieVereist { 0%, 100% { box-shadow: 0 0 0 0 rgba(245,166,35,0); } 50% { box-shadow: 0 0 0 6px rgba(245,166,35,0.55); } }
+/* Locatie verplicht vóór het scannen (v1.1.12) */
+.scan-vak { position: relative; }
+.scan-vak.geblokkeerd textarea { background: #f1f2f6; cursor: not-allowed; }
+.scan-vak.geblokkeerd .scanlijst { opacity: 0.45; }
+.scan-blokkade { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(255,255,255,0.55); border-radius: 8px; cursor: pointer; }
+.scan-blokkade span { background: #fff8e1; border: 2px solid #f5a623; color: #5c3b00; font-weight: 700; font-size: 16px; padding: 0.8rem 1.2rem; border-radius: 10px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
+.stap.kies-locatie { box-shadow: 0 0 0 2px #f5a623, 0 1px 4px rgba(0,0,0,0.08); }
+.stap.kies-locatie .stap-nr { background: #f5a623; }
+.scan-vak textarea.scan-klaar { animation: scanKlaar 1.2s ease-out; }
+@keyframes scanKlaar { 0%, 30% { box-shadow: 0 0 0 4px #4ade80; border-color: #16a34a; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .scanlijst-rij.laatst.flits, .scanlijst-rij.laatst.flits .scanlijst-aantal, .actie-vereist, .scan-vak textarea.scan-klaar { animation: none; } }
 
 /* Bijvullen: wacht op bestelling (v1.1.9) */
 .bv-wacht-kop { color: #3b4bb0; }

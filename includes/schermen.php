@@ -39,7 +39,7 @@ const SCHERMEN = [
     // groep specifiek toegang tot het ene kan krijgen zonder het andere.
     'taken-beheerder'     => ['sectie' => 'dashboards', 'labelKey' => 'tasksAdmin'],
     'taken-laborant'      => ['sectie' => 'dashboards', 'labelKey' => 'tasksLab'],
-    // v1.1.11: opmerkingen van laboranten bij producten afhandelen (bijv. de aandachtslaborant).
+    // v1.1.11: opmerkingen van laboranten bij producten afhandelen (bijv. de coördinatie).
     'taken-al'            => ['sectie' => 'dashboards', 'labelKey' => 'tasksAL'],
     'recente-transacties' => ['sectie' => 'dashboards', 'labelKey' => 'recentTransactions'],
     'overzicht'           => ['sectie' => 'dashboards', 'labelKey' => 'overview'],
