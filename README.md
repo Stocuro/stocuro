@@ -60,6 +60,22 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.16 — Packages with several barcodes, glued scans, QR expiry date.** When the plain EAN barcode
+  and the full GS1 barcode of the same label arrive as one scan (no Enter in
+  between), the repeated GTIN is now skipped. Before, the rest of the scan
+  was read as the lot number (e.g. lot "08844503240041729032910H3554035"
+  instead of "H3554035") and the expiry date was lost. Glued scans are now
+  split: the plain EAN scanned twice (gloves, lidocaine) counts as two
+  pieces, two different products as two lines, and plain EAN + full
+  barcode of the same product as one piece (two codes on one label). The
+  scan field shows them as separate lines straight away.
+  Packages with several codes: the EAN-only barcode and the lot/date-only
+  barcode now combine into one piece in either order, and a complete code
+  (e.g. the QR code) scanned after a wrong or incomplete scan of the same
+  package replaces it straight away. QR codes (GS1 Digital Link) with the
+  expiry date in the query part (`?17=290329`, as the standard prescribes)
+  now keep that date; it used to be dropped.
+
 - **v1.1.15 — Min/max from Locations, restock in whole boxes.** In
   Locations, an opened cabinet now has editable Min and Max fields per
   product (saved when you leave the field or press Enter; the stock status

@@ -77,15 +77,20 @@ const GS1_AI_LENGTHS = [
 ];
 
 /**
- * Herkent een GS1 Digital Link-URL (bv. https://id.gs1.org/01/xxxx/17/yyyy/
- * 10/zzzz, eventueel met een leverancier-eigen domein) en zet 'm om naar
- * dezelfde kale AI-tekenreeks-vorm die de rest van deze parser al begrijpt
- * (dus "01" . gtin . "17" . datum . "10" . lot, in de volgorde die de URL
- * zelf aanhoudt -- de tokenizer hieronder is toch al volgorde-onafhankelijk).
+ * Herkent een GS1 Digital Link-URL (bv. https://id.gs1.org/01/xxxx/10/zzzz
+ * ?17=yymmdd, eventueel met een leverancier-eigen domein; zo staat het in de
+ * QR-code op veel verpakkingen) en zet 'm om naar de haakjesnotatie
+ * "(01)xxxx(10)zzzz(17)yymmdd", die gs1ParseHaakjes() ondubbelzinnig leest.
  * Geeft de ORIGINELE string terug als dit geen GS1 Digital Link-achtige URL
  * blijkt te zijn (dan probeert de aanroeper het gewoon als kale AI-string).
  *
- * Ondersteunt alleen numerieke AI's in het pad (/01/.../17/...), niet de
+ * v1.1.16: volgens de standaard staan het GTIN en lot/serienummer in het pad
+ * en gegevens als de vervaldatum in het querydeel (?17=290329). Die werden
+ * genegeerd, waardoor de vervaldatum uit zo'n QR-code verloren ging. Ook
+ * kwamen lot en vervaldatum vroeger als kale reeks "...10LOT17DATUM" terug,
+ * zonder scheiding; met haakjes is dat niet meer nodig.
+ *
+ * Ondersteunt alleen numerieke AI's (/01/.../10/..., ?17=...), niet de
  * GS1 Digital Link "korte naam"-aliassen (zoals /gtin/ i.p.v. /01/) -- dat
  * is een uitbreiding voor als dat in de praktijk nodig blijkt.
  */
@@ -100,24 +105,40 @@ function gs1OntvouwDigitalLink(string $raw): string {
     }
 
     $segmenten = array_values(array_filter(explode('/', $path), fn($s) => $s !== ''));
-    // Moet een even aantal segmenten zijn (AI, waarde, AI, waarde, ...) en
-    // elk AI-segment moet een bekende AI zijn -- anders is dit geen
-    // (ondersteunde) GS1 Digital Link en laten we de string ongemoeid.
+    // Het pad eindigt op AI/waarde-paren (AI, waarde, AI, waarde, ...),
+    // beginnend bij /01/. Een eventueel voorvoegsel van de leverancier ervoor
+    // (bv. /dl/01/...) wordt overgeslagen. Elk AI moet een bekend AI zijn,
+    // anders is dit geen (ondersteunde) GS1 Digital Link.
+    $start = array_search('01', $segmenten, true);
+    if ($start === false) return $raw;
+    $segmenten = array_slice($segmenten, $start);
     if (count($segmenten) < 2 || count($segmenten) % 2 !== 0) {
         return $raw;
     }
 
-    $opnieuwOpgebouwd = '';
+    $velden = [];
     for ($i = 0; $i < count($segmenten); $i += 2) {
         $ai = $segmenten[$i];
-        $waarde = $segmenten[$i + 1];
         if (!array_key_exists($ai, GS1_AI_LENGTHS)) {
             return $raw; // Onbekend AI-segment in het pad -- geen GS1 Digital Link zoals wij die verwachten.
         }
-        $opnieuwOpgebouwd .= $ai . rawurldecode($waarde);
+        $velden[$ai] ??= rawurldecode($segmenten[$i + 1]);
     }
 
-    return $opnieuwOpgebouwd;
+    // Querydeel: bekende AI's (bv. 17 vervaldatum) overnemen, de rest
+    // (bv. tracking-parameters van de leverancier) negeren.
+    $query = parse_url($raw, PHP_URL_QUERY);
+    if ($query) {
+        parse_str($query, $params);
+        foreach ($params as $ai => $waarde) {
+            $ai = (string) $ai;
+            if (array_key_exists($ai, GS1_AI_LENGTHS) && is_string($waarde) && $waarde !== '') $velden[$ai] ??= $waarde;
+        }
+    }
+
+    $uit = '';
+    foreach ($velden as $ai => $waarde) $uit .= '(' . $ai . ')' . $waarde;
+    return $uit;
 }
 
 /**
@@ -241,6 +262,45 @@ function gs1HeeftGeldigeGtin(string $rawString): bool {
  *         expiry is een 'd-m-Y'-string (zelfde notatie als de oude
  *         Sheets-kolom), zodat de aanroeper zelf naar DATE kan casten.
  */
+/**
+ * Aan elkaar geplakte scans uit elkaar halen (v1.1.16). Komen twee scans
+ * zonder Enter ertussen binnen, dan begint de regel met een kale GS1-code
+ * ("01" + 14 cijfers, verder niets) direct gevolgd door weer "01" + 14
+ * cijfers. Dat kan niet in één GS1-barcode (AI 01 komt één keer voor), dus
+ * het zijn twee scans:
+ *  - kale EAN + volledige barcode van hetzelfde product: twee codes op één
+ *    etiket = één stuk -> alleen de volledige barcode blijft over;
+ *  - twee keer de kale EAN (bijv. 2x lidocaïne of handschoenen), of twee
+ *    verschillende producten -> twee regels = twee stuks.
+ * Andere regels komen ongewijzigd terug.
+ * @return list<string>
+ */
+function gs1SplitsGeplakteScans(string $line): array {
+    $uit = [];
+    while (preg_match('/^01(\d{14})(01(\d{14}).*)$/s', $line, $m)) {
+        [, $gtin, $rest, $volgendeGtin] = $m;
+        // Volledige barcode = na het GTIN volgt echte data (lot/datum), niet
+        // nog een geplakte kale code (3x de kale EAN = 3 stuks).
+        if ($volgendeGtin === $gtin && strlen($rest) > 16 && !preg_match('/^01\d{14}01\d{14}/', $rest)) {
+            $line = $rest; // kale EAN + volledige barcode van hetzelfde etiket
+            continue;
+        }
+        $uit[] = '01' . $gtin;
+        $line = $rest;
+    }
+    $uit[] = $line;
+    return $uit;
+}
+
+/** gs1SplitsGeplakteScans() over een lijst scanregels. @return list<string> */
+function gs1SplitsGeplakteRegels(array $lines): array {
+    $uit = [];
+    foreach ($lines as $line) {
+        foreach (gs1SplitsGeplakteScans(trim((string) $line)) as $deel) $uit[] = $deel;
+    }
+    return $uit;
+}
+
 function parseGS1Raw(?string $rawString): array {
     if (!$rawString) {
         return ['ean' => '', 'lot' => null, 'expiry' => null, 'interneRef' => ''];
@@ -303,6 +363,16 @@ function parseGS1Raw(?string $rawString): array {
             $pos += 2;
             $ean = substr($rawString, $pos, 14);
             $pos += 14;
+            continue;
+        }
+        // v1.1.16: hetzelfde GTIN nog een keer, bijv. eerst de losse
+        // EAN-barcode en direct daarna de volledige GS1-barcode van hetzelfde
+        // etiket zonder Enter ertussen ("0100884450324004" +
+        // "01008844503240041729032910H3554035"). Overslaan; anders schoof
+        // de lus één teken op, zag daar "10" en las de rest als lotnummer
+        // (lot "08844503240041729032910H3554035", geen vervaldatum).
+        if ($ai2 === '01' && $ean !== '' && substr($rawString, $pos + 2, 14) === $ean) {
+            $pos += 16;
             continue;
         }
         if ($ai2 === '11') {

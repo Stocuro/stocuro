@@ -9338,6 +9338,91 @@ function dozenSuffixHtml(dozen) {
   return ' <span style="color:#666; font-size:12px;">(' + (dozen === 1 ? t('doosSuffix1') : tf('doosSuffix', { n: dozen })) + ')</span>';
 }
 
+/**
+ * Scans van één verpakking samenvoegen (v1.1.12, uitgebreid in v1.1.16).
+ * Werkt op de laatste scan van de scanlijst; geeft de nieuwe tekst van het
+ * scanveld terug, of null als er niets samen te voegen is.
+ *
+ * Sommige verpakkingen hebben een barcode met alleen de EAN, een barcode
+ * met alleen lot + vervaldatum, en soms nog een QR-code met alles erin.
+ *  A. EAN en lot/datum-barcode, in willekeurige volgorde, direct na elkaar
+ *     -> één regel ("01" + EAN + lot/datum), één stuk.
+ *  B. Een complete scan (lot en datum compleet, bijv. de QR-code) vervangt
+ *     de foute scan(s) direct ervoor van dezelfde verpakking: een
+ *     onvolledige scan van hetzelfde product, of een losse lot/datum-barcode
+ *     met hetzelfde lot. Zo hoeft na het foutsignaal niets weggehaald.
+ * Twee keer de kale EAN van een product zonder lot (lidocaïne,
+ * handschoenen) blijft twee stuks: samenvoegen gebeurt alleen als er bij
+ * de eerste scan iets ontbrak.
+ *
+ * @param regels antwoord van api/scan_preview.php ({i, type, line, ean, mist, lot})
+ * @param tekst  huidige inhoud van het scanveld
+ */
+function scanSamenvoegen(regels, tekst) {
+  const scans = (regels || []).filter(function (r) { return r.type !== 'pas'; }).sort(function (a, b) { return a.i - b.i; });
+  if (scans.length < 2) return null;
+  const mist = function (r) { return !!(r.mist && r.mist.length); };
+  const regel = function (r) { return String(r.line || '').trim(); };
+  // Alleen de EAN (kaal, of "01" + GTIN), die ook echt de EAN van het product is.
+  const kaleEan = function (r) {
+    if (r.type !== 'product') return false;
+    const l = regel(r);
+    const d = /^01\d{14}$/.test(l) ? l.slice(2) : (/^\d{8,14}$/.test(l) ? ('00000000000000' + l).slice(-14) : null);
+    return d !== null && d === String(r.ean);
+  };
+  // Onbekende regel die begint met een GS1-veld voor lot (10), vervaldatum (17),
+  // productiedatum (11) of serienummer (21): een losse lot/datum-barcode.
+  const lotRegel = function (r) { return r.type === 'onbekend' && /^(10|11|17|21)\S{2,}$/.test(regel(r)); };
+  const nu = scans[scans.length - 1], vorige = scans[scans.length - 2];
+  const delen = String(tekst).split('\n');
+
+  // A. EAN + lot/datum-barcode -> één regel.
+  let kaal = null, lot = null;
+  if (kaleEan(vorige) && mist(vorige) && lotRegel(nu)) { kaal = vorige; lot = nu; }
+  else if (lotRegel(vorige) && kaleEan(nu) && mist(nu)) { kaal = nu; lot = vorige; }
+  if (kaal) {
+    delen[Math.min(kaal.i, lot.i)] = '01' + kaal.ean + regel(lot);
+    delen.splice(Math.max(kaal.i, lot.i), 1);
+    return delen.join('\n');
+  }
+
+  // B. Complete scan vervangt de foute scan(s) direct ervoor.
+  if (nu.type === 'product' && !mist(nu)) {
+    const weg = [];
+    for (let k = scans.length - 2; k >= 0 && k >= scans.length - 3; k--) {
+      const r = scans[k];
+      const zelfdeOnvolledig = r.type === 'product' && r.ean === nu.ean && mist(r);
+      const losseLot = lotRegel(r) && !!nu.lot && regel(r).indexOf(nu.lot) !== -1;
+      if (zelfdeOnvolledig || losseLot) weg.push(r.i); else break;
+    }
+    if (weg.length) {
+      weg.sort(function (a, b) { return b - a; }).forEach(function (i) { delen.splice(i, 1); });
+      return delen.join('\n');
+    }
+  }
+  return null;
+}
+
+/**
+ * Aan elkaar geplakte scans uit elkaar halen (v1.1.16), zelfde regel als
+ * gs1SplitsGeplakteScans() in includes/gs1_parser.php:
+ *  - kale EAN + volledige barcode van hetzelfde product = één etiket, één stuk;
+ *  - 2x de kale EAN, of twee verschillende producten = twee regels.
+ */
+function splitsGeplakteScans(tekst) {
+  return String(tekst).split('\n').map(function (regel) {
+    const delen = [];
+    let m;
+    while ((m = /^01(\d{14})(01(\d{14})[\s\S]*)$/.exec(regel))) {
+      if (m[3] === m[1] && m[2].length > 16 && !/^01\d{14}01\d{14}/.test(m[2])) { regel = m[2]; continue; }
+      delen.push('01' + m[1]);
+      regel = m[2];
+    }
+    delen.push(regel);
+    return delen.join('\n');
+  }).join('\n');
+}
+
 /** Paklijst: "1 doos" / "2 dozen" onder het aantal stuks (v1.1.15). */
 function bvDozenHtml(dozen) {
   if (!dozen) return '';
@@ -13065,6 +13150,13 @@ function initScanLijst(opts) {
   });
 
   function vernieuw() {
+    // v1.1.16: aan elkaar geplakte scans (geen Enter ertussen) eerst in
+    // aparte regels zetten, zodat lijst, "−"-knop en boeking overeenkomen.
+    const gesplitst = splitsGeplakteScans(ta.value);
+    if (gesplitst !== ta.value) {
+      ta.value = gesplitst;
+      try { ta.selectionStart = ta.selectionEnd = ta.value.length; } catch (e) {}
+    }
     const raw = ta.value;
     const mijn = ++volgnr;
     if (!raw.trim()) { groepen = []; hoogsteGemeld = -1; render([]); return; }
@@ -13075,14 +13167,13 @@ function initScanLijst(opts) {
       // hetzelfde product (v1.1.12): per ongeluk de kale EAN gescand, daarna
       // de barcode met lot en vervaldatum. Dan vervangt de tweede de eerste
       // (één stuk, met lot) i.p.v. twee stuks; niets handmatig weghalen.
-      const scans = regels.filter(function (r) { return r.type !== 'pas'; }).sort(function (a, b) { return a.i - b.i; });
-      if (scans.length >= 2 && ta.value === raw) {
-        const nu = scans[scans.length - 1], vorige = scans[scans.length - 2];
-        if (nu.type === 'product' && vorige.type === 'product' && nu.ean === vorige.ean
-          && vorige.mist && vorige.mist.length && !(nu.mist && nu.mist.length)) {
-          const regelsTa = ta.value.split('\n');
-          regelsTa.splice(vorige.i, 1);
-          ta.value = regelsTa.join('\n');
+      // v1.1.16: ook een losse lot/datum-barcode, in willekeurige volgorde,
+      // en een complete code (QR) die foute scans ervoor vervangt -- zie
+      // scanSamenvoegen().
+      if (ta.value === raw) {
+        const samen = scanSamenvoegen(regels, ta.value);
+        if (samen !== null) {
+          ta.value = samen;
           netAangevuld = true;
           plan(true);
           return;

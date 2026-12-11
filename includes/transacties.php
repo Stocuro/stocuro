@@ -174,7 +174,10 @@ function splitsBekendOnbekend(array $lines, bool $koppelen = true): array {
     $bekend = [];
     $onbekend = [];
 
-    foreach ($lines as $line) {
+    // v1.1.16: aan elkaar geplakte scans eerst uit elkaar halen (2x de kale
+    // EAN = 2 stuks), zie gs1SplitsGeplakteScans(). Het scanveld doet dit
+    // ook al (splitsGeplakteScans() in app.js); dit is het vangnet.
+    foreach (gs1SplitsGeplakteRegels($lines) as $line) {
         $line = trim($line);
         if ($line === '') continue;
 
