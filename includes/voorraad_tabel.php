@@ -307,7 +307,9 @@ function getVoorraadTabel(): array {
             ] : null,
             'moetBijgevuld' => $moetBijgevuld,
             'magBijvullen' => $magBijvullen,
-            'bijvullenHoeveel' => $moetBijgevuld ? max($row['max'] - $row['huidig'], $noodTekort) : null,
+            // v1.1.15: in hele dozen (naar beneden, min. 1 doos), zie rondBijvullenAfOpDoos().
+            'bijvullenHoeveel' => $moetBijgevuld ? rondBijvullenAfOpDoos(max($row['max'] - $row['huidig'], $noodTekort), $row['eenhedenPerDoos'])['stuks'] : null,
+            'bijvullenDozen' => $moetBijgevuld ? rondBijvullenAfOpDoos(max($row['max'] - $row['huidig'], $noodTekort), $row['eenhedenPerDoos'])['dozen'] : null,
             'bergingKanBestellen' => $bergingKanBestellen,
             'bergingNodig' => $bergingNodig,
             'bergingDozenNodig' => $bergingDozenNodig,

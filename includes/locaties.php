@@ -334,6 +334,7 @@ function kastProducten(string $locatieNaam, string $kast): array {
             'ean' => $ean, 'naam' => $a['productnaam'], 'categorie' => $a['categorie'] ?? '',
             'producent' => $a['producent'] ?? '', 'status' => $a['status'] ?? 'Actief',
             'besteltype' => $a['besteltype'] ?? '',
+            'eenhedenPerDoos' => !empty($a['eenheden_per_doos']) ? (int) $a['eenheden_per_doos'] : null,
             'foto' => !empty($a['foto_data']) ? 'data:' . ($a['foto_mime'] ?: 'image/jpeg') . ';base64,' . base64_encode($a['foto_data']) : null,
             'huidig' => (int) ($inKast[$ean] ?? 0), 'min' => $min, 'max' => $max,
             'vasteKast' => $vast, 'aantalKasten' => $aantalKasten,

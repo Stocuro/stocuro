@@ -795,6 +795,27 @@ function rondAfOpDoos(int $stuksNodig, ?int $eenhedenPerDoos): array {
     return ['stuks' => $dozen * $eenhedenPerDoos, 'dozen' => $dozen];
 }
 
+/**
+ * Bijvullen in hele dozen (v1.1.15). Anders dan bij bestellen (rondAfOpDoos(),
+ * naar boven) wordt hier naar BENEDEN afgerond: wat je uit de berging pakt
+ * mag de kast niet boven de max brengen. Staat het product op de bijvullijst,
+ * dan is het advies wel altijd minstens 1 doos.
+ *
+ * Voorbeeld min 5 / max 10 / doos 5: bij 4 stuks tekort 6 -> 1 doos (5),
+ * bij 0 stuks tekort 10 -> 2 dozen (10).
+ *
+ * Zonder doosverpakking blijft het tekort in stuks en is 'dozen' null.
+ *
+ * @return array{stuks:int, dozen:?int}
+ */
+function rondBijvullenAfOpDoos(int $tekort, ?int $eenhedenPerDoos): array {
+    if ($tekort <= 0 || !$eenhedenPerDoos || $eenhedenPerDoos < 2) {
+        return ['stuks' => $tekort, 'dozen' => null];
+    }
+    $dozen = max(1, intdiv($tekort, $eenhedenPerDoos));
+    return ['stuks' => $dozen * $eenhedenPerDoos, 'dozen' => $dozen];
+}
+
 // =====================================================================
 // DASHBOARD: BERGING / BESTELLIJST LOGISTIEK — poort van getBergingData().
 // Sinds kamers geen eigen minimum meer
@@ -998,11 +1019,12 @@ function getBoodschappenData(): array {
         // Logistiek het magazijn beheert (onbeperkt, migratie 048).
         if (!$onbeperkt && $bergingHuidig <= 0) continue;
 
-        $stuksNodig = $row['max'] - $row['huidig'];
+        // v1.1.15: in hele dozen, zie rondBijvullenAfOpDoos().
+        $bijvul = rondBijvullenAfOpDoos($row['max'] - $row['huidig'], $row['eenhedenPerDoos'] ?? null);
 
         $result[$row['locatie']][] = [
             'ean' => $row['ean'], 'naam' => $row['naam'], 'huidig' => $row['huidig'],
-            'hoeveel' => $stuksNodig, 'bergingHuidig' => $bergingHuidig,
+            'hoeveel' => $bijvul['stuks'], 'dozen' => $bijvul['dozen'], 'bergingHuidig' => $bergingHuidig,
         ];
     }
     return $result;

@@ -1219,3 +1219,15 @@ tbody.pl-locgroep tr.pk-subrij td { background: color-mix(in srgb, var(--loc-kle
 .pl-kast-pijl { display: block; text-align: right; color: var(--loc-kleur, #667eea); font-weight: 700; padding-right: 0.3rem; }
 tbody.pl-locgroep tr:last-child td { border-bottom: 1px solid color-mix(in srgb, var(--loc-kleur, #667eea) 35%, white); }
 tbody.pl-loc-tussen td { height: 12px; padding: 0 !important; border: none !important; background: white !important; }
+
+/* v1.1.15: min/max direct wijzigen in een uitgeklapte kast (Locaties). */
+input.lc-mm { width: 72px; padding: 4px 6px; }
+.lc-mm-cel { white-space: nowrap; }
+.lc-mm-cel .bt-badge { margin-left: 4px; }
+.lc-mm-status { font-size: 12px; margin-top: 2px; }
+.lc-mm-status:empty { display: none; }
+.lc-mm-status.lc-mm-fout { color: #b91c1c; }
+tr.lc-mm-foutrij input.lc-mm { border-color: #dc2626; }
+/* v1.1.15: bijvullen in hele dozen. */
+.bv-dozen { font-size: 12px; color: #555; font-weight: 600; }
+.pk-doos-hint { flex-basis: 100%; color: #92400e; margin: 2px 0 0; }

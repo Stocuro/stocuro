@@ -1778,6 +1778,10 @@ const TRANSLATIONS = {
     apDoosEan: 'Box EAN/barcode (fallback, only if no GS1 is available)',
     apEenhedenPerDoos: 'Units per box',
     doosSuffix: '= {n} boxes',
+    doosSuffix1: '= 1 box',
+    bvDoos1: '1 box',
+    bvDozenN: '{n} boxes',
+    doosMinMaxWaarschuwing: 'Note: with boxes of {doos}, max must be at least {max} to restock a whole box.',
     apLogistiekTitle: '🏷️ Internal logistics code (optional)',
     apLogistiekHint: "Only fill this in if you want your own printable barcode label for this product (e.g. for a shelf label), separate from the manufacturer's EAN. Fully manual -- always entered by hand, never generated automatically. Scanning the printed label will be recognized the same as the product's own EAN, anywhere a barcode is scanned.",
     apAltCodesTitle: '🏷️ Alternative barcodes/QR codes',
@@ -1859,6 +1863,9 @@ const TRANSLATIONS = {
     lcKastVerwijderen: 'Remove',
     lcKastVerwijderVraag: 'Remove the empty cabinet "{naam}" from {locatie}?',
     lcKastLeeg: 'This cabinet is still empty. Fill it with a stock-take (Tasks → Stock-take).',
+    lcMmHint: 'Change min and max right here: saved as soon as you leave the field or press Enter.',
+    lcMmOpgeslagen: 'Saved',
+    lcMmMinGroter: 'Min cannot be higher than max.',
     lcKastToon: 'show',
     lcKastVerberg: 'hide',
     hwVervalfocusSummaryAantal: '{n} lot(s) already expired.',
@@ -3444,6 +3451,10 @@ const TRANSLATIONS = {
     apDoosEan: 'Doos-EAN/barcode (terugval, alleen zonder GS1)',
     apEenhedenPerDoos: 'Stuks per doos',
     doosSuffix: '= {n} dozen',
+    doosSuffix1: '= 1 doos',
+    bvDoos1: '1 doos',
+    bvDozenN: '{n} dozen',
+    doosMinMaxWaarschuwing: 'Let op: met dozen van {doos} is max minimaal {max} nodig om een hele doos bij te kunnen vullen.',
     apLogistiekTitle: '🏷️ Interne logistiekcode (optioneel)',
     apLogistiekHint: 'Alleen invullen als je een eigen printbaar barcode-label voor dit product wilt (bijv. voor een schaplabel), los van het EAN van de fabrikant. Volledig handmatig -- altijd zelf ingevuld, nooit automatisch gegenereerd. Het geprinte label scannen wordt overal herkend alsof het EAN van het product zelf gescand is.',
     apAltCodesTitle: '🏷️ Alternatieve barcodes/QR-codes',
@@ -3521,6 +3532,9 @@ const TRANSLATIONS = {
     lcKastVerwijderen: 'Verwijderen',
     lcKastVerwijderVraag: 'De lege kast "{naam}" op {locatie} verwijderen?',
     lcKastLeeg: 'Deze kast is nog leeg. Vul hem met een inventarisatie (Taken → Inventarisatie).',
+    lcMmHint: 'Pas min en max hier direct aan: opgeslagen zodra je het veld verlaat of op Enter drukt.',
+    lcMmOpgeslagen: 'Opgeslagen',
+    lcMmMinGroter: 'Min mag niet hoger zijn dan max.',
     lcKastToon: 'tonen',
     lcKastVerberg: 'verbergen',
     hwVervalfocusSummaryAantal: '{n} lot(en) al vervallen.',
@@ -6802,12 +6816,12 @@ function wireKastenBeheer(data) {
       if (paneel.style.display !== 'none') { paneel.style.display = 'none'; return; }
       const item = (data.voorraad_per_locatie || []).find(function (v) { return v.locatie === locatie; }) || { kasten: [] };
       paneel.style.display = '';
-      tekenKastenPaneel(paneel, data.ean, locatie, item.kasten || []);
+      tekenKastenPaneel(paneel, data.ean, locatie, item.kasten || [], data.eenhedenPerDoos);
     });
   });
 }
 
-function tekenKastenPaneel(paneel, ean, locatie, kasten) {
+function tekenKastenPaneel(paneel, ean, locatie, kasten, perDoos) {
   let html = '<p class="form-hint" style="margin:0.5rem 0">' + escapeHtml(t('pkUitleg')) + '</p><div class="pk-kasten">';
   kasten.forEach(function (k) {
     if (!k.kast) return;
@@ -6817,7 +6831,8 @@ function tekenKastenPaneel(paneel, ean, locatie, kasten) {
       + '<label>Max <input type="number" min="0" class="pk-max" value="' + k.max + '"></label>'
       + '<button type="button" class="action-btn pk-opslaan">' + t('pkOpslaan') + '</button>'
       + (k.vast ? '' : '<button type="button" class="action-btn pk-vast">' + t('pkMaakVast') + '</button>')
-      + '<button type="button" class="action-btn pk-weg" title="' + escapeAttr(t('pkWegTitel')) + '">✕</button></div>';
+      + '<button type="button" class="action-btn pk-weg" title="' + escapeAttr(t('pkWegTitel')) + '">✕</button>'
+      + (doosMinMaxWaarschuwing(k.min, k.max, perDoos) ? '<div class="form-hint pk-doos-hint">' + escapeHtml(doosMinMaxWaarschuwing(k.min, k.max, perDoos)) + '</div>' : '') + '</div>';
   });
   html += '</div><div class="pk-nieuw"><input type="text" class="pk-nieuw-naam" maxlength="100" placeholder="' + escapeAttr(t('pkNieuwPlaceholder')) + '" list="pkKastLijst">'
     + '<datalist id="pkKastLijst"></datalist>'
@@ -7822,13 +7837,13 @@ function renderVoorraadTabelInhoud() {
       } else if (r.handmatigNodig !== null) {
         actieHtml = '<button class="action-btn btn-bestellen" data-ean="' + escapeAttr(r.ean) + '" data-naam="' + escapeAttr(r.naam) + '" data-aantal="' + r.handmatigNodig + '">' + t('toOrder2') + '</button>' + dozenSuffixHtml(r.handmatigDozenNodig);
       } else if (r.magBijvullen) {
-        actieHtml = statusBadgeHtml('LAAG') + ' +' + r.bijvullenHoeveel;
+        actieHtml = statusBadgeHtml('LAAG') + ' +' + r.bijvullenHoeveel + dozenSuffixHtml(r.bijvullenDozen);
       } else if (r.moetBijgevuld) {
         // Bugfix: onder minimum, maar Berging heeft
         // zelf (nog) geen voorraad om vanuit bij te vullen -- dit MOET
         // zichtbaar blijven als tekort, niet als "-" (of erger, als
         // "voldoende voorraad") verdwijnen.
-        actieHtml = statusBadgeHtml('LEEG') + ' ' + t('vtBergingLeeg') + ' (+' + r.bijvullenHoeveel + ')';
+        actieHtml = statusBadgeHtml('LEEG') + ' ' + t('vtBergingLeeg') + ' (+' + r.bijvullenHoeveel + ')' + dozenSuffixHtml(r.bijvullenDozen);
       }
       html += '<td>' + actieHtml + '</td></tr>';
     });
@@ -8019,7 +8034,8 @@ function renderBijvullen(voorraad, locRows) {
       if (!k) return;
       const onderPeil = k.min > 0 ? k.voorraad < k.min : k.voorraad < k.max;
       const tekort = onderPeil ? k.max - Math.max(0, k.voorraad) : 0;
-      if (tekort > 0) uit.push(Object.assign({}, r, { bijvullenHoeveel: tekort, kastlocatie: '', kasten: [], huidig: k.voorraad, max: k.max }));
+      const bijvul = rondBijvullenAfOpDoos(tekort, r.eenhedenPerDoos);
+      if (tekort > 0) uit.push(Object.assign({}, r, { bijvullenHoeveel: bijvul.stuks, bijvullenDozen: bijvul.dozen, kastlocatie: '', kasten: [], huidig: k.voorraad, max: k.max }));
     });
     return uit;
   };
@@ -8134,7 +8150,7 @@ function renderBijvullen(voorraad, locRows) {
         + '<div class="bv-route"><span>📦 ' + escapeHtml(vanaf) + '</span><span class="bv-route-pijl">→</span><span>📍 ' + escapeHtml(naar) + '</span></div>'
         + '<div class="bv-item-sub">' + escapeHtml(tf('bvNuVanMax', { huidig: r.huidig, max: r.max })) + ' ' + besteltypeBadgeHtml(r.besteltype) + '</div>'
         + (slStatus(r) ? '<div class="bv-schapleeg-badge">🚫 ' + escapeHtml(slDagenTekst(slStatus(r))) + '</div>' : '') + '</div>'
-        + '<div class="bv-item-aantal">' + (status === 'klaar' ? '<span class="bv-vink">✓</span>' : '<strong>+' + r.bijvullenHoeveel + '</strong>')
+        + '<div class="bv-item-aantal">' + (status === 'klaar' ? '<span class="bv-vink">✓</span>' : '<strong>+' + r.bijvullenHoeveel + '</strong>' + bvDozenHtml(r.bijvullenDozen))
         + (n > 0 && status !== 'klaar' ? '<div class="bv-item-sub">' + escapeHtml(tf('bvGescandVan', { n: n, m: r.bijvullenHoeveel })) + '</div>' : '')
         + (status !== 'klaar' && bergingNaam ? '<button type="button" class="bv-schapleeg-knop" data-ean="' + escapeAttr(r.ean) + '" title="' + escapeAttr(tf('slKnopTitel', { berging: bergingNaam })) + '">' + t('slKnop') + '</button>' : '')
         + '</div></div>';
@@ -8166,7 +8182,7 @@ function renderBijvullen(voorraad, locRows) {
           return '<div class="bv-item gedimd"><span class="list-thumb-placeholder bv-foto" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml((r.naam || '?').trim().charAt(0).toUpperCase()) + '</span>'
             + '<div class="bv-item-info"><a class="product-link bv-item-naam" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(r.naam) + '</a>'
             + '<div class="bv-schapleeg-badge">🚫 ' + escapeHtml(slDagenTekst(slStatus(r))) + '</div></div>'
-            + '<div class="bv-item-aantal"><strong>+' + r.bijvullenHoeveel + '</strong><button type="button" class="bv-schapleeg-ongedaan" data-ean="' + escapeAttr(r.ean) + '">' + t('slOngedaan') + '</button></div></div>';
+            + '<div class="bv-item-aantal"><strong>+' + r.bijvullenHoeveel + '</strong>' + bvDozenHtml(r.bijvullenDozen) + '<button type="button" class="bv-schapleeg-ongedaan" data-ean="' + escapeAttr(r.ean) + '">' + t('slOngedaan') + '</button></div></div>';
         }).join('') + '</div>';
       }
       slBlok += '</div>';
@@ -9319,7 +9335,37 @@ function showBoodschappenlijst() {
 // doosgrootte.
 function dozenSuffixHtml(dozen) {
   if (dozen === null || dozen === undefined) return '';
-  return ' <span style="color:#666; font-size:12px;">(' + tf('doosSuffix', { n: dozen }) + ')</span>';
+  return ' <span style="color:#666; font-size:12px;">(' + (dozen === 1 ? t('doosSuffix1') : tf('doosSuffix', { n: dozen })) + ')</span>';
+}
+
+/** Paklijst: "1 doos" / "2 dozen" onder het aantal stuks (v1.1.15). */
+function bvDozenHtml(dozen) {
+  if (!dozen) return '';
+  return '<div class="bv-dozen">' + escapeHtml(dozen === 1 ? t('bvDoos1') : tf('bvDozenN', { n: dozen })) + '</div>';
+}
+
+/**
+ * Bijvullen in hele dozen (v1.1.15), zelfde regel als
+ * rondBijvullenAfOpDoos() in includes/voorraad.php: naar beneden afronden,
+ * minimaal 1 doos. Zonder doosgrootte blijft het tekort in stuks.
+ */
+function rondBijvullenAfOpDoos(tekort, perDoos) {
+  perDoos = parseInt(perDoos, 10) || 0;
+  if (tekort <= 0 || perDoos < 2) return { stuks: tekort, dozen: null };
+  const dozen = Math.max(1, Math.floor(tekort / perDoos));
+  return { stuks: dozen * perDoos, dozen: dozen };
+}
+
+/**
+ * Past een hele doos tussen min en max? Bijvullen begint onder de min (of
+ * onder de max als er geen min is); daar moet nog een volle doos bij kunnen
+ * zonder boven de max te komen. Geeft een waarschuwingstekst of ''.
+ */
+function doosMinMaxWaarschuwing(min, max, perDoos) {
+  min = parseInt(min, 10) || 0; max = parseInt(max, 10) || 0; perDoos = parseInt(perDoos, 10) || 0;
+  if (perDoos < 2 || max <= 0) return '';
+  const nodig = (min > 0 ? min - 1 : max - 1) + perDoos;
+  return max < nodig ? tf('doosMinMaxWaarschuwing', { doos: perDoos, max: nodig }) : '';
 }
 
 // Dit scherm heette vroeger "Boodschappenlijst" en toonde
@@ -9350,7 +9396,7 @@ function renderBoodschappenlijst(data) {
     html += '<div class="section-title">' + loc + '</div>';
     html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('slCurrentAt') + loc + '</th><th>' + t('slNeeded') + '</th><th>' + t('slInStorage') + '</th></tr>';
     items.forEach(item => {
-      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + item.huidig + '</td><td><strong>+' + item.hoeveel + '</strong></td><td>' + item.bergingHuidig + '</td></tr>';
+      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + item.huidig + '</td><td><strong>+' + item.hoeveel + '</strong>' + dozenSuffixHtml(item.dozen) + '</td><td>' + item.bergingHuidig + '</td></tr>';
     });
     html += '</table>';
   });
@@ -15165,10 +15211,12 @@ function laadKastenBeheer() {
           rij.style.display = '';
           label.textContent = '(' + t('lcKastVerberg') + ')';
           const cel = rij.firstElementChild;
+          const locatie = this.getAttribute('data-locatie');
+          const kast = this.getAttribute('data-kast');
           cel.innerHTML = '<p class="form-hint">' + t('loading') + '</p>';
-          fetch('api/locaties.php?actie=kast_producten&locatie=' + encodeURIComponent(this.getAttribute('data-locatie')) + '&kast=' + encodeURIComponent(this.getAttribute('data-kast')), { credentials: 'same-origin' })
+          fetch('api/locaties.php?actie=kast_producten&locatie=' + encodeURIComponent(locatie) + '&kast=' + encodeURIComponent(kast), { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
-            .then(function (lijst) { cel.innerHTML = kastProductenTabelHtml(lijst); stapelNaamKolom(cel); wireProductLinks(cel); })
+            .then(function (lijst) { cel.innerHTML = kastProductenTabelHtml(lijst, magKastMinMaxWijzigen()); stapelNaamKolom(cel); wireProductLinks(cel); wireKastMinMax(cel, locatie, kast); })
             .catch(function () { cel.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
         });
       });
@@ -15237,24 +15285,100 @@ function laadKastenBeheer() {
     });
 }
 
+/**
+ * Min/max wijzigen vanuit Locaties (v1.1.15): zelfde recht als het
+ * kastenpaneel op de productpagina (niet het scanaccount, wel scherm
+ * Producten). De server controleert daarnaast schrijftoegang
+ * (api/plekken.php).
+ */
+function magKastMinMaxWijzigen() {
+  return magProductBewerken() && heeftScherm('product-search');
+}
+
 /** Producten in één kast (Beheer -> Locaties), zelfde opzet als het productoverzicht. */
-function kastProductenTabelHtml(lijst) {
+function kastProductenTabelHtml(lijst, bewerkbaar) {
   if (!Array.isArray(lijst)) return '<p class="empty">' + escapeHtml((lijst && lijst.error) || t('hwLoadError')) + '</p>';
   if (lijst.length === 0) return '<p class="empty">' + t('lcKastLeeg') + '</p>';
   // v1.0.76: zelfde indeling als het productoverzicht -- foto vooraan, naam
   // op een eigen regel, details eronder (stapelNaamKolom() na het invoegen).
-  let html = '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colManufacturer') + '</th>'
+  let html = (bewerkbaar ? '<p class="form-hint" style="margin:0.4rem 0;">' + t('lcMmHint') + '</p>' : '')
+    + '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colCategory') + '</th><th>' + t('colOrderType') + '</th><th>' + t('colManufacturer') + '</th>'
     + '<th>' + t('colCurrent') + '</th><th>Min</th><th>Max</th><th>' + t('colStatus') + '</th></tr>';
   lijst.forEach(function (p) {
     const statusBadge = p.status && p.status !== 'Actief'
       ? ' ' + statusBadgeHtml(p.status === 'Niet leverbaar' ? t('statusNietLeverbaar') : t('statusNietMeerInGebruik')) : '';
-    html += '<tr><td>' + listThumbHtml(p.foto, p.naam) + '<a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a>' + statusBadge + '</td>'
+    const vastBadge = p.aantalKasten > 1 && p.vasteKast ? ' <span class="bt-badge">' + t('pkVast') + '</span>' : '';
+    const minMaxCellen = bewerkbaar
+      ? '<td class="lc-mm-cel"><input type="number" min="0" inputmode="numeric" class="lc-mm lc-mm-min" value="' + escapeAttr(p.min) + '" data-oud="' + escapeAttr(p.min) + '" aria-label="Min"></td>'
+        + '<td class="lc-mm-cel"><input type="number" min="0" inputmode="numeric" class="lc-mm lc-mm-max" value="' + escapeAttr(p.max) + '" data-oud="' + escapeAttr(p.max) + '" aria-label="Max">' + vastBadge + '</td>'
+      : '<td>' + p.min + '</td><td>' + p.max + vastBadge + '</td>';
+    html += '<tr data-ean="' + escapeAttr(p.ean) + '" data-doos="' + escapeAttr(p.eenhedenPerDoos || '') + '"><td>' + listThumbHtml(p.foto, p.naam) + '<a class="product-link" data-ean="' + escapeAttr(p.ean) + '">' + escapeHtml(p.naam) + '</a>' + statusBadge + '</td>'
       + '<td>' + escapeHtml(p.categorie || '-') + '</td><td>' + besteltypeBadgeHtml(p.besteltype) + '</td><td>' + escapeHtml(p.producent || '-') + '</td>'
       + '<td><strong>' + p.huidig + '</strong>' + (p.aantalKasten > 1 ? '<div class="muted" style="font-size:12px">' + escapeHtml(tf('lcOokElders', { n: p.aantalKasten - 1, totaal: p.huidigLocatie })) + '</div>' : '') + '</td>'
-      + '<td>' + p.min + '</td><td>' + p.max + (p.aantalKasten > 1 && p.vasteKast ? ' <span class="bt-badge">' + t('pkVast') + '</span>' : '') + '</td>'
-      + '<td>' + (p.voorraadStatus ? statusBadgeHtml(p.voorraadStatus) : '-') + '</td></tr>';
+      + minMaxCellen
+      + '<td><span class="lc-mm-voorraadstatus">' + (p.voorraadStatus ? statusBadgeHtml(p.voorraadStatus) : '-') + '</span>'
+      + (bewerkbaar ? '<div class="lc-mm-status form-hint">' + escapeHtml(doosMinMaxWaarschuwing(p.min, p.max, p.eenhedenPerDoos)) + '</div>' : '') + '</td></tr>';
   });
   return html + '</table>';
+}
+
+/**
+ * Min/max-velden in een uitgeklapte kast: opslaan bij verlaten van het veld
+ * of Enter, per product via api/plekken.php (actie 'bijwerken', dezelfde
+ * route als het kastenpaneel op de productpagina). Daarna alleen de
+ * voorraadstatus van die rij verversen, zodat de focus blijft staan.
+ */
+function wireKastMinMax(cel, locatie, kast) {
+  cel.querySelectorAll('tr[data-ean]').forEach(function (rij) {
+    const minVeld = rij.querySelector('.lc-mm-min');
+    const maxVeld = rij.querySelector('.lc-mm-max');
+    if (!minVeld || !maxVeld) return;
+    const status = rij.querySelector('.lc-mm-status');
+    const ean = rij.getAttribute('data-ean');
+    let laatstVerstuurd = null; // change + blur mogen niet twee keer opslaan
+    const meld = function (tekst, fout) {
+      status.textContent = tekst;
+      status.classList.toggle('lc-mm-fout', !!fout);
+      rij.classList.toggle('lc-mm-foutrij', !!fout);
+    };
+    const opslaan = function () {
+      const min = minVeld.value.trim(), max = maxVeld.value.trim();
+      if (min === minVeld.getAttribute('data-oud') && max === maxVeld.getAttribute('data-oud')) return;
+      // Tussenstand tijdens het typen (min al hoger, max nog niet aangepast):
+      // pas opslaan als de focus de rij verlaat.
+      if (min !== '' && max !== '' && Number(min) > Number(max)) {
+        if (rij.contains(document.activeElement)) return;
+        meld(t('lcMmMinGroter'), true);
+        return;
+      }
+      if (laatstVerstuurd === min + '|' + max) return;
+      laatstVerstuurd = min + '|' + max;
+      meld('…', false);
+      apiPost('api/plekken.php', { actie: 'bijwerken', ean: ean, locatie: locatie, kast: kast, min: min, max: max }, function (res) {
+        if (!res || res.success === false || res.error) { laatstVerstuurd = null; meld((res && res.error) || t('somethingWrong'), true); return; }
+        minVeld.setAttribute('data-oud', min);
+        maxVeld.setAttribute('data-oud', max);
+        const waarschuwing = doosMinMaxWaarschuwing(min, max, rij.getAttribute('data-doos'));
+        meld('✓ ' + t('lcMmOpgeslagen') + (waarschuwing ? ' · ' + waarschuwing : ''), false);
+        // Voorraadstatus (OK/LAAG/HOOG) kan veranderd zijn.
+        fetch('api/locaties.php?actie=kast_producten&locatie=' + encodeURIComponent(locatie) + '&kast=' + encodeURIComponent(kast), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (lijst) {
+            const p = Array.isArray(lijst) && lijst.find(function (x) { return String(x.ean) === ean; });
+            const statusCel = rij.querySelector('.lc-mm-voorraadstatus');
+            if (p && statusCel) statusCel.innerHTML = p.voorraadStatus ? statusBadgeHtml(p.voorraadStatus) : '-';
+          }).catch(function () {});
+      }, function (err) { laatstVerstuurd = null; meld((err && err.error) || t('somethingWrong'), true); });
+    };
+    [minVeld, maxVeld].forEach(function (veld) {
+      veld.addEventListener('change', opslaan);
+      veld.addEventListener('blur', function () { setTimeout(opslaan, 0); });
+      veld.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); veld === minVeld ? maxVeld.focus() : veld.blur(); }
+      });
+      veld.addEventListener('focus', function () { this.select(); });
+    });
+  });
 }
 
 function wireProductLinks(container) {

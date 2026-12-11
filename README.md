@@ -60,6 +60,17 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.15 — Min/max from Locations, restock in whole boxes.** In
+  Locations, an opened cabinet now has editable Min and Max fields per
+  product (saved when you leave the field or press Enter; the stock status
+  updates straight away). Restocking now advises whole boxes for products
+  with a box size: rounded down so the cabinet does not go above max, but
+  always at least one box (min 5 / max 10 / box of 5: 4 left → 1 box, empty
+  → 2 boxes). The restock list shows "1 box" under the number. When min and
+  max leave no room for a whole box, Locations and the product's cabinet
+  panel show a hint ("max must be at least 9"). Ordering already rounded up
+  to whole boxes and is unchanged.
+
 - **v1.1.14 — Safe to put online.** Nobody sees anything without signing in
   any more: the read-only guest view is off by default (switch it on for a
   demo with `STOCURO_GAST_MODUS=1`). Guessing passwords is limited (5 wrong
