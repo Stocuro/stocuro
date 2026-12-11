@@ -88,6 +88,40 @@ if (file_exists(INSTALL_LOCK_PATH)) {
             . '<p><a href="app.php">← Terug naar de app</a></p>');
     }
 
+    // v1.1.20: fictieve demodata inladen (alleen lege installatie of over
+    // eerdere demodata heen; gebruikers en instellingen blijven staan).
+    require_once __DIR__ . '/includes/demodata.php';
+    $demo = demodataMagLaden(db());
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['actie'] ?? '') === 'demodata_laden') {
+        controleerHerkomstVerzoek();
+        if (!$demo['mag'] || empty($_POST['bevestig'])) {
+            paginaOmheen('Demodata', '<h1>Demodata niet geladen</h1><p>' . h(!$demo['mag'] ? $demo['reden'] : 'Vink eerst aan dat dit een demo- of testomgeving is.') . '</p><p><a href="install.php">← Terug</a></p>');
+        }
+        $dagen = in_array((int) ($_POST['dagen'] ?? 730), [365, 730], true) ? (int) $_POST['dagen'] : 730;
+        @ini_set('output_buffering', '0');
+        while (ob_get_level() > 0) ob_end_flush();
+        echo '<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Demodata — Stocuro</title><link rel="stylesheet" href="assets/css/style.css"></head>'
+            . '<body><div style="max-width:640px;margin:48px auto;padding:0 16px;"><h1>Demodata inladen</h1>'
+            . '<div style="background:#111;color:#ddd;padding:12px;border-radius:6px;font-family:monospace;font-size:13px;white-space:pre-wrap;">';
+        flush();
+        $r = laadDemodata(db(), ['dagen' => $dagen], function (string $regel): void { echo h($regel) . "\n"; flush(); });
+        echo '</div>' . ($r['success']
+            ? '<p style="margin-top:16px;">✅ Gelukt: ' . (int) ($r['aantallen']['artikelen'] ?? 0) . ' producten en ' . (int) ($r['aantallen']['transactielog'] ?? 0) . ' boekingen (' . h(implode(' t/m ', $r['periode'])) . '). Je eigen account is ongewijzigd.</p>'
+            : '<p style="margin-top:16px;color:#b00;">❌ Er ging iets mis: ' . h($r['error']) . '</p>')
+            . '<p><a href="app.php">Naar de app →</a></p></div></body></html>';
+        exit;
+    }
+    $demoBlok = !$demo['mag'] ? '' : '<hr style="margin:32px 0;"><h2>Demodata inladen</h2>'
+        . '<p>Alleen voor een <b>demo- of testomgeving</b>. Vult Stocuro met een grote, volledig verzonnen dataset: '
+        . 'ongeveer 450 producten, 4 locaties met kasten, bestellingen, tellingen en zo’n 100.000 boekingen, eindigend op vandaag. '
+        . 'Gebruikers, groepen, licenties en instellingen worden niet aangeraakt; je kunt gewoon blijven inloggen.</p>'
+        . '<p style="color:#888;font-size:14px;">' . h($demo['reden']) . '</p>'
+        . '<form method="post"><input type="hidden" name="actie" value="demodata_laden">'
+        . '<p><label><input type="radio" name="dagen" value="365"> 1 jaar geschiedenis</label> &nbsp; '
+        . '<label><input type="radio" name="dagen" value="730" checked> 2 jaar geschiedenis</label></p>'
+        . '<p><label><input type="checkbox" name="bevestig" value="1" required> Dit is een demo- of testomgeving; hier horen geen echte gegevens in.</label></p>'
+        . '<button type="submit" class="btn-save">Demodata inladen</button></form>';
+
     paginaOmheen('Updatepad', '<h1>Stocuro is al geïnstalleerd</h1>'
         . '<p>Ingelogd als beheerder: ' . h($ingelogd['naam']) . '.</p>'
         . '<p>Heb je zojuist een nieuwere versie geüpload (inclusief dit install.php-bestand)? '
@@ -95,6 +129,7 @@ if (file_exists(INSTALL_LOCK_PATH)) {
         . 'geconfigureerd en er wordt geen nieuw account aangemaakt.</p>'
         . '<form method="post"><input type="hidden" name="actie" value="migraties_uitvoeren">'
         . '<button type="submit" class="btn-save">Nieuwe migraties uitvoeren</button></form>'
+        . $demoBlok
         . '<p style="margin-top:24px;"><a href="app.php">← Terug naar de app</a></p>');
 }
 

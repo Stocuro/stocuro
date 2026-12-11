@@ -60,6 +60,21 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.20 — Demo data.** A large, entirely fictional dataset for a demo or
+  test environment: ~450 products in the category mix of a real
+  interventional radiology department, 4 locations with 17 cabinets, and a
+  simulated two years (≈110,000 bookings, orders with lead times and
+  partial deliveries, FEFO consumption, restocking in whole boxes,
+  quarterly counts, expiries, patient-bound orders with an order number
+  only). Generated at load time and ending today, so it never goes stale;
+  reproducible per seed. Load it as administrator from `install.php`
+  ("Demodata inladen"), or `php migratie/genereer_demodata.php --laden
+  --ja` / `--uit=file.sql.gz`. Only allowed on an empty installation or
+  over earlier demo data; users, groups, licences and settings are never
+  touched. EANs use the GS1 restricted-circulation range (`029…`).
+  `STOCURO_DB_DATABASE` (command line only) points scripts at another
+  database. Test: `tests/demodata_test.php`.
+
 - **v1.1.19 — Installs on MariaDB servers with a different default
   collation.** Migrations 057–068 no longer hard-code
   `utf8mb4_uca1400_ai_ci`; every table follows the server default, so a

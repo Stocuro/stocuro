@@ -22,6 +22,14 @@ function db(): PDO {
 
     $cfg = require $localConfigPath;
 
+    // Alleen op de opdrachtregel: tijdelijk een andere database gebruiken
+    // (bijv. STOCURO_DB_DATABASE=stocuro_demo php sql/migrate.php), om
+    // nepdata te maken en te controleren zonder de echte data te raken.
+    if (PHP_SAPI === 'cli') {
+        $andere = getenv('STOCURO_DB_DATABASE');
+        if (is_string($andere) && preg_match('/^[A-Za-z0-9_]{1,64}$/', $andere)) $cfg['database'] = $andere;
+    }
+
     $dsn = sprintf(
         'mysql:host=%s;dbname=%s;charset=%s',
         $cfg['host'],
