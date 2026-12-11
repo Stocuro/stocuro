@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.18 — Ready for a test environment on shared hosting.**
+  `scripts/deploy-onecom.sh` puts exactly the GitHub version online over
+  SFTP (see "Updating a test environment on One.com"). `STOCURO_*`
+  settings now also work via `SetEnv` in `.htaccess`, and `tests/` and
+  `scripts/` are blocked from the browser like `config/`.
+
 - **v1.1.17 — Lot via the box.** New lot registration option for products
   whose single item has no lot or expiry date, but whose box does. Fill in
   Box EAN and Units per box; receiving the box books that many items with
@@ -1459,6 +1465,51 @@ file that blocks all direct web access (`Require all denied`).
 - cURL extension (for fetching product photos from external links).
 
 No Node/Composer/build tooling is required to run the app itself.
+
+### Updating a test environment on One.com
+
+Development happens on one machine; the work laptop runs `git pull`; the
+One.com test environment is updated from a separate machine (e.g. a
+MacBook) with a git clone. On that machine:
+
+```bash
+git pull && scripts/deploy-onecom.sh --proef   # show what would change
+git pull && scripts/deploy-onecom.sh           # update the site
+```
+
+The script refuses to run unless the clone is on `main`, has no local
+changes and matches `origin/main`. It uploads only files tracked in git
+(`git archive`, without `tests/` and Docker files) with `lftp mirror`,
+so `config/*.local.php`, `install.lock`, `uploads/`, `backups/` and a
+custom `.htaccess` in the web root are never touched. Files removed from
+git since the previous deploy are removed on the server too. Afterwards
+it checks that `login.php` answers 200 and `config/`/`scripts/` 403. Then
+log in as administrator and open `install.php` to run migrations.
+
+One-time setup (macOS): `xcode-select --install`, Homebrew,
+`brew install lftp gh`, `gh auth login`, `gh repo clone Stocuro/stocuro`,
+copy `scripts/deploy-onecom.example.conf` to
+`scripts/deploy-onecom.local.conf` (git-ignored) and fill in the SFTP
+details, then connect once with `sftp user@host` to accept the host key.
+
+### Security settings on shared hosting
+
+Docker sets `STOCURO_*` settings as environment variables. On shared
+hosting (no Docker), put them in a `.htaccess` in the web root instead;
+Stocuro reads them from `getenv()`, `$_SERVER` or the `REDIRECT_`-prefixed
+variant that PHP-FPM produces after a rewrite:
+
+```apache
+SetEnv STOCURO_FORCEER_HTTPS 1
+# Public demo with fictional data only: read-only guest view.
+# SetEnv STOCURO_GAST_MODUS 1
+```
+
+`tests/` and `scripts/` (like `config/`, `includes/`, `sql/`, `migratie/`)
+carry their own `.htaccess` with `Require all denied`, because on shared
+hosting the whole project sits inside the web root. A demo must only ever
+contain fictional data (`migratie/genereer_testdata.php`), never a copy of
+a real installation.
 
 ### SFTP deploy gotcha: `put -r` nests instead of merging
 

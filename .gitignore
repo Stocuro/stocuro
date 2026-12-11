@@ -9,3 +9,8 @@
 # Back-ups uit Beheer -> Back-ups (includes/backup.php): bevatten alle
 # gegevens, nooit committen.
 backups/
+
+# Deploy naar One.com (scripts/deploy-onecom.sh): SFTP-wachtwoord en
+# de laatst uitgerolde versie, alleen op de machine die uitrolt.
+scripts/deploy-onecom.local.conf
+scripts/.deploy-onecom.laatste

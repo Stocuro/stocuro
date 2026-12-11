@@ -30,7 +30,12 @@ const LOGIN_MAX_POGINGEN_IP = 30;
 const LOGIN_BLOKKADE_MINUTEN = 15;
 
 function omgevingAan(string $naam): bool {
+    // Docker: omgevingsvariabele. Gewone webhosting (bijv. One.com):
+    // "SetEnv STOCURO_... 1" in .htaccess; onder PHP-FPM/FastCGI komt die
+    // in $_SERVER terecht, na een rewrite soms met voorvoegsel REDIRECT_.
     $waarde = getenv($naam);
+    if ($waarde === false) $waarde = $_SERVER[$naam] ?? $_SERVER['REDIRECT_' . $naam] ?? false;
+    if ($waarde !== false) $waarde = (string) $waarde;
     return $waarde !== false && in_array(strtolower(trim($waarde)), ['1', 'true', 'ja', 'on', 'yes'], true);
 }
 
