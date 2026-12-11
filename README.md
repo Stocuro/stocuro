@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.19 — Installs on MariaDB servers with a different default
+  collation.** Migrations 057–068 no longer hard-code
+  `utf8mb4_uca1400_ai_ci`; every table follows the server default, so a
+  fresh install on hosting whose default is `utf8mb4_general_ci` (One.com)
+  no longer fails with error 1267 "Illegal mix of collations". Existing
+  installations are unaffected (those migrations already ran). New test
+  `tests/migraties_collatie_test.php` keeps fixed collations out.
+
 - **v1.1.18 — Ready for a test environment on shared hosting.**
   `scripts/deploy-onecom.sh` puts exactly the GitHub version online over
   SFTP (see "Updating a test environment on One.com"). `STOCURO_*`

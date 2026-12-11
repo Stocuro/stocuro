@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS locaties (
   aangemaakt_op DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_locatie_sleutel (sleutel),
   UNIQUE KEY uniq_locatie_naam (naam)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO locaties (sleutel, vast_slot, naam, volgorde, actief, logistiek_automatisch, laatst_geteld_op)
 SELECT slot, 1, naam, volgorde, actief, logistiek_automatisch, laatst_geteld_op FROM locatie_instellingen;

@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS procedure_catalogus (
   merk VARCHAR(100) NOT NULL,
   PRIMARY KEY (procedure_type_id, merk),
   CONSTRAINT fk_pc_procedure FOREIGN KEY (procedure_type_id) REFERENCES procedure_typen (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE eenmalige_bestellingen
   ADD COLUMN IF NOT EXISTS aanvraag_id CHAR(32) NULL AFTER id,

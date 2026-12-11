@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS product_plek (
   CONSTRAINT fk_plek_kast FOREIGN KEY (kast_id) REFERENCES kasten (id) ON DELETE RESTRICT,
   -- Geen negatieve aantallen, en een min (als die er is) nooit boven de max.
   CONSTRAINT chk_plek_aantallen CHECK (min_aantal >= 0 AND max_aantal >= 0 AND (min_aantal = 0 OR min_aantal <= max_aantal))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO product_plek (ean, locatie_sleutel, kast_id, min_aantal, max_aantal)
 SELECT a.ean, 'ik', k.id, a.min_ik, a.max_ik FROM artikelen a

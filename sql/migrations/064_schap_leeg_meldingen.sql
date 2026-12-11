@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS schap_leeg_meldingen (
   PRIMARY KEY (id),
   KEY idx_slm_periode (schap_leeg_id),
   CONSTRAINT fk_slm_periode FOREIGN KEY (schap_leeg_id) REFERENCES schap_leeg (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Bestaande meldingen overnemen: de eerste melding van elke periode, en de
 -- laatste als er meer dan één was (tussenliggende waren niet apart bewaard).

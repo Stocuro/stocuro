@@ -9,6 +9,6 @@ CREATE TABLE IF NOT EXISTS login_pogingen (
   PRIMARY KEY (id),
   KEY idx_lp_account (account, tijdstip),
   KEY idx_lp_ip (ip, tijdstip)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO schema_migrations (migratie) VALUES ('068_login_pogingen.sql');

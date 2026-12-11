@@ -17,6 +17,6 @@ CREATE TABLE IF NOT EXISTS product_opmerkingen (
   PRIMARY KEY (id),
   KEY idx_po_ean (ean),
   KEY idx_po_status (status, aangemaakt_op)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO schema_migrations (migratie) VALUES ('067_product_opmerkingen.sql');

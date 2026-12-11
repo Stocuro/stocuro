@@ -18,6 +18,6 @@ CREATE TABLE IF NOT EXISTS schap_leeg (
   PRIMARY KEY (id),
   KEY idx_schap_leeg_ean (ean),
   KEY idx_schap_leeg_open (beschikbaar_op, van_locatie)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO schema_migrations (migratie) VALUES ('063_schap_leeg.sql');
