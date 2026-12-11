@@ -160,6 +160,9 @@ function getOnvolledigeProducten(): array {
 
         // Lot voorlopig onbekend (migratie 050): nog aan te vullen.
         if (($a['lot_tracking'] ?? '') === 'nog_aanvullen') $ontbrekend[] = 'lotNogAanvullen';
+        // Lot via de doos (v1.1.17) zonder doosverpakking: dan kan het lot
+        // nergens vandaan komen.
+        if (($a['lot_tracking'] ?? '') === 'via_doos' && (!$heeftDoosEan || !$heeftEenhedenPerDoos)) $ontbrekend[] = 'lotViaDoosZonderDoos';
 
         if (!empty($ontbrekend)) {
             $result[] = ['ean' => $ean, 'naam' => $a['productnaam'], 'ontbrekend' => $ontbrekend];

@@ -415,7 +415,7 @@ function setArtikelStatus(string $ean, string $status, ?int $vervangendArtikelId
     }
 }
 
-const ARTIKEL_LOT_TRACKING_WAARDEN = ['automatisch', 'met_lot', 'zonder_lot', 'nog_aanvullen'];
+const ARTIKEL_LOT_TRACKING_WAARDEN = ['automatisch', 'met_lot', 'zonder_lot', 'nog_aanvullen', 'via_doos'];
 
 /**
  * Lot-tracking-override voor één artikel -- zie de uitgebreide

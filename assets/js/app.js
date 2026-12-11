@@ -998,6 +998,11 @@ const TRANSLATIONS = {
     apLotTrackingMet: 'Always has a lot number/expiry date',
     apLotTrackingZonder: 'Never has a lot number/expiry date',
     apLotTrackingNogAanvullen: 'For now without lot (still to be completed)',
+    apLotTrackingViaDoos: 'Lot via the box (single item has no lot, the box does)',
+    apLotTrackingViaDoosHint: 'Lot via the box: fill in Box EAN and Units per box. Receiving: scan the box. Consumption: scan the single item; Stocuro books the oldest lot.',
+    slLotViaDoosOudste: 'lot via the box: oldest lot is booked',
+    slLotViaDoosScanDoos: 'lot via the box: scan the box to record lot and expiry',
+    tkVeld_lotViaDoosZonderDoos: 'Lot via the box, but no box barcode/units per box',
     apLotTrackingHint: "Only override this if you already know -- 'Automatic' works for most products.",
     gs1LotScanLabel: 'Or scan the barcode to fill this in automatically',
     gs1LotScanPlaceholder: 'Scan here...',
@@ -2745,6 +2750,11 @@ const TRANSLATIONS = {
     apLotTrackingMet: 'Heeft altijd een lotnummer/vervaldatum',
     apLotTrackingZonder: 'Heeft nooit een lotnummer/vervaldatum',
     apLotTrackingNogAanvullen: 'Voorlopig zonder lot (nog aanvullen)',
+    apLotTrackingViaDoos: 'Lot via de doos (los stuk heeft geen lot, de doos wel)',
+    apLotTrackingViaDoosHint: 'Lot via de doos: vul Doos-EAN en Stuks per doos in. Ontvangst: scan de doos. Verbruik: scan het losse stuk; Stocuro boekt het oudste lot af.',
+    slLotViaDoosOudste: 'lot via de doos: oudste lot wordt afgeboekt',
+    slLotViaDoosScanDoos: 'lot via de doos: scan de doos om lot en vervaldatum vast te leggen',
+    tkVeld_lotViaDoosZonderDoos: 'Lot via de doos, maar geen doosbarcode/stuks per doos',
     apLotTrackingHint: "Alleen aanpassen als je dit al zeker weet -- 'Automatisch' werkt voor de meeste producten.",
     gs1LotScanLabel: 'Of scan de barcode om dit automatisch over te nemen',
     gs1LotScanPlaceholder: 'Scan hier...',
@@ -7193,10 +7203,13 @@ function renderProductEdit(data, locRows, producenten, categorieen, kastlocatieS
   html += '<div class="edit-section-box"><div class="section-title">' + t('apLotTracking') + '</div>';
   html += '<p class="form-hint">' + t('apLotTrackingHint') + '</p>';
   html += '<div class="form-group"><select id="peLotTracking">';
-  [['automatisch', 'apLotTrackingAuto'], ['met_lot', 'apLotTrackingMet'], ['zonder_lot', 'apLotTrackingZonder'], ['nog_aanvullen', 'apLotTrackingNogAanvullen']].forEach(function (opt) {
+  [['automatisch', 'apLotTrackingAuto'], ['met_lot', 'apLotTrackingMet'], ['via_doos', 'apLotTrackingViaDoos'], ['zonder_lot', 'apLotTrackingZonder'], ['nog_aanvullen', 'apLotTrackingNogAanvullen']].forEach(function (opt) {
     html += '<option value="' + opt[0] + '"' + (data.lotTracking === opt[0] ? ' selected' : '') + '>' + t(opt[1]) + '</option>';
   });
-  html += '</select></div></div>';
+  html += '</select>';
+  // v1.1.17: uitleg bij "Lot via de doos", alleen zichtbaar als die gekozen is.
+  html += '<p class="form-hint" id="peLotViaDoosHint" style="' + (data.lotTracking === 'via_doos' ? '' : 'display:none;') + '">📦 ' + escapeHtml(t('apLotTrackingViaDoosHint')) + '</p>';
+  html += '</div></div>';
 
   html += '<div class="edit-section-box"><div class="section-title">' + t('peStatusTitel') + '</div>';
   html += '<p class="form-hint">' + t('peStatusHint') + '</p>';
@@ -9422,6 +9435,14 @@ function splitsGeplakteScans(tekst) {
     return delen.join('\n');
   }).join('\n');
 }
+
+// v1.1.17: uitleg "Lot via de doos" tonen/verbergen bij het wisselen van de
+// lotregistratie op Product bewerken (één keer, via event-delegatie).
+document.addEventListener('change', function (e) {
+  if (!e.target || e.target.id !== 'peLotTracking') return;
+  const hint = document.getElementById('peLotViaDoosHint');
+  if (hint) hint.style.display = e.target.value === 'via_doos' ? '' : 'none';
+});
 
 /** Paklijst: "1 doos" / "2 dozen" onder het aantal stuks (v1.1.15). */
 function bvDozenHtml(dozen) {
@@ -13244,7 +13265,10 @@ function initScanLijst(opts) {
             }
           }
           const isLaatsteScan = laatsteIndex >= 0 && g.indexen.indexOf(laatsteIndex) !== -1;
-          if (lotUitVoorraad && !isLaatsteScan && !g.lotVerplicht && (g.mist || []).indexOf('lot') !== -1) {
+          if (g.lotViaDoos) {
+            // v1.1.17: los stuk, lot komt van de doos -- geen foutsignaal.
+            badges.push(lotUitVoorraad ? ['info', 'ℹ️ ' + t('slLotViaDoosOudste')] : ['let', '📦 ' + t('slLotViaDoosScanDoos')]);
+          } else if (lotUitVoorraad && !isLaatsteScan && !g.lotVerplicht && (g.mist || []).indexOf('lot') !== -1) {
             badges.push(['info', 'ℹ️ ' + t('slOudsteLot')]);
           } else {
             (g.mist || []).forEach(function (m) { badges.push(['kritiek', '🔊 ' + t(m === 'lot' ? 'slMistLot' : 'slMistVervaldatum')]); });

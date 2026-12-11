@@ -60,6 +60,16 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.17 — Lot via the box.** New lot registration option for products
+  whose single item has no lot or expiry date, but whose box does. Fill in
+  Box EAN and Units per box; receiving the box books that many items with
+  the box's lot and expiry date. Scanning a single item no longer gives the
+  "lot missing" alarm: the scan list shows a calm "oldest lot is booked"
+  label, and consumption books the only or oldest lot at that location. A
+  box scanned without lot still counts as incomplete. Incomplete product
+  data flags "lot via the box" without a box barcode (migration 069).
+  Migration 068 now records itself in `schema_migrations`.
+
 - **v1.1.16 — Packages with several barcodes, glued scans, QR expiry date.** When the plain EAN barcode
   and the full GS1 barcode of the same label arrive as one scan (no Enter in
   between), the repeated GTIN is now skipped. Before, the rest of the scan

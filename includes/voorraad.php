@@ -661,12 +661,28 @@ function lotAltijdVerplicht(string $ean): bool {
     return $stmt->fetchColumn() === 'met_lot';
 }
 
+/**
+ * Lot via de doos (v1.1.17, migratie 069): het losse stuk heeft geen lot of
+ * vervaldatum, de doos wel. Ontvangst: de doos scannen (doos-EAN, lot +
+ * datum, zoveel stuks). Een los stuk scannen geeft geen foutsignaal; bij
+ * afboeken neemt Stocuro het enige of oudste lot op de locatie
+ * (losLottenOp(), net als bij elke scan zonder lot).
+ */
+function lotViaDoos(string $ean): bool {
+    $stmt = db()->prepare('SELECT lot_tracking FROM artikelen WHERE ean = :ean');
+    $stmt->execute([':ean' => $ean]);
+    return $stmt->fetchColumn() === 'via_doos';
+}
+
 function isLotVerwacht(string $ean): bool {
     $stmt = db()->prepare('SELECT lot_tracking FROM artikelen WHERE ean = :ean');
     $stmt->execute([':ean' => $ean]);
     $tracking = $stmt->fetchColumn();
 
-    if ($tracking === 'met_lot') return true;
+    // 'via_doos' (v1.1.17): het lot bestaat wel (van de doos), dus bij een
+    // scan zonder lot wordt het opgelost (enige lot / oudste lot). Alleen het
+    // foutsignaal bij een los stuk vervalt, zie lotViaDoos().
+    if ($tracking === 'met_lot' || $tracking === 'via_doos') return true;
     if ($tracking === 'zonder_lot' || $tracking === 'nog_aanvullen') return false;
 
     $histStmt = db()->prepare('SELECT 1 FROM transactielog WHERE ean = :ean AND lot IS NOT NULL LIMIT 1');
