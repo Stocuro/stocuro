@@ -46,6 +46,9 @@ function getOpenOnbekendeScans(): array {
                 'omschrijvingen' => [],
                 'locaties' => [],
                 'aantalKeerGezien' => 0,
+                // v1.1.21: binnengekomen via een patiëntgebonden bestelling?
+                // Dan stelt "Maak dit artikel aan" besteltype Eenmalig voor.
+                'patientgebonden' => false,
                 'eerstGezien' => $r['aangemaakt_op'],
                 'laatstGezien' => $r['aangemaakt_op'],
             ];
@@ -54,6 +57,7 @@ function getOpenOnbekendeScans(): array {
 
         $g = &$groepen[$ean];
         $g['aantalKeerGezien']++;
+        if (($r['transactietype'] ?? '') === 'Patiëntgebonden bestelling') $g['patientgebonden'] = true;
         if ($r['omschrijving'] !== '' && !in_array($r['omschrijving'], $g['omschrijvingen'], true)) {
             $g['omschrijvingen'][] = $r['omschrijving'];
         }
@@ -103,4 +107,33 @@ function markeerOnbekendeScanVerwerkt(string $ean): array {
     );
     $stmt->execute([':ean' => $ean]);
     return ['success' => true, 'aantal' => $stmt->rowCount()];
+}
+
+/**
+ * v1.1.21: "Koppel aan bestaand product" voor een melding zonder product
+ * (een oudere scan uit een patiëntgebonden bestelling). Koppelen is
+ * samenvoegen en daarvoor is een product nodig: maak het daarom eerst aan
+ * met de omschrijving uit de scan (besteltype Eenmalig bij een
+ * patiëntorder) en boek de uitgestelde ontvangst(en), net als na "Maak dit
+ * artikel aan". De meldingen blijven open; het samenvoegen sluit ze af.
+ */
+function maakProductVoorOnbekendeScan(string $ean, string $gebruikerNaam): array {
+    require_once __DIR__ . '/artikelen.php';
+    require_once __DIR__ . '/eenmalige_bestellingen.php';
+    $ean = normalizeEAN($ean);
+    $st = db()->prepare("SELECT omschrijving, transactietype FROM onbekende_scans WHERE ean = ? AND status = 'open' ORDER BY aangemaakt_op DESC");
+    $st->execute([$ean]);
+    $rijen = $st->fetchAll();
+    if (!$rijen) return ['success' => false, 'error' => 'Deze melding staat niet meer open.'];
+    $bestaat = db()->prepare('SELECT productnaam FROM artikelen WHERE ean = ?');
+    $bestaat->execute([$ean]);
+    if (($naam = $bestaat->fetchColumn()) !== false) return ['success' => true, 'ean' => $ean, 'naam' => $naam];
+    $naam = '';
+    foreach ($rijen as $r) if (trim((string) $r['omschrijving']) !== '') { $naam = trim((string) $r['omschrijving']); break; }
+    if ($naam === '') $naam = 'Onbekend product ' . $ean;
+    $patient = (bool) array_filter($rijen, fn($r) => $r['transactietype'] === 'Patiëntgebonden bestelling');
+    $r = addArtikel(['productnaam' => $naam, 'ean' => $ean, 'lot_tracking' => 'automatisch'] + ($patient ? ['besteltype' => 'Eenmalig'] : []), $gebruikerNaam);
+    if (empty($r['success'])) return $r;
+    verwerkAchterstalligeEenmaligeBestellingOntvangsten($ean, $gebruikerNaam);
+    return ['success' => true, 'ean' => $ean, 'naam' => $naam];
 }

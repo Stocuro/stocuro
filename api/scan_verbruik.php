@@ -54,4 +54,6 @@ apiTry(fn() => verwerkScan($type, $locatie, $gs1Raw, [
     // includes/transacties.php::verwerkScan()) stuurt de frontend een map
     // ruwe regel -> handmatige oplossing mee.
     'lotInvoer' => $body['lot_invoer'] ?? [],
+    // v1.1.21: "toch boeken" na de melding dat dit lot al verbruikt is.
+    'bevestigAlVerbruikt' => !empty($body['bevestig_al_verbruikt']),
 ]));

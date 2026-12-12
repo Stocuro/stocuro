@@ -160,6 +160,7 @@ function getEenmaligeAanvraag(string $aanvraagId): array {
     $rijen = $st->fetchAll();
     if (!$rijen) return ['error' => 'Aanvraag niet gevonden'];
     $ontvangen = aanvraagOntvangenPerRegel(array_map(fn($r) => (int) $r['id'], $rijen));
+    $stuks = aanvraagStuksPerRegel(array_map(fn($r) => (int) $r['id'], $rijen));
     $regels = [];
     $totaalNodig = 0; $totaalBinnen = 0;
     foreach ($rijen as $r) {
@@ -168,13 +169,42 @@ function getEenmaligeAanvraag(string $aanvraagId): array {
         $totaalNodig += $nodig; $totaalBinnen += min($binnen, $nodig);
         $regels[] = ['id' => (int) $r['id'], 'omschrijving' => $r['productnaam'] ?: $r['artikelomschrijving'], 'ref' => (string) ($r['artikelref'] ?? ''),
             'ean' => $r['ean'], 'tijdelijkeEan' => $r['ean'] !== null && isTijdelijkeEan((string) $r['ean']),
-            'aangevraagd' => $nodig, 'ontvangen' => $binnen, 'status' => $r['status'], 'compleet' => $binnen >= $nodig];
+            'aangevraagd' => $nodig, 'ontvangen' => $binnen, 'status' => $r['status'], 'compleet' => $binnen >= $nodig,
+            'stuks' => $stuks[(int) $r['id']] ?? []];
     }
     $k = $rijen[0];
     return ['aanvraag_id' => $aanvraagId, 'patientnummer' => $k['patientnummer'], 'procedure' => $k['procedure_type'], 'specialist' => $k['specialist'],
         'besteller' => $k['besteller'], 'opmerking' => $k['opmerking'], 'tijdstempel' => $k['tijdstempel'],
         'regels' => $regels, 'aangevraagd' => $totaalNodig, 'ontvangen' => $totaalBinnen, 'compleet' => $totaalBinnen >= $totaalNodig,
         'besteld' => count(array_filter($regels, fn($r) => $r['status'] !== 'Aangevraagd'))];
+}
+
+/**
+ * v1.1.21: de ontvangen stuks per regel, voor de orderpagina: lot,
+ * serienummer, vervaldatum, wanneer ontvangen (en door wie), en wat ermee
+ * gebeurde (verbruikt: wanneer, waar en bij wie; retour; op voorraad).
+ * Patiëntgebonden producten zijn vaak specials: dit is hun paspoort.
+ */
+function aanvraagStuksPerRegel(array $ids): array {
+    if (!$ids) return [];
+    $in = implode(',', array_map('intval', $ids));
+    $rijen = db()->query("SELECT i.id, i.eenmalige_bestelling_id AS regel, i.lot, i.vervaldatum, i.status, i.gs1_raw, i.aangemaakt_op, i.aangemaakt_door,
+                                 i.afgehandeld_op, i.afgehandeld_door, t.specialist, t.locatie
+                          FROM eenmalige_bestelling_items i LEFT JOIN transactielog t ON t.id = i.transactielog_id
+                          WHERE i.eenmalige_bestelling_id IN ($in) AND i.onbekend = 0 ORDER BY i.vervaldatum IS NULL, i.vervaldatum, i.id")->fetchAll();
+    $uit = [];
+    foreach ($rijen as $r) {
+        $sn = $r['gs1_raw'] ? (parseGS1Raw((string) $r['gs1_raw'])['serienummer'] ?? null) : null;
+        $uit[(int) $r['regel']][] = [
+            // Geen AI 10 maar wel AI 21: het "lot" ís dan het serienummer.
+            'lot' => ($sn !== null && $sn === $r['lot']) ? null : $r['lot'], 'serienummer' => $sn,
+            'vervaldatum' => $r['vervaldatum'], 'status' => $r['status'],
+            'ontvangenOp' => $r['aangemaakt_op'], 'ontvangenDoor' => $r['aangemaakt_door'],
+            'afgehandeldOp' => $r['afgehandeld_op'], 'afgehandeldDoor' => $r['afgehandeld_door'],
+            'specialist' => $r['specialist'], 'locatie' => $r['locatie'],
+        ];
+    }
+    return $uit;
 }
 
 function markeerAanvraagBesteld(string $aanvraagId, ?array $ids, bool $besteld, string $door): array {
@@ -189,12 +219,15 @@ function markeerAanvraagBesteld(string $aanvraagId, ?array $ids, bool $besteld, 
 }
 
 /** Scans bij binnenkomst: elke scan naar de regel met hetzelfde product. Alles of niets. */
-function verwerkAanvraagOntvangst(string $aanvraagId, string $gs1RawBlock, string $door, ?string $locatie = null): array {
+function verwerkAanvraagOntvangst(string $aanvraagId, string $gs1RawBlock, string $door, ?string $locatie = null, array $nieuweEans = []): array {
     $lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $gs1RawBlock)), fn($l) => $l !== ''));
     if (!$lines) return ['success' => false, 'error' => 'Scan minstens één product.'];
     if (isset(getEenmaligeAanvraag($aanvraagId)['error'])) return ['success' => false, 'error' => 'Aanvraag niet gevonden'];
     $pdo = db();
-    $pdo->beginTransaction();
+    // v1.1.21: kan binnen de transactie van verwerkPatientorderOntvangst()
+    // draaien (die maakt eerst producten voor onbekende barcodes).
+    $eigen = !$pdo->inTransaction();
+    if ($eigen) $pdo->beginTransaction();
     try {
         // Herkennen (koppelt zo nodig de barcode aan een product met tijdelijke EAN;
         // de regels van de aanvraag gaan via de EAN-cascade vanzelf mee).
@@ -207,6 +240,12 @@ function verwerkAanvraagOntvangst(string $aanvraagId, string $gs1RawBlock, strin
         $toewijzing = [];
         foreach ($split['bekend'] as $item) {
             $kandidaten = array_values(array_filter($aanvraag['regels'], fn($r) => $r['ean'] === $item['artikel']['ean']));
+            // v1.1.21: een product dat net is aangemaakt uit een onbekende
+            // barcode ($nieuweEans) kan niet als product besteld zijn; heeft
+            // de order een regel met vrije tekst (bijv. "Gore"), dan hoort
+            // het daarbij. Een bestaand product dat niet besteld is blijft
+            // geweigerd (vergissing voorkomen).
+            if (!$kandidaten && in_array($item['artikel']['ean'], $nieuweEans, true)) $kandidaten = array_values(array_filter($aanvraag['regels'], fn($r) => trim((string) ($r['ean'] ?? '')) === ''));
             if (!$kandidaten) { $fout[] = $item['artikel']['naam'] . ' staat niet in deze bestelling'; continue; }
             $regel = null;
             foreach ($kandidaten as $k) if ($nogNodig[$k['id']] > 0) { $regel = $k; break; }
@@ -214,7 +253,7 @@ function verwerkAanvraagOntvangst(string $aanvraagId, string $gs1RawBlock, strin
             $nogNodig[$regel['id']]--;
             $toewijzing[] = [$regel['id'], $item['line']];
         }
-        if ($fout) { $pdo->rollBack(); return ['success' => false, 'error' => 'Niets geboekt: ' . implode('; ', array_unique($fout)) . '. Haal die scan(s) weg of voeg het product toe aan de bestelling.']; }
+        if ($fout) { if ($eigen) $pdo->rollBack(); return ['success' => false, 'error' => 'Niets geboekt: ' . implode('; ', array_unique($fout)) . '. Haal die scan(s) weg of voeg het product toe aan de bestelling.']; }
         foreach ($toewijzing as [$regelId, $line]) {
             $r = verwerkEenmaligeBestellingGs1Regels($regelId, $line, [], $door, $locatie);
             if (empty($r['success'])) throw new RuntimeException('Boeken mislukt');
@@ -223,9 +262,9 @@ function verwerkAanvraagOntvangst(string $aanvraagId, string $gs1RawBlock, strin
         $na = getEenmaligeAanvraag($aanvraagId);
         $upd = $pdo->prepare("UPDATE eenmalige_bestellingen SET status = 'Ontvangen' WHERE id = ? AND status IN ('Aangevraagd', 'Besteld')");
         foreach ($na['regels'] as $r) if ($r['compleet']) $upd->execute([$r['id']]);
-        $pdo->commit();
+        if ($eigen) $pdo->commit();
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($eigen && $pdo->inTransaction()) $pdo->rollBack();
         logError('AANVRAAG_ONTVANGST', $aanvraagId, $e->getMessage());
         return ['success' => false, 'error' => 'Ontvangen mislukt, er is niets geboekt: ' . $e->getMessage()];
     }

@@ -1231,3 +1231,11 @@ tr.lc-mm-foutrij input.lc-mm { border-color: #dc2626; }
 /* v1.1.15: bijvullen in hele dozen. */
 .bv-dozen { font-size: 12px; color: #555; font-weight: 600; }
 .pk-doos-hint { flex-basis: 100%; color: #92400e; margin: 2px 0 0; }
+
+/* v1.1.21: ontvangen stuks per regel op de patiëntorderpagina */
+table.ea-tabel tr.ea-stuks-rij > td { padding: 0 0.5rem 0.6rem 1.4rem; background: transparent; border-top: none; }
+table.ea-stuks { width: 100%; font-size: 12.5px; border-collapse: collapse; margin: 0; }
+table.ea-stuks th { font-weight: 600; color: #666; text-align: left; padding: 2px 8px; background: #f7f7fb; }
+table.ea-stuks td { padding: 2px 8px; border-top: 1px solid #eee; }
+table.ea-stuks td.ea-verlopen { color: #c0392b; font-weight: 600; }
+table.ea-stuks td.ea-bijna { color: #b9770e; font-weight: 600; }

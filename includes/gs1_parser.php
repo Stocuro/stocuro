@@ -169,7 +169,8 @@ function gs1ParseHaakjes(string $raw): ?array {
     $basis = parseGS1Raw($vast);
     if ($basis['ean'] === '') return ['ean' => '', 'lot' => null, 'expiry' => null, 'interneRef' => ''];
     $lot = ($variabel['10'] ?? '') !== '' ? $variabel['10'] : (($variabel['21'] ?? '') !== '' ? $variabel['21'] : null);
-    return ['ean' => $basis['ean'], 'lot' => $lot, 'expiry' => $basis['expiry'], 'interneRef' => $variabel['240'] ?? ''];
+    return ['ean' => $basis['ean'], 'lot' => $lot, 'expiry' => $basis['expiry'], 'interneRef' => $variabel['240'] ?? '',
+        'serienummer' => ($variabel['21'] ?? '') !== '' ? $variabel['21'] : null];
 }
 
 /**
@@ -434,6 +435,9 @@ function parseGS1Raw(?string $rawString): array {
         'lot' => $lot ?: null,
         'expiry' => $expiry ?: null,
         'interneRef' => $interneRef ?: '',
+        // v1.1.21: AI 21 apart (ook als het als lot dient), voor de
+        // weergave van implantaten/specials. Alleen informatief.
+        'serienummer' => $serienummer ?: null,
     ];
 }
 

@@ -8,7 +8,6 @@
 declare(strict_types=1);
 require __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/samenvoegen.php';
-require_once __DIR__ . '/../includes/transacties.php';
 
 $fout = 0;
 function check(string $wat, bool $ok) { global $fout; echo ($ok ? '  ok   ' : '  FOUT ') . $wat . "\n"; if (!$ok) $fout++; }
@@ -68,6 +67,24 @@ check('artikelnummer van het doel is gebleven', $doel['artikelref'] === 'REF-DOE
 $o = $pdo->prepare("SELECT status FROM onbekende_scans WHERE ean = ?"); $o->execute([$B]);
 check('melding in Onbekende producten is afgerond', $o->fetchColumn() === 'verwerkt');
 check('back-up vooraf gemaakt', !empty($r['backup']) && backupPad($r['backup']) !== null);
+
+// v1.1.21: samenvoegen met een product dat nog een tijdelijke EAN heeft
+// (aangemaakt op catalogusnummer): het doel neemt de echte barcode over.
+$B2 = '09999990000446'; $TIJD = 'TIJDTESTSV0001'; // 14 tekens, zoals elke EAN
+$pdo->prepare("INSERT INTO artikelen (ean, productnaam, categorie, besteltype) VALUES (?, 'TEST gescand', 'Overig', 'Eenmalig')")->execute([$B2]);
+$pdo->prepare("INSERT INTO artikelen (ean, productnaam, artikelref, categorie, besteltype) VALUES (?, 'TEST op catalogusnummer', 'TESTSV01', 'Overig', 'Handmatig')")->execute([$TIJD]);
+require_once __DIR__ . '/../includes/transacties.php';
+insertTransactieRegel(date('Y-m-d H:i:s'), $B2, 'LOTSV', null, $locNaam, 'Ontvangst', 1, 0, null, null, 'test', '', 'TEST gescand', 'test', nieuweBatchId());
+$v = samenvoegVoorbeeld($B2, $TIJD);
+check('voorbeeld meldt: doel neemt de barcode over', !empty($v['neemtBarcodeOver']));
+$r2 = voegArtikelSamen($B2, $TIJD, 'test');
+$na = samenvoegArtikel($B2);
+check('doel heeft nu de echte barcode (en zijn eigen naam en catalogusnummer)', !empty($r2['success']) && $na && $na['productnaam'] === 'TEST op catalogusnummer' && $na['artikelref'] === 'TESTSV01');
+check('tijdelijke EAN bestaat niet meer, geen alternatieve code aangemaakt', samenvoegArtikel($TIJD) === null
+    && (int) $pdo->query("SELECT COUNT(*) FROM artikel_alternatieve_codes WHERE code = '$B2' OR ean = '$TIJD'")->fetchColumn() === 0);
+check('boeking staat op het product', (int) $pdo->query("SELECT COUNT(*) FROM transactielog WHERE ean = '$B2'")->fetchColumn() === 1);
+if (!empty($r2['backup']) && ($pad = backupPad($r2['backup']))) unlink($pad);
+foreach ([$B2, $TIJD] as $e) { $pdo->prepare('DELETE FROM transactielog WHERE ean = ?')->execute([$e]); $pdo->prepare('DELETE FROM artikelen WHERE ean = ?')->execute([$e]); }
 
 // Opruimen: testdata, de back-up en de auditregel.
 if (!empty($r['backup']) && ($pad = backupPad($r['backup']))) unlink($pad);

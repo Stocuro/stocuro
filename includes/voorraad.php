@@ -281,14 +281,15 @@ function transactieNettoPerLocatie(): array {
  * locaties waar ooit een transactie is geweest (geen 0-rijen voor
  * locaties die dit artikel nog nooit gezien hebben).
  */
-function huidigeVoorraadPerLocatie(string $ean): array {
+function huidigeVoorraadPerLocatie(string $ean, ?string $lot = null): array {
+    // v1.1.21: met $lot alleen de voorraad van dat ene lot (of serienummer).
     $stmt = db()->prepare(
         "SELECT locatie,
                 SUM(CASE WHEN transactietype IN (" . sqlInList(TRANSACTIETYPES_INKOMEND) . ") THEN hoeveelheid ELSE 0 END) AS inkomend,
                 SUM(CASE WHEN transactietype IN (" . sqlInList(TRANSACTIETYPES_UITGAAND) . ") THEN hoeveelheid ELSE 0 END) AS uitgaand
-         FROM transactielog WHERE ean = :ean GROUP BY locatie"
+         FROM transactielog WHERE ean = :ean" . ($lot !== null ? ' AND lot = :lot' : '') . " GROUP BY locatie"
     );
-    $stmt->execute([':ean' => $ean]);
+    $stmt->execute([':ean' => $ean] + ($lot !== null ? [':lot' => $lot] : []));
 
     // Zelfde actueleNaam()-normalisatie/merge als
     // transactieNettoPerLocatie() hierboven, zelfde reden.

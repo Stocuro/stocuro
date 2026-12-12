@@ -646,6 +646,36 @@ function insertTransactieRegel(
  * "geen lot"), dan blijft de oude aggregaat-correctie ongewijzigd --
  * daar IS het EAN+locatie-totaal het enige zinvolle niveau.
  */
+/**
+ * v1.1.21: scanregels (Verbruik) waarvan het GESCANDE lot nergens meer op
+ * voorraad ligt -- ook niet na eerdere scans van hetzelfde lot in deze
+ * ronde -- terwijl het al eens verbruikt is (eerder, of eerder in deze
+ * ronde). Per regel: de regel, productnaam, lot en het laatste verbruik
+ * (wanneer en waar). Lege lijst = niets aan de hand.
+ */
+function alVerbruikteLotten(array $items): array {
+    $uit = [];
+    $inRonde = []; // ean|lot -> aantal keer al in deze ronde
+    $laatste = db()->prepare("SELECT tijdstempel, locatie FROM transactielog WHERE ean = ? AND lot = ? AND transactietype = 'Verbruik' ORDER BY tijdstempel DESC, id DESC LIMIT 1");
+    foreach ($items as $item) {
+        $lot = trim((string) ($item['parsed']['lot'] ?? ''));
+        if ($lot === '') continue;
+        $ean = $item['artikel']['ean'];
+        $k = $ean . '|' . $lot;
+        $eerderInRonde = $inRonde[$k] ?? 0;
+        $inRonde[$k] = $eerderInRonde + 1;
+        $voorraad = array_sum(array_map(fn($n) => max(0, (int) $n), huidigeVoorraadPerLocatie($ean, $lot)));
+        if ($voorraad - $eerderInRonde > 0) continue;
+        $laatste->execute([$ean, $lot]);
+        $vorig = $laatste->fetch();
+        if (!$vorig && $eerderInRonde === 0) continue; // nooit verbruikt: geen dubbele scan
+        $uit[] = ['line' => $item['line'], 'naam' => $item['artikel']['naam'], 'lot' => $lot,
+            'op' => $vorig['tijdstempel'] ?? null, 'locatie' => $vorig ? actueleNaam('locatie', (string) $vorig['locatie']) : null,
+            'zelfdeRonde' => $eerderInRonde > 0];
+    }
+    return $uit;
+}
+
 function voorkomNegatieveVoorraad(string $ean, string $locatie, ?string $lot, ?string $vervaldatumSql, string $artikelNaam, ?float $prijsOpMoment, ?string $gebruikerNaam = null): void {
     $huidig = huidigeVoorraadVoorLot($ean, $locatie, $lot);
     if ($huidig >= 0) return;
@@ -982,6 +1012,22 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     foreach ($split['bekend'] as $item) {
         $artikel = $item['artikel'];
         $effectieveLocatie = $locatie;
+        // v1.1.21: eerst op lot. Een gescand lot (bij implantaten vaak een
+        // serienummer) dat hier niet ligt maar op precies één andere plek
+        // wél, komt van die plek -- ook als het product verder op meer
+        // plekken ligt (bijv. een patiëntgebonden trunk in het Magazijn
+        // terwijl er een ander lot op de EVAR Kar staat, verbruikt in de
+        // Container). Anders de bestaande regel hieronder, per product.
+        $scanLot = trim((string) ($item['parsed']['lot'] ?? ''));
+        if ($transactieType === 'Verbruik' && $scanLot !== '' && huidigeVoorraadVoorLot($artikel['ean'], $locatie, $scanLot) <= 0) {
+            $lotElders = array_keys(array_filter(huidigeVoorraadPerLocatie($artikel['ean'], $scanLot), fn($n, $loc) => $n > 0 && $loc !== $locatie, ARRAY_FILTER_USE_BOTH));
+            if (count($lotElders) === 1) {
+                $effectieveLocatie = $lotElders[0];
+                $omgeleid[] = ['ean' => $artikel['ean'], 'naam' => $artikel['naam'], 'van' => $locatie, 'naar' => $effectieveLocatie];
+                $itemsMetLocatie[] = $item + ['effectieveLocatie' => $effectieveLocatie];
+                continue;
+            }
+        }
         if ($transactieType === 'Verbruik') {
             $perLocatie = huidigeVoorraadPerLocatie($artikel['ean']);
             $huidigHier = scanLocatieVoorraad($artikel['ean'], $locatie, $perLocatie);
@@ -1011,6 +1057,15 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     }
     $resolved = $lotUitkomst['resolved'];
 
+    // v1.1.21: waarschuwing bij een lot dat al verbruikt is en nergens meer
+    // op voorraad ligt -- bij stents/implantaten vrijwel altijd dezelfde
+    // stent die twee keer gescand is. Niets boeken; de gebruiker kiest
+    // "toch boeken" ($extra['bevestigAlVerbruikt']) of laat de scan weg.
+    if ($transactieType === 'Verbruik' && empty($extra['bevestigAlVerbruikt'])) {
+        $alVerbruikt = alVerbruikteLotten($resolved);
+        if ($alVerbruikt) return ['success' => false, 'alVerbruikt' => true, 'alVerbruiktRegels' => $alVerbruikt, 'verwerkt' => 0];
+    }
+
     $verwerkt = 0;
     $verwerkteItems = []; // $item + transactielog_id per regel
     foreach ($resolved as $item) {
@@ -1024,7 +1079,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         // krijgt (zie renderScanVerbruikForm() in assets/js/app.js).
         $notities = [];
         if ($effectieveLocatie !== $locatie) {
-            $notities[] = "(automatisch afgeschreven uit $effectieveLocatie i.p.v. $locatie -- daar geen voorraad van dit product)";
+            $notities[] = "(automatisch afgeschreven uit $effectieveLocatie i.p.v. $locatie -- daar lag dit product" . ($item['parsed']['lot'] ?? '' ? ' (dit lot)' : '') . " niet)";
         }
         if ($item['lotNotitie'] !== null) {
             $notities[] = $item['lotNotitie'];

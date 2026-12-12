@@ -138,6 +138,17 @@ function voerMigratiesUit(?callable $onLog = null): array {
             $schrijf("OK: $naam");
         }
 
+        // v1.1.21: gegevensherstel dat niet in SQL kan (zie
+        // herstelGemengdePatientorderRegels()). Mag een migratieronde nooit
+        // laten mislukken.
+        try {
+            require_once __DIR__ . '/eenmalige_bestellingen.php';
+            $hersteld = herstelGemengdePatientorderRegels();
+            if ($hersteld > 0) $schrijf("Hersteld: $hersteld patiëntorderregel(s) met verschillende producten opgesplitst per product");
+        } catch (Throwable $e) {
+            $schrijf('Herstel patiëntorderregels overgeslagen: ' . $e->getMessage());
+        }
+
         $schrijf('Klaar.');
         return ['success' => true, 'log' => $log];
     } catch (Throwable $e) {

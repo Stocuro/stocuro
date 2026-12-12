@@ -4,7 +4,8 @@
  * includes/patientorder_ontvangst.php.
  * GET                    -> orders waarvan nog iets binnen moet komen
  * GET ?order=<sleutel>   -> regels (besteld / ontvangen)
- * POST { order, gs1_raw, locatie }
+ * POST { order, gs1_raw, locatie, omschrijvingen?, lotloos? } (v1.1.21: onbekende
+ *      barcodes zoals bij Ontvangst: eerst omschrijving, dan nieuw product)
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/api_helpers.php';
@@ -21,7 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $body = readJsonBody();
     $gs1 = pasScanrondeToe($user, (string) ($body['gs1_raw'] ?? ''), $body);
     apiTry(function () use ($body, $gs1, $user, $masker) {
-        $r = verwerkPatientorderOntvangst((string) ($body['order'] ?? ''), $gs1, (string) ($body['locatie'] ?? ''), $user['naam']);
+        $r = verwerkPatientorderOntvangst((string) ($body['order'] ?? ''), $gs1, (string) ($body['locatie'] ?? ''), $user['naam'],
+            (array) ($body['omschrijvingen'] ?? []), (array) ($body['lotloos'] ?? []));
         if (!empty($r['detail'])) $r['detail'] = $masker($r['detail']);
         unset($r['aanvraag']);
         return $r;

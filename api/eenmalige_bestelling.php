@@ -82,7 +82,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $actie = (string) ($body['actie'] ?? '');
     // Aanvragen met meerdere regels uit de procedurecatalogus (v1.1.10).
     if ($actie === 'aanvraag_ontvangst') {
-        apiTry(fn() => verwerkAanvraagOntvangst((string) ($body['aanvraag_id'] ?? ''), (string) ($body['gs1_raw'] ?? ''), $user['naam']));
+        // v1.1.21: via dezelfde weg als Goederenontvangst (onbekende barcodes
+        // krijgen een product), geboekt in het magazijn.
+        require_once __DIR__ . '/../includes/patientorder_ontvangst.php';
+        apiTry(fn() => verwerkPatientorderOntvangst((string) ($body['aanvraag_id'] ?? ''), (string) ($body['gs1_raw'] ?? ''),
+            locatieNaamVoorSlot('berging') ?? 'Berging', $user['naam'], (array) ($body['omschrijvingen'] ?? []), (array) ($body['lotloos'] ?? [])));
     } elseif ($actie === 'aanvraag_regels') { // producten uit de catalogus bij een bestaande bestelling
         apiTry(fn() => voegCatalogusRegelsToe((int) ($body['id'] ?? 0), (array) ($body['regels'] ?? []), !empty($body['vervang']), (string) ($body['procedure'] ?? ''), $user['naam']));
     } elseif ($actie === 'aanvraag_bewerken') { // hele patiëntorder bewerken (v1.1.10)

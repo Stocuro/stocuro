@@ -10,6 +10,8 @@
  * aanmaken, dus geen strenger niveau dan dat.
  *
  * GET  -> lijst open meldingen, gegroepeerd per EAN
+ * POST { actie: 'maak_product', ean } -> maakt een product van een melding
+ *        zonder product, zodat het gekoppeld kan worden (v1.1.21)
  * POST { ean }  -> markeert als afgehandeld (aangeroepen door de
  *        frontend meteen na een succesvolle artikel-aanmaak)
  */
@@ -20,9 +22,12 @@ require_once __DIR__ . '/../includes/onbekende_scans.php';
 apiRequireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    apiRequireWriteAccess();
+    $user = apiRequireWriteAccess();
     $body = readJsonBody();
     $ean = (string) ($body['ean'] ?? '');
+    if (($body['actie'] ?? '') === 'maak_product' && $ean !== '') { // v1.1.21: vóór koppelen
+        apiTry(fn() => maakProductVoorOnbekendeScan($ean, $user['naam']));
+    }
     if ($ean === '') {
         http_response_code(400);
         jsonResponse(['error' => 'EAN is verplicht']);

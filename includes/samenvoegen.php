@@ -24,6 +24,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/artikelen.php';
+require_once __DIR__ . '/transacties.php'; // isTijdelijkeEan() (v1.1.21)
 require_once __DIR__ . '/voorraad.php';
 require_once __DIR__ . '/plekken.php';
 require_once __DIR__ . '/audit.php';
@@ -109,7 +110,14 @@ function samenvoegVoorbeeld(string $bronEan, string $doelEan): array {
         'doel' => ['ean' => $doel['ean'], 'naam' => $doel['productnaam'], 'categorie' => $doel['categorie'], 'status' => $doel['status'] ?? ''],
         'tellingen' => $tellingen, 'voorraad' => $voorraad, 'plekken' => $plekken, 'velden' => $velden,
         'vervangtVerwijzingen' => $vervangt, 'waarschuwingen' => $waarschuwingen,
+        // v1.1.21: doel heeft nog een tijdelijke EAN (product op catalogusnummer):
+        // dan neemt het de echte barcode van de bron over i.p.v. een alternatieve.
+        'neemtBarcodeOver' => samenvoegNeemtBarcodeOver($bron, $doel),
     ];
+}
+
+function samenvoegNeemtBarcodeOver(array $bron, array $doel): bool {
+    return isTijdelijkeEan((string) $doel['ean']) && !isTijdelijkeEan((string) $bron['ean']);
 }
 
 /**
@@ -195,9 +203,21 @@ function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaa
         }
 
         // 4. Bronproduct weg, zijn EAN wordt alternatieve barcode van het doel.
+        //    v1.1.21: heeft het doel nog een tijdelijke EAN, dan wordt de EAN
+        //    van de bron de echte barcode van het doel (met alle verwijzingen),
+        //    net als bij de eerste scan met het catalogusnummer.
         $pdo->prepare('DELETE FROM artikelen WHERE id = :id')->execute([':id' => $bron['id']]);
-        $pdo->prepare('INSERT INTO artikel_alternatieve_codes (ean, code, toegevoegd_door) VALUES (:d, :c, :door)')
-            ->execute([':d' => $doel['ean'], ':c' => $bron['ean'], ':door' => $gebruikerNaam]);
+        if ($neemtOver = samenvoegNeemtBarcodeOver($bron, $doel)) {
+            $pdo->prepare('UPDATE artikelen SET ean = :n WHERE id = :id')->execute([':n' => $bron['ean'], ':id' => $doel['id']]);
+            foreach (ARTIKEL_EAN_CASCADE_TABELLEN as $tabel) {
+                $pdo->prepare("UPDATE $tabel SET ean = :n WHERE ean = :o")->execute([':n' => $bron['ean'], ':o' => $doel['ean']]);
+            }
+            $oudeEan = $doel['ean'];
+            $doel['ean'] = $bron['ean'];
+        } else {
+            $pdo->prepare('INSERT INTO artikel_alternatieve_codes (ean, code, toegevoegd_door) VALUES (:d, :c, :door)')
+                ->execute([':d' => $doel['ean'], ':c' => $bron['ean'], ':door' => $gebruikerNaam]);
+        }
         $pdo->prepare("UPDATE onbekende_scans SET status = 'verwerkt', verwerkt_op = NOW() WHERE ean = :b AND status = 'open'")->execute([':b' => $bron['ean']]);
 
         $pdo->commit();
@@ -211,7 +231,7 @@ function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaa
     $samenvatting = implode(', ', array_map(fn($t) => $t['aantal'] . ' ' . $t['label'], $voorbeeld['tellingen']));
     logAudit($gebruikerNaam, 'artikel_samengevoegd', 'artikel', $doel['ean'],
         "'{$bron['productnaam']}' ({$bron['ean']}) samengevoegd met '{$doel['productnaam']}': " . ($samenvatting ?: 'geen boekingen')
-        . "; EAN {$bron['ean']} is nu alternatieve barcode; back-up vooraf: {$backup['naam']}");
+        . ($neemtOver ? "; tijdelijke EAN $oudeEan vervangen door de echte barcode {$bron['ean']}" : "; EAN {$bron['ean']} is nu alternatieve barcode") . "; back-up vooraf: {$backup['naam']}");
 
     return ['success' => true, 'doelEan' => $doel['ean'], 'doelNaam' => $doel['productnaam'], 'backup' => $backup['naam']];
 }

@@ -60,6 +60,63 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.21 — Patient orders, unknown products, lots and serial numbers.** On Unknown
+  Products, "Create this product" now prefills the product name with the
+  description entered at scanning, and proposes order type "Eenmalig" when
+  the scan came from receiving a patient-bound order. Previously the name
+  field started empty, so saving was refused without an obvious reason.
+  Also fixed: scanning products into a patient order from its edit form
+  split the line per product and marked it received, after which saving
+  the form put the original line back to its old status ("Aangevraagd")
+  and its free-text description (e.g. "Gore"). Scanned now means received,
+  and the product name from the split is kept. Migration 070 repairs
+  lines that were already affected (all items received, still "Aangevraagd"
+  or "Besteld"). Test: `tests/patientorder_status_test.php`.
+  Patient orders now handle unknown barcodes like Receive Stock does:
+  on Goods Receipt with a patient order, on the order page and in the
+  order's edit form, Stocuro first asks for a description, then creates
+  the product (order type "Eenmalig") and books the receipt right away.
+  The product shows on Unknown Products with both "Finish" and "Link to
+  existing product". A new product may land on the order's free-text line
+  (e.g. "Gore"); an existing product that was not ordered is still
+  refused. Older unknown scans without a product can be linked too:
+  Stocuro creates the product first, then opens the merge. The edit form
+  uses the same scan field with live list as Receive Stock and
+  Consumption. Test: `tests/patientorder_onbekend_test.php`.
+  Fixed: a patient order line that held unknown items kept counting all its
+  items as one product once those products were created (e.g. "7×
+  PLC271000" for five different products). Creating the product now splits
+  the line per product, and every migration run repairs existing lines.
+  New patient order, step "Wat moet er besteld worden?": a picker for every
+  supplier list (as in the edit form, "Producten van de leverancier
+  kiezen"), independent of the chosen procedure. A procedure with its own
+  list still selects that list automatically.
+  Migration 071 adds the GORE EXCLUDER products from goremedical.com that
+  were still missing (Iliac Branch and Internal Iliac Components, the
+  EXCLUDER Trunk-Ipsilateral Legs and Aortic Extenders; 30 in all), only on
+  an installation that already has GORE EXCLUDER products, without prices,
+  with a temporary EAN that the first scan replaces. Linking a scanned
+  product to a product that still has a temporary EAN now gives that
+  product the real barcode (instead of an alternative barcode).
+  Consumption looks at the scanned lot first: a lot (serial number) that
+  is not in the scanned room but in exactly one other place is booked off
+  there, even when the product also lies elsewhere with another lot (e.g.
+  a patient-bound trunk in the warehouse used in another room). Before,
+  that case was booked in the scanned room with an automatic correction,
+  leaving the trunk on stock in the warehouse. Test:
+  `tests/verbruik_lot_elders_test.php`. On Transfer + Returns the product
+  names (scan list, return table, result) link to the product page; from
+  the scan list it opens in a new tab so the scans stay.
+  The patient order page shows, under each line, every received item:
+  lot, serial number (GS1 AI 21, shown as serial number when there is no
+  separate lot), expiry date (orange within 30 days, red when expired),
+  when and by whom it was received, and what happened to it (used: when,
+  where, by which specialist; returned; kept as stock).
+  Consumption warns when the scanned lot has already been used and is on
+  stock nowhere (or is scanned twice in one round with only one on stock):
+  nothing is booked until you choose "leave out the double scan" or "book
+  anyway". For stents and implants this is nearly always a double scan.
+
 - **v1.1.20 — Demo data.** A large, entirely fictional dataset for a demo or
   test environment: ~450 products in the category mix of a real
   interventional radiology department, 4 locations with 17 cabinets, and a

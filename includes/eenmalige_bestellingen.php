@@ -209,7 +209,30 @@ function herbereekenEenmaligeBestellingRollup(int $bestellingId): void {
  *
  * @return array{success:true, toegevoegd:int}|array{success:false, onbekend:true, onbekendeRegels:array, verwerkt:0}
  */
-function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBlock, array $omschrijvingen, ?string $gebruikerNaam = null, ?string $locatie = null): array {
+/**
+ * v1.1.21: onbekende barcodes in een patiëntorder krijgen meteen een product,
+ * net als bij Ontvangst (maakArtikelenVoorOnbekendeRegels()), met de
+ * ingevulde omschrijving als naam en besteltype Eenmalig. Zo staan ze op
+ * "Onbekende producten" met Afronden én Koppelen, en wordt de ontvangst
+ * meteen geboekt. Bestaande producten blijven ongemoeid.
+ */
+function maakPatientorderArtikelen(array $onbekend, array $omschrijvingen, ?string $gebruikerNaam, array $lotloos = []): array {
+    if (!$onbekend) return ['nieuwBekend' => [], 'nogOnbekend' => []];
+    $bestaat = db()->prepare('SELECT 1 FROM artikelen WHERE ean = ?');
+    $nieuw = [];
+    foreach ($onbekend as $item) {
+        if ($item['parsed']['ean'] === '') continue;
+        $ean = normalizeEAN($item['parsed']['ean']);
+        $bestaat->execute([$ean]);
+        if (!$bestaat->fetchColumn()) $nieuw[$ean] = true;
+    }
+    $r = maakArtikelenVoorOnbekendeRegels($onbekend, $omschrijvingen, $gebruikerNaam, $lotloos);
+    $eenmalig = db()->prepare("UPDATE artikelen SET besteltype = 'Eenmalig' WHERE ean = ?");
+    foreach ($r['nieuwBekend'] as $b) if (isset($nieuw[$b['artikel']['ean']])) $eenmalig->execute([$b['artikel']['ean']]);
+    return $r;
+}
+
+function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBlock, array $omschrijvingen, ?string $gebruikerNaam = null, ?string $locatie = null, array $lotloos = []): array {
     $lines = preg_split('/\r?\n/', trim($gs1RawBlock, "\" \t\n\r\0\x0B"));
     $split = splitsBekendOnbekend($lines);
 
@@ -228,8 +251,9 @@ function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBl
     $batchId = nieuweBatchId();
     // v1.1.10: bij Goederenontvangst de daar gekozen locatie (bijv. de EVAR Kar), anders het magazijn.
     $bergingNaam = ($locatie !== null && trim($locatie) !== '') ? $locatie : (locatieNaamVoorSlot('berging') ?? 'Berging');
+    $aangemaakt = maakPatientorderArtikelen($split['onbekend'], $omschrijvingen, $gebruikerNaam, $lotloos);
 
-    foreach ($split['bekend'] as $item) {
+    foreach (array_merge($split['bekend'], $aangemaakt['nieuwBekend']) as $item) {
         $parsed = $item['parsed'];
         $artikel = $item['artikel'];
         $vervaldatumSql = gs1ExpiryToSqlDate($parsed['expiry']);
@@ -245,7 +269,7 @@ function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBl
             'Patiëntgebonden bestelling #' . $bestellingId, $item['line'], $artikel['naam'], $gebruikerNaam, $batchId
         );
     }
-    foreach ($split['onbekend'] as $item) {
+    foreach ($aangemaakt['nogOnbekend'] as $item) {
         $parsed = $item['parsed'];
         // VeiligeEanOfPlaatshouder() (includes/transacties.php) i.p.v.
         // rechtstreeks normalizeEAN($item['line']) -- die laatste gooit
@@ -264,7 +288,7 @@ function verwerkEenmaligeBestellingGs1Regels(int $bestellingId, string $gs1RawBl
     // onbekende regel komt óók in onbekende_scans terecht, zodat de
     // beheerder 'm terugziet op het "Onbekende Producten"-scherm en er
     // desgewenst een nieuw artikel van kan maken.
-    loggeOnbekendeScans($split['onbekend'], $omschrijvingen, null, 'Patiëntgebonden bestelling', $gebruikerNaam);
+    loggeOnbekendeScans($split['onbekend'], $omschrijvingen, $bergingNaam, 'Patiëntgebonden bestelling', $gebruikerNaam);
 
     herbereekenEenmaligeBestellingRollup($bestellingId);
     splitsGemengdeEenmaligeBestelling($bestellingId, $gebruikerNaam);
@@ -403,7 +427,26 @@ function verwerkAchterstalligeEenmaligeBestellingOntvangsten(string $ean, ?strin
 
     foreach (array_keys($bijgewerkteBestellingen) as $bestellingId) {
         herbereekenEenmaligeBestellingRollup($bestellingId);
+        // v1.1.21: het item was onbekend en bleef daarom bij het splitsen op
+        // de oorspronkelijke regel staan. Nu het een product is: alsnog per
+        // product splitsen, anders telt die regel alles als één product
+        // (bijv. "7× PLC271000" terwijl er 5 verschillende producten op staan).
+        splitsGemengdeEenmaligeBestelling($bestellingId, $gebruikerNaam);
     }
+}
+
+/**
+ * v1.1.21: herstel van regels waarop al verschillende producten staan (zie
+ * hierboven; ontstaan vóór deze versie). Draait na elke migratieronde
+ * (includes/installer.php::voerMigratiesUit()); doet niets als er niets te
+ * herstellen is. Geeft het aantal herstelde regels terug.
+ */
+function herstelGemengdePatientorderRegels(): int {
+    $ids = db()->query('SELECT eenmalige_bestelling_id FROM eenmalige_bestelling_items WHERE onbekend = 0
+                        GROUP BY eenmalige_bestelling_id HAVING COUNT(DISTINCT ean) > 1')->fetchAll(PDO::FETCH_COLUMN);
+    $n = 0;
+    foreach ($ids as $id) if (splitsGemengdeEenmaligeBestelling((int) $id, 'systeem') > 0) $n++;
+    return $n;
 }
 
 /**
@@ -607,10 +650,22 @@ function updateEenmaligeBestelling(int $id, array $data, ?string $gebruikerNaam 
 
     $gs1Raw = trim((string) ($data['gs1_raw'] ?? ''));
     if ($gs1Raw !== '') {
-        $itemResultaat = verwerkEenmaligeBestellingGs1Regels($id, $gs1Raw, $data['omschrijvingen'] ?? [], $gebruikerNaam);
+        $omschrijvingVoor = db()->prepare('SELECT artikelomschrijving FROM eenmalige_bestellingen WHERE id = ?');
+        $omschrijvingVoor->execute([$id]);
+        $voor = (string) $omschrijvingVoor->fetchColumn();
+        $itemResultaat = verwerkEenmaligeBestellingGs1Regels($id, $gs1Raw, (array) ($data['omschrijvingen'] ?? []), $gebruikerNaam, null, (array) ($data['lotloos'] ?? []));
         if (!empty($itemResultaat['onbekend'])) {
             return $itemResultaat;
         }
+        // v1.1.21: het formulier mag niet terugdraaien wat het scannen net
+        // vastlegde. Wat gescand is, is binnen (zelfde regel als
+        // splitsGemengdeEenmaligeBestelling()); en heeft het splitsen de
+        // omschrijving vervangen door de productnaam, dan wint die van de
+        // oude vrije tekst uit het formulier (bijv. "Gore").
+        if (in_array($status, ['Aangevraagd', 'Besteld'], true)) $status = 'Ontvangen';
+        $omschrijvingVoor->execute([$id]);
+        $na = (string) $omschrijvingVoor->fetchColumn();
+        if ($na !== $voor) $omschrijving = $na;
     }
 
     // Licentiecontrole, zelfde als addEenmaligeBestelling()

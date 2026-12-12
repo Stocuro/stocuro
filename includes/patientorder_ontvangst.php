@@ -59,10 +59,42 @@ function getPatientorderOntvangstDetail(string $sleutel): array {
 }
 
 /** Scans ontvangen op deze order, geboekt op $locatie. */
-function verwerkPatientorderOntvangst(string $sleutel, string $gs1RawBlock, string $locatie, string $door): array {
+function verwerkPatientorderOntvangst(string $sleutel, string $gs1RawBlock, string $locatie, string $door, array $omschrijvingen = [], array $lotloos = []): array {
     if (trim($locatie) === '') return ['success' => false, 'error' => 'Kies de locatie waar het binnenkomt.'];
+    // v1.1.21: onbekende barcodes zoals bij Ontvangst. Eerst een omschrijving
+    // vragen; daarna krijgen ze een product (besteltype Eenmalig) en worden
+    // ze gewoon ontvangen. Alles of niets: wordt de ontvangst geweigerd
+    // (bijv. product hoort niet bij de order), dan ook geen nieuw product.
+    $lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $gs1RawBlock)), fn($l) => $l !== ''));
+    $onbekend = $lines ? splitsBekendOnbekend($lines, false)['onbekend'] : [];
+    if (!$onbekend) return verwerkPatientorderOntvangstRegels($sleutel, $gs1RawBlock, $locatie, $door);
+    $ontbrekend = ontbrekendeOmschrijvingen($onbekend, $omschrijvingen);
+    if ($ontbrekend) return ['success' => false, 'onbekend' => true, 'onbekendeRegels' => $ontbrekend, 'verwerkt' => 0];
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $gemaakt = maakPatientorderArtikelen($onbekend, $omschrijvingen, $door, $lotloos);
+        if ($gemaakt['nogOnbekend']) {
+            $pdo->rollBack();
+            return ['success' => false, 'error' => 'Niets geboekt: geen bruikbare barcode in ' . implode('; ', array_map(fn($i) => substr($i['line'], 0, 40), $gemaakt['nogOnbekend'])) . '.'];
+        }
+        $r = verwerkPatientorderOntvangstRegels($sleutel, $gs1RawBlock, $locatie, $door, array_values(array_unique(array_map(fn($b) => $b['artikel']['ean'], $gemaakt['nieuwBekend']))));
+        if (empty($r['success'])) { $pdo->rollBack(); return $r; }
+        loggeOnbekendeScans($onbekend, $omschrijvingen, $locatie, 'Patiëntgebonden bestelling', $door);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        logError('PATIENTORDER_ONTVANGST', $sleutel, $e->getMessage());
+        return ['success' => false, 'error' => 'Ontvangen mislukt, er is niets geboekt: ' . $e->getMessage()];
+    }
+    if (function_exists('plekCacheLegen')) plekCacheLegen();
+    return $r + ['nieuweProducten' => count($gemaakt['nieuwBekend'])];
+}
+
+/** De ontvangst zelf, als alle barcodes bekend zijn (zie hierboven). */
+function verwerkPatientorderOntvangstRegels(string $sleutel, string $gs1RawBlock, string $locatie, string $door, array $nieuweEans = []): array {
     if (!str_starts_with($sleutel, 'los-')) {
-        $r = verwerkAanvraagOntvangst($sleutel, $gs1RawBlock, $door, $locatie);
+        $r = verwerkAanvraagOntvangst($sleutel, $gs1RawBlock, $door, $locatie, $nieuweEans);
         if (!empty($r['success'])) $r['detail'] = $r['aanvraag'];
         return $r;
     }
