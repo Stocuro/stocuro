@@ -14,3 +14,7 @@ backups/
 # de laatst uitgerolde versie, alleen op de machine die uitrolt.
 scripts/deploy-onecom.local.conf
 scripts/.deploy-onecom.laatste
+
+# Handleidingen van leveranciers (Beheer -> Scanner instellen): auteursrecht
+# van de leverancier, per installatie opgehaald of geüpload, nooit committen.
+uploads/handleidingen/

@@ -68,7 +68,15 @@ function pasGs1CorrectieToe(string $gs1Raw, array $parsed): array {
     }
 
     $correctie = $cache[$key];
-    if ($correctie === null) return $parsed;
+    if ($correctie === null) {
+        // v1.1.22: geen handmatige correctie -> kijk of een al bekend lot van
+        // dit product het begin van dit lot is (zie gs1BekendLotVoorvoegsel()).
+        if (!empty($parsed['lot']) && !empty($parsed['ean'])) {
+            $kort = gs1BekendLotVoorvoegsel((string) $parsed['ean'], (string) $parsed['lot']);
+            if ($kort !== null) $parsed['lot'] = $kort;
+        }
+        return $parsed;
+    }
 
     $parsed['lot'] = $correctie['lot'];
     // parseGS1Raw() geeft expiry terug als 'd-m-Y'-string (zie
@@ -81,6 +89,36 @@ function pasGs1CorrectieToe(string $gs1Raw, array $parsed): array {
         : null;
 
     return $parsed;
+}
+
+/**
+ * v1.1.22: zonder scheidingsteken plakt bij sommige fabrikanten een
+ * interne code direct achter het lot (Abbott: lot "6051861" + (91)"3101"
+ * -> "6051861913101"). De parser kan dat niet veilig afknippen ("91" of
+ * "21" komt ook in echte lotten voor). Hier wel, met bewijs: als een lot
+ * dat AL bij dit product bekend is (minstens 5 tekens) het begin is van
+ * het gescande lot, en de rest eruitziet als zo'n los veld (21, 30, 240,
+ * 241 of 90-99 gevolgd door iets), dan is het bekende lot het echte lot.
+ * Het langste passende bekende lot wint. Geen bekend lot: null.
+ */
+function gs1BekendLotVoorvoegsel(string $ean, string $lot): ?string {
+    static $cache = [];
+    $sleutel = $ean . '|' . $lot;
+    if (array_key_exists($sleutel, $cache)) return $cache[$sleutel];
+    $stmt = db()->prepare(
+        "SELECT DISTINCT lot FROM transactielog
+         WHERE ean = :ean AND lot IS NOT NULL AND CHAR_LENGTH(lot) >= 5 AND CHAR_LENGTH(lot) < CHAR_LENGTH(:lot1)
+           AND LEFT(:lot2, CHAR_LENGTH(lot)) = lot"
+    );
+    $stmt->execute([':ean' => normalizeEAN($ean), ':lot1' => $lot, ':lot2' => $lot]);
+    $beste = null;
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $kandidaat) {
+        $rest = substr($lot, strlen($kandidaat));
+        if (preg_match('/^(240|241|21|30|9\d)[\x21-\x7E]+$/', $rest) && ($beste === null || strlen($kandidaat) > strlen($beste))) {
+            $beste = $kandidaat;
+        }
+    }
+    return $cache[$sleutel] = $beste;
 }
 
 /**
@@ -99,7 +137,10 @@ function pasGs1CorrectieToe(string $gs1Raw, array $parsed): array {
  * mogen null/leeg zijn -- bijv. een lotnummer dat helemaal geen
  * batchcode had).
  */
-function corrigeerLot(string $ean, ?string $oudLot, ?string $oudVervaldatum, ?string $nieuwLot, ?string $nieuweVervaldatum, string $gebruikerNaam): array {
+function corrigeerLot(string $ean, ?string $oudLot, ?string $oudVervaldatum, ?string $nieuwLot, ?string $nieuweVervaldatum, string $gebruikerNaam, bool $onthoudBarcodes = true): array {
+    // v1.1.22: $onthoudBarcodes = false bij het lotherstel (includes/lot_herstel.php):
+    // de verbeterde parser leest die barcodes voortaan zelf goed, en een
+    // vastgelegde correctie zou latere parserverbeteringen overrulen.
     $eanNorm = normalizeEAN($ean);
     $nieuwLot = $nieuwLot !== null ? trim($nieuwLot) : null;
     if ($nieuwLot === '') $nieuwLot = null;
@@ -126,7 +167,9 @@ function corrigeerLot(string $ean, ?string $oudLot, ?string $oudVervaldatum, ?st
         throw new RuntimeException('Geen transacties gevonden voor dit lot -- ververs de pagina, mogelijk is de voorraad ondertussen gewijzigd.');
     }
 
-    $pdo->beginTransaction();
+    // v1.1.22: kan meedraaien in een transactie van de aanroeper (lotherstel: alles-of-niets).
+    $eigen = !$pdo->inTransaction();
+    if ($eigen) $pdo->beginTransaction();
     try {
         $update = $pdo->prepare(
             'UPDATE transactielog SET lot = :nieuwLot, vervaldatum = :nieuweVervaldatum, bewerkt_op = NOW(), bewerkt_door = :door WHERE id = :id'
@@ -142,7 +185,7 @@ function corrigeerLot(string $ean, ?string $oudLot, ?string $oudVervaldatum, ?st
                 ':nieuwLot' => $nieuwLot, ':nieuweVervaldatum' => $nieuweVervaldatum,
                 ':door' => $gebruikerNaam, ':id' => $regel['id'],
             ]);
-            if (!empty($regel['gs1_raw'])) {
+            if ($onthoudBarcodes && !empty($regel['gs1_raw'])) {
                 $rawWaarden[trim($regel['gs1_raw'])] = true;
             }
         }
@@ -165,9 +208,9 @@ function corrigeerLot(string $ean, ?string $oudLot, ?string $oudVervaldatum, ?st
             ]);
         }
 
-        $pdo->commit();
+        if ($eigen) $pdo->commit();
     } catch (Throwable $e) {
-        $pdo->rollBack();
+        if ($eigen) $pdo->rollBack();
         throw $e;
     }
 

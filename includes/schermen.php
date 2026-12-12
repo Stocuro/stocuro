@@ -112,6 +112,9 @@ const SCHERMEN = [
     // Audit-trail van beheeracties zonder eigen logtabel (zie
     // includes/audit.php) -- tot nu toe verzameld maar nergens zichtbaar.
     'audit-log'           => ['sectie' => 'beheer', 'labelKey' => 'auditLogTitle'],
+    // v1.1.22: handleiding scanner instellen (GS1-scheidingsteken) + testvak.
+    // Puur uitleg en een testveld dat niets boekt; via een groep toe te kennen.
+    'scanner'             => ['sectie' => 'beheer', 'labelKey' => 'scTitel'],
 
     // --- Beheer (altijd beheerder-only, NIET via een groep toe te kennen) ---
     'gebruikers'          => ['sectie' => 'beheer', 'labelKey' => 'users', 'beheerderOnly' => true],

@@ -60,6 +60,25 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.22 — GS1 separators and lot number repair.** The parser now
+  recognises the GS1 separator: "|" (the FN1 substitution set on the Zebra
+  DS2278: Set FN1 Substitution Value 1124 + Enable USB Keyboard FN1
+  Substitution), ASCII 29 and "\F". Without a separator, a lot is only cut
+  where everything after it is a valid run of fixed GS1 fields (a real date
+  after 11/13/15/16/17, or a GTIN with a correct check digit), optionally
+  ending in one variable field; a variable field straight after the lot
+  (e.g. Abbott "91") is only cut off when the shorter lot is already known
+  for that product. A second product stuck to a scan (no Enter) no longer
+  ends up in the lot. Beheer → Back-ups → "Repair lot numbers" shows which
+  stored lots were read wrongly, and repairs them only when asked: backup
+  first, one transaction, old values logged, quantities/dates/locations
+  unchanged, existing expiry dates never overwritten, manual corrections
+  and hand-typed lots left alone; uncertain cases are listed to check by
+  hand, each with a "Checked" button (migration 072) that hides the row.
+  New screen Beheer → "Scanner setup": step-by-step guide for the Zebra
+  DS2278 (manual pages, beeps, undo), three GS1-128 test barcodes and a test
+  field that shows what the scanner sends and which lot/expiry Stocuro reads
+  (nothing is booked).
 - **v1.1.21 — Patient orders, unknown products, lots and serial numbers.** On Unknown
   Products, "Create this product" now prefills the product name with the
   description entered at scanning, and proposes order type "Eenmalig" when

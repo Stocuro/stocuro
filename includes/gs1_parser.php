@@ -208,8 +208,13 @@ function gs1LeesVervaldatum(string $dateStr): ?string {
  *
  * @return array{0:string,1:int} [waarde, aantal_gelezen_tekens]
  */
-function gs1LeesVariabeleWaarde(string $remaining): array {
+function gs1LeesVariabeleWaarde(string $remaining, bool $metScheiding = false): array {
+    // v1.1.22: een scheidingsteken sluit de waarde af; dan is er niets te raden.
+    $gs = strpos($remaining, GS1_SCHEIDING);
+    if ($gs !== false) return [substr($remaining, 0, min($gs, 40)), $gs];
     $maxLen = min(40, strlen($remaining)); // ruime veiligheidsgrens tegen extreem lange/vervuilde invoer
+    // Stuurt de scanner scheidingstekens mee, dan is dit echt het laatste veld.
+    if ($metScheiding) return [substr($remaining, 0, $maxLen), $maxLen];
     $zoekGrens = min(30, strlen($remaining));
     // Pas vanaf het 4e teken zoeken: een lot van 1-2 tekens vóór een
     // "240" is vrijwel altijd een afgekapt lot, geen echt tweede veld
@@ -234,7 +239,77 @@ function gs1LeesVariabeleWaarde(string $remaining): array {
             }
         }
     }
+    // v1.1.22: geen "240" gevonden. Zonder scheidingsteken kunnen er nog
+    // vaste velden achter de waarde plakken (bijv. lot "18B2282" +
+    // (17)280531 + (21)..., of lot "242054" + productiedatum (11)250408).
+    // Afkappen alleen als ALLES wat erachter staat een geldige reeks
+    // GS1-velden is, zie gs1IsGeldigeStaart(). Na de 240-zoektocht, zodat
+    // "lot 240ref 11datum 17datum" bij 240 blijft afkappen.
+    for ($i = 3; $i <= strlen($remaining) - 8; $i++) {
+        if (gs1IsGeldigeStaart(substr($remaining, $i))) return [substr($remaining, 0, $i), $i];
+    }
     return [substr($remaining, 0, $maxLen), $maxLen];
+}
+
+/**
+ * v1.1.22: het GS1-scheidingsteken (FNC1/GS, ASCII 29). Scanners sturen het
+ * als toetsenbord vaak anders door; deze vormen betekenen allemaal hetzelfde
+ * en komen nooit in een echt GS1-veld voor (geen deel van de GS1-tekenset):
+ *  - "|"   de FN1-vervanging die we op de Zebra DS2278 instellen
+ *          (handleiding: Set FN1 Substitution Value = 1124);
+ *  - "\F"  zo kwam het bij sommige etiketten al binnen (Amplatzer);
+ *  - ASCII 29 zelf.
+ */
+const GS1_SCHEIDING = "\x1D";
+
+function gs1NormaliseerScheidingstekens(string $raw): string {
+    return trim(str_replace(['\\F', '|'], GS1_SCHEIDING, $raw), GS1_SCHEIDING . " \t\r\n");
+}
+
+/** Geldig GTIN-14: 14 cijfers met een kloppend controlecijfer. */
+function gs1GtinControleOk(string $gtin): bool {
+    if (strlen($gtin) !== 14 || !ctype_digit($gtin)) return false;
+    $som = 0;
+    for ($i = 0; $i < 13; $i++) $som += (int) $gtin[$i] * ($i % 2 === 0 ? 3 : 1);
+    return (10 - $som % 10) % 10 === (int) $gtin[13];
+}
+
+/**
+ * Datum JJMMDD voor een datum-AI. Vervaldatums (15/16/17) tussen 2020 en
+ * 2049; productie-/verpakdatums (11/13) tussen 2015 en nu. DD=00 mag.
+ */
+function gs1IsGeldigeDatum(string $d, string $ai): bool {
+    if (!preg_match('/^(\d\d)(\d\d)(\d\d)$/', $d, $m)) return false;
+    [, $jj, $mm, $dd] = array_map('intval', $m);
+    if ($mm < 1 || $mm > 12 || $dd > 31 || ($dd > 0 && !checkdate($mm, $dd, 2000 + $jj))) return false;
+    if (in_array($ai, ['11', '13'], true)) return $jj >= 15 && $jj <= (int) date('y');
+    return $jj >= 20 && $jj <= 49;
+}
+
+/**
+ * v1.1.22: is $s een volledige, geldige reeks GS1-velden tot het einde?
+ * Eén of meer VASTE velden (datum 11/13/15/16/17 met een echte datum, of
+ * een GTIN 01/02 met kloppend controlecijfer), eventueel gevolgd door
+ * precies één variabel veld (10/21/30/240/241/91-99) als allerlaatste.
+ * Een variabel veld direct na het lot telt NIET: "21" of "91" komt te vaak
+ * toevallig in een echt lotnummer voor (bijv. lot "39017219").
+ */
+function gs1IsGeldigeStaart(string $s): bool {
+    $vast = false;
+    while ($s !== '') {
+        $ai = substr($s, 0, 2);
+        if (in_array($ai, ['11', '13', '15', '16', '17'], true)) {
+            if (!gs1IsGeldigeDatum(substr($s, 2, 6), $ai)) return false;
+            $s = (string) substr($s, 8);
+        } elseif ($ai === '01' || $ai === '02') {
+            if (!gs1GtinControleOk(substr($s, 2, 14))) return false;
+            $s = (string) substr($s, 16);
+        } else {
+            return $vast && preg_match('/^(240|241|10|21|30|9\d)[\x21-\x7E]{1,30}$/', $s) === 1;
+        }
+        $vast = true;
+    }
+    return $vast;
 }
 
 /**
@@ -335,12 +410,16 @@ function parseGS1Raw(?string $rawString): array {
     if (!gs1HeeftGeldigeGtin($rawString)) {
         return ['ean' => '', 'lot' => null, 'expiry' => null, 'interneRef' => ''];
     }
+    // v1.1.22: scheidingstekens herkennen ("|", "\F", ASCII 29).
+    $rawString = gs1NormaliseerScheidingstekens($rawString);
+    $metScheiding = str_contains($rawString, GS1_SCHEIDING);
 
     $ean = '';
     $expiry = null;
     $lot = null;
     $serienummer = null;
     $interneRef = '';
+    $tweedeProduct = false;
     $pos = 0;
     $len = strlen($rawString);
 
@@ -350,10 +429,12 @@ function parseGS1Raw(?string $rawString): array {
     // oude parser deed. Dat maakt het niet meer uit of bijvoorbeeld de
     // batch-/vervaldatumcode vóór of ná de productcode gescand is.
     while ($pos < $len) {
+        if ($rawString[$pos] === GS1_SCHEIDING) { $pos++; continue; }
+        $naScheiding = $pos > 0 && $rawString[$pos - 1] === GS1_SCHEIDING;
         $ai3 = substr($rawString, $pos, 3);
         if ($ai3 === '240' && $interneRef === '') {
             $pos += 3;
-            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos));
+            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos), $metScheiding);
             $interneRef = trim($waarde);
             $pos += $gelezen;
             continue;
@@ -392,19 +473,34 @@ function parseGS1Raw(?string $rawString): array {
         }
         if ($ai2 === '10' && $lot === null) {
             $pos += 2;
-            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos));
+            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos), $metScheiding);
             $lot = trim($waarde);
             $pos += $gelezen;
             continue;
         }
         if ($ai2 === '21' && $serienummer === null) {
             $pos += 2;
-            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos));
+            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos), $metScheiding);
             $serienummer = trim($waarde);
             $pos += $gelezen;
             continue;
         }
 
+        // v1.1.22: een ANDER geldig GTIN = een tweede product dat zonder
+        // Enter aan deze scan vastzit. Wat erna komt hoort bij dat product,
+        // niet bij dit (gaf eerder lotnummers vol met andermans gegevens).
+        if ($ai2 === '01' && $ean !== '' && gs1GtinControleOk(substr($rawString, $pos + 2, 14))) {
+            $tweedeProduct = true;
+            break;
+        }
+        // v1.1.22: na een scheidingsteken een veld dat we niet gebruiken
+        // (bijv. 30 aantal, 91 interne code): in zijn geheel overslaan tot
+        // het volgende scheidingsteken, zodat er niets uit wordt "gelezen".
+        if ($naScheiding) {
+            $volgende = strpos($rawString, GS1_SCHEIDING, $pos);
+            $pos = $volgende === false ? $len : $volgende;
+            continue;
+        }
         // Geen herkenbare AI op deze positie -- één teken opschuiven i.p.v.
         // vast te lopen, zodat losse ruis (bv. een scheidingsteken dat de
         // scanner toch doorstuurt) de rest van de string niet blokkeert.
@@ -438,6 +534,8 @@ function parseGS1Raw(?string $rawString): array {
         // v1.1.21: AI 21 apart (ook als het als lot dient), voor de
         // weergave van implantaten/specials. Alleen informatief.
         'serienummer' => $serienummer ?: null,
+        // v1.1.22: er zat een ander product (eigen GTIN) aan deze scan vast.
+        'tweedeProduct' => $tweedeProduct,
     ];
 }
 

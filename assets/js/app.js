@@ -1031,6 +1031,50 @@ const TRANSLATIONS = {
     adminGroupAccess: 'Access',
     adminGroupSettings: 'Settings',
     bkTitel: '💾 Backups',
+    scTitel: '🔧 Scanner setup',
+    scIntro: 'A GS1 barcode holds several fields in a row: product code, lot number, expiry date, serial number. Between a field of varying length (such as the lot number) and the next field the barcode contains an invisible separator. If the scanner does not pass it on, Stocuro has to guess where the lot number ends. With the setting below the scanner sends a "|" instead, and Stocuro knows for sure.',
+    scVolgorde: 'Only set up a scanner like this once this version of Stocuro (1.1.22 or newer) is running. Older versions do not know the "|" and put it in the lot number.',
+    scStappenTitel: 'Zebra DS2278 (cordless, with USB cradle)',
+    scStappenHint: 'Scan the programming barcodes from the Zebra manual, in this order. Page numbers: the page in the PDF viewer and the number printed at the bottom of the page.',
+    scHandleidingLink: 'Manual at Zebra (PDF)',
+    scHdlOpenen: 'Open manual',
+    scHdlOpgeslagen: 'stored in Stocuro on {datum}',
+    scHdlKlik: 'Click a PDF page number in the table below to open the manual at that page.',
+    scHdlNiet: 'The manual is not stored in Stocuro yet.',
+    scHdlOphalenKnop: 'Fetch from Zebra and store in Stocuro',
+    scHdlUploadHint: 'Fetching fails (for example because the network blocks zebra.com)? Download the PDF on another device and upload it here.',
+    scHdlUploadKnop: 'Upload PDF',
+    scHdlBezig: 'Working…',
+    scHdlVraagBeheerder: 'An administrator can store the manual in Stocuro; it then opens here at the right page.',
+    scColScan: 'Scan', scColPdf: 'PDF page', scColGedrukt: 'Printed', scColHoor: 'You hear',
+    scStap1: '"Set FN1 Substitution Value"',
+    scStap2: 'The digits 1, 1, 2, 4 (each digit separately, from appendix G "Numeric Bar Codes"). 1124 is the "|" character.',
+    scStap3: '"Enable USB Keyboard FN1 Substitution"',
+    scHoor1: 'high-low, green LED (waiting for digits)',
+    scHoor2: 'after 1, 1, 2: high-low; after the 4: high-low-high-low (saved)',
+    scHoor3: 'fast warble, green LED',
+    scTipFout: 'Long low – long high with a red LED: wrong code or wrong order. Start again at step 1.',
+    scTipScherm: 'Scanning from a screen? Zoom in until only that one barcode is large on screen and turn the brightness up. Printing works even better.',
+    scTipBluetooth: 'Scanner paired directly with the PC via Bluetooth, without cradle? Then step 3 is "HID Keyboard FN1 Substitution" (PDF page 118, printed 6-21).',
+    scTipUit: 'Only a normal beep for a programming barcode? Then scanning programming codes is switched off: "Enable Parameter Bar Code Scanning" (PDF page 64, printed 5-6). Check with IT if needed.',
+    scTipTerug: 'To undo: scan "Disable USB Keyboard FN1 Substitution" (PDF page 163). Do not use "Set Factory Defaults": it also erases all other settings.',
+    scTipDataMatrix: 'The manual mentions this setting for linear barcodes (GS1-128). Also test a square code (Data Matrix), for example from a medicine: if no "|" appears there, Stocuro derives the lot number itself.',
+    scTestTitel: 'Test barcodes',
+    scTestHint: 'Three barcodes with a made-up test product code. Scan them into the test field below.',
+    scBarcode: 'Barcode {nr}',
+    scTest1: 'lot with letters, followed by an expiry date and serial number',
+    scTest2: 'lot with digits only, followed by an internal code (as with Supera)',
+    scTest3: 'for comparison: lot at the end, there is never a separator here',
+    scVakTitel: 'Test field',
+    scVakHint: 'Click in the field and scan the test barcodes, or a real product. You see what the scanner sends (a separator is highlighted) and which lot and expiry date Stocuro reads. Nothing is booked.',
+    scVakPlaceholder: 'Scan here…',
+    scWis: 'Clear',
+    scColOntvangen: 'Received from the scanner', scColOordeel: 'Result', scColVerval: 'Expiry date',
+    scOordeelGoed: 'Barcode {nr}: the separator comes through. The scanner is set up correctly.',
+    scOordeelNiet: 'Barcode {nr}: no separator. The scanner is not set up (yet); see the steps above.',
+    scOordeel3: 'Barcode {nr}: read correctly (no separator belongs here).',
+    scOordeelEchtMet: 'Separator received.',
+    scOordeelEchtZonder: 'No separator in this scan (can be right for a barcode with the lot at the end, or a square code).',
     bkHint: 'Backups of the complete database (products, stock, transactions, users, settings). Download them regularly to a USB stick or network drive: backups that only live on this server are lost with it. They contain personal data -- store them safely.',
     bkDagelijks: 'Make a backup automatically every hour (only when something changed)',
     bkDagelijksHint: 'Made in the background while Stocuro is open somewhere. No other setup needed.',
@@ -1066,6 +1110,26 @@ const TRANSLATIONS = {
     bkHerstelBezig: 'Restoring… do not close this page.',
     bkHersteld: 'Backup restored ({n} tables). A safety copy of the previous state is in the list as "Before restore". The page will now reload.',
     bkUploadTitel: 'Upload a backup',
+    lhTitel: 'Repair lot numbers',
+    lhHint: 'Up to version 1.1.22 the expiry date, production date or an internal code sometimes ended up in the lot number (the scanner sent no separator). Here you see which lot numbers can be repaired. Nothing changes until you click repair; a backup is made first. Quantities, dates and locations stay the same; only the lot number (and a missing expiry date) changes.',
+    lhVoorbeeld: 'Show preview',
+    lhNiets: 'There are no lot numbers to repair.',
+    lhSamenvatting: '{lotten} lot numbers in {boekingen} transactions can be repaired:',
+    lhColProduct: 'Product', lhColNu: 'Lot now', lhColWordt: 'Becomes', lhColVerval: 'Expiry date', lhColBoekingen: 'Transactions',
+    lhAangevuld: 'filled in',
+    lhTweedeProduct: 'Another product was stuck to this scan; it was not booked at the time. Check that product\'s stock.',
+    lhUitvoeren: 'Make a backup and repair',
+    lhBevestig: 'Repair {lotten} lot numbers in {boekingen} transactions? A backup is made first.',
+    lhBezig: 'Working: making a backup and repairing…',
+    lhKlaar: '{lotten} lot numbers in {boekingen} transactions repaired. Backup beforehand: {backup}',
+    lhControlerenTitel: 'Check yourself (not changed)',
+    lhControlerenHint: 'Here the correct lot number is not certain. Check the label and correct it if needed on the product page (Lots on stock → Edit), or count that product. Done? Click "Checked" and the row disappears. After a correction on the product page it disappears by itself.',
+    lhGecontroleerd: '✓ Checked',
+    lhAlGecontroleerd: '{n} row(s) already marked as checked.',
+    lhRedenGeplakt: 'Two products scanned together without Enter; this product had no lot in the scan.',
+    lhRedenGeenLot: 'No lot number found in the barcode.',
+    lhRedenDubbel: 'The same barcode was scanned twice without Enter; booked as 1 item with part of the barcode as lot. Were there 2? Check the stock.',
+    lhRedenVerschillend: 'Scans of this lot give different results.',
     bkUploadHint: 'For example after a new installation: upload a backup you downloaded earlier, then restore it from the list. Maximum file size on this server: {max}.',
     bkUploadKnop: 'Upload',
     bkGeupload: 'Backup uploaded.',
@@ -2796,6 +2860,50 @@ const TRANSLATIONS = {
     adminGroupAccess: 'Toegang',
     adminGroupSettings: 'Instellingen',
     bkTitel: '💾 Back-ups',
+    scTitel: '🔧 Scanner instellen',
+    scIntro: 'Een GS1-barcode bevat meerdere velden achter elkaar: productcode, lotnummer, vervaldatum, serienummer. Tussen een veld met wisselende lengte (zoals het lotnummer) en het volgende veld staat in de barcode een onzichtbaar scheidingsteken. Stuurt de scanner dat niet door, dan moet Stocuro raden waar het lotnummer ophoudt. Met de instelling hieronder stuurt de scanner er een "|" voor, en weet Stocuro het zeker.',
+    scVolgorde: 'Stel een scanner pas zo in als deze versie van Stocuro (1.1.22 of nieuwer) draait. Oudere versies kennen het "|" niet en zetten het in het lotnummer.',
+    scStappenTitel: 'Zebra DS2278 (draadloos, met USB-houder)',
+    scStappenHint: 'Scan de instelbarcodes uit de handleiding van Zebra, in deze volgorde. Paginanummers: de pagina in de PDF-viewer en het nummer dat onderaan de pagina gedrukt staat.',
+    scHandleidingLink: 'Handleiding bij Zebra (PDF)',
+    scHdlOpenen: 'Handleiding openen',
+    scHdlOpgeslagen: 'opgeslagen in Stocuro op {datum}',
+    scHdlKlik: 'Klik op een PDF-paginanummer in de tabel hieronder om de handleiding direct op die pagina te openen.',
+    scHdlNiet: 'De handleiding staat nog niet in Stocuro.',
+    scHdlOphalenKnop: 'Ophalen bij Zebra en in Stocuro bewaren',
+    scHdlUploadHint: 'Lukt ophalen niet (bijvoorbeeld omdat het netwerk zebra.com blokkeert)? Download de PDF op een ander apparaat en upload hem hier.',
+    scHdlUploadKnop: 'PDF uploaden',
+    scHdlBezig: 'Bezig…',
+    scHdlVraagBeheerder: 'Een beheerder kan de handleiding in Stocuro opslaan; dan opent hij hier op de juiste pagina.',
+    scColScan: 'Scan', scColPdf: 'PDF-pagina', scColGedrukt: 'Gedrukt', scColHoor: 'Je hoort',
+    scStap1: '"Set FN1 Substitution Value"',
+    scStap2: 'De cijfers 1, 1, 2, 4 (elk cijfer apart, uit bijlage G "Numeric Bar Codes"). 1124 is het teken "|".',
+    scStap3: '"Enable USB Keyboard FN1 Substitution"',
+    scHoor1: 'hoog-laag, lampje groen (wacht op cijfers)',
+    scHoor2: 'na 1, 1, 2: hoog-laag; na de 4: hoog-laag-hoog-laag (opgeslagen)',
+    scHoor3: 'snel getriller, lampje groen',
+    scTipFout: 'Lang laag – lang hoog met een rood lampje: verkeerde code of verkeerde volgorde. Begin opnieuw bij stap 1.',
+    scTipScherm: 'Scan je vanaf een scherm, zoom dan in tot alleen die ene barcode groot in beeld staat en zet de helderheid hoog. Uitprinten werkt nog beter.',
+    scTipBluetooth: 'Scanner zonder houder rechtstreeks via Bluetooth aan de pc gekoppeld? Dan is stap 3 "HID Keyboard FN1 Substitution" (PDF-pagina 118, gedrukt 6-21).',
+    scTipUit: 'Hoor je bij een instelbarcode alleen een gewone piep? Dan staat het scannen van instelcodes uit: "Enable Parameter Bar Code Scanning" (PDF-pagina 64, gedrukt 5-6). Overleg eventueel met de ICT.',
+    scTipTerug: 'Terugdraaien: scan "Disable USB Keyboard FN1 Substitution" (PDF-pagina 163). Gebruik niet "Set Factory Defaults": dat wist ook alle andere instellingen.',
+    scTipDataMatrix: 'De handleiding noemt deze instelling bij streepjescodes (GS1-128). Test ook een vierkante code (Data Matrix), bijvoorbeeld van een geneesmiddel: komt daar geen "|" tussen, dan leidt Stocuro het lotnummer daar zelf af.',
+    scTestTitel: 'Testbarcodes',
+    scTestHint: 'Drie streepjescodes met een verzonnen testproductcode. Scan ze in het testvak hieronder.',
+    scBarcode: 'Barcode {nr}',
+    scTest1: 'lot met letters, daarna nog een vervaldatum en serienummer',
+    scTest2: 'lot met alleen cijfers, daarna een interne code (zoals bij Supera)',
+    scTest3: 'ter vergelijking: lot achteraan, hier hoort nooit een scheidingsteken',
+    scVakTitel: 'Testvak',
+    scVakHint: 'Klik in het vak en scan de testbarcodes, of een echt product. Je ziet wat de scanner stuurt (een scheidingsteken is geel gemarkeerd) en welk lot en welke vervaldatum Stocuro eruit haalt. Er wordt niets geboekt.',
+    scVakPlaceholder: 'Scan hier…',
+    scWis: 'Leegmaken',
+    scColOntvangen: 'Ontvangen van de scanner', scColOordeel: 'Uitkomst', scColVerval: 'Vervaldatum',
+    scOordeelGoed: 'Barcode {nr}: het scheidingsteken komt door. De scanner is goed ingesteld.',
+    scOordeelNiet: 'Barcode {nr}: geen scheidingsteken. De scanner is (nog) niet ingesteld; zie de stappen hierboven.',
+    scOordeel3: 'Barcode {nr}: goed gelezen (hier hoort geen scheidingsteken).',
+    scOordeelEchtMet: 'Scheidingsteken ontvangen.',
+    scOordeelEchtZonder: 'Geen scheidingsteken in deze scan (bij een barcode met het lot achteraan of een vierkante code kan dat kloppen).',
     bkHint: 'Back-ups van de volledige database (producten, voorraad, transacties, gebruikers, instellingen). Download ze geregeld naar een USB-stick of netwerkschijf: back-ups die alleen op deze server staan, ben je kwijt als de server kwijt is. Ze bevatten persoonsgegevens -- bewaar ze veilig.',
     bkDagelijks: 'Elk uur automatisch een back-up maken (alleen als er iets veranderd is)',
     bkDagelijksHint: 'Wordt op de achtergrond gemaakt zolang Stocuro ergens open staat. Verder hoeft er niets ingesteld te worden.',
@@ -2831,6 +2939,26 @@ const TRANSLATIONS = {
     bkHerstelBezig: 'Bezig met terugzetten… sluit deze pagina niet.',
     bkHersteld: 'Back-up teruggezet ({n} tabellen). Een veiligheidskopie van de vorige stand staat in de lijst als "Voor herstel". De pagina wordt nu herladen.',
     bkUploadTitel: 'Back-up uploaden',
+    lhTitel: 'Lotnummers herstellen',
+    lhHint: 'Tot versie 1.1.22 kwamen bij sommige barcodes de vervaldatum, productiedatum of een interne code in het lotnummer terecht (de scanner stuurde geen scheidingsteken mee). Hier zie je welke lotnummers hersteld kunnen worden. Er verandert niets tot je op herstellen klikt; dan wordt eerst een back-up gemaakt. Aantallen, datums en locaties blijven gelijk, alleen het lotnummer (en een ontbrekende vervaldatum) verandert.',
+    lhVoorbeeld: 'Voorbeeld bekijken',
+    lhNiets: 'Er zijn geen lotnummers om te herstellen.',
+    lhSamenvatting: '{lotten} lotnummers in {boekingen} boekingen kunnen worden hersteld:',
+    lhColProduct: 'Product', lhColNu: 'Lot nu', lhColWordt: 'Wordt', lhColVerval: 'Vervaldatum', lhColBoekingen: 'Boekingen',
+    lhAangevuld: 'aangevuld',
+    lhTweedeProduct: 'Aan deze scan zat nog een ander product vast; dat is destijds niet geboekt. Controleer de voorraad van dat product.',
+    lhUitvoeren: 'Back-up maken en herstellen',
+    lhBevestig: '{lotten} lotnummers in {boekingen} boekingen herstellen? Er wordt eerst een back-up gemaakt.',
+    lhBezig: 'Bezig: back-up maken en herstellen…',
+    lhKlaar: '{lotten} lotnummers in {boekingen} boekingen hersteld. Back-up vooraf: {backup}',
+    lhControlerenTitel: 'Zelf controleren (wordt niet aangepast)',
+    lhControlerenHint: 'Hier is het juiste lotnummer niet zeker. Kijk op het etiket en pas het zo nodig aan via de productpagina (Loten op voorraad → Bewerken), of tel de voorraad van dat product. Klaar? Klik op "Gecontroleerd"; dan verdwijnt de regel. Na een correctie op de productpagina verdwijnt hij vanzelf.',
+    lhGecontroleerd: '✓ Gecontroleerd',
+    lhAlGecontroleerd: '{n} regel(s) al als gecontroleerd afgevinkt.',
+    lhRedenGeplakt: 'Twee producten zonder Enter aan elkaar gescand; dit product had geen lot in de scan.',
+    lhRedenGeenLot: 'Geen lotnummer in de barcode gevonden.',
+    lhRedenDubbel: 'Dezelfde barcode twee keer aan elkaar gescand (zonder Enter); geboekt als 1 stuk, met een deel van de barcode als lot. Waren het er 2? Controleer de voorraad.',
+    lhRedenVerschillend: 'Scans van dit lot geven verschillende uitkomsten.',
     bkUploadHint: 'Bijvoorbeeld na een nieuwe installatie: upload een eerder gedownloade back-up en zet hem daarna terug vanuit de lijst. Maximale bestandsgrootte op deze server: {max}.',
     bkUploadKnop: 'Uploaden',
     bkGeupload: 'Back-up geüpload.',
@@ -4214,6 +4342,7 @@ const ROUTE_DISPATCH = {
   'onbekende-producten': function () { showOnbekendeProducten(); },
   'audit-log': function () { showAuditLog(); },
   'backups': function () { showBackups(); },
+  'scanner': function () { showScannerHandleiding(); },
   'scan-ontvangst': function () { showScanOntvangst(); },
   'scan-verbruik': function () { showScanVerbruik(); },
   'verval-afboeken': function () { showVervalAfboeken(); },
@@ -4428,7 +4557,7 @@ function renderSidebar() {
   if (heeftScherm('locaties') && !magLocatiesBeheren()) dash += sidebarBtnHtml('sbLocatiesLees', 'locaties', t('locations'));
   html += sidebarSectionHtml('dashboards', dash);
 
-  const adminSchermen = ['gebruikers', 'groepen', 'stamgegevens', 'locaties', 'foutlog', 'onbekende-producten', 'audit-log']
+  const adminSchermen = ['gebruikers', 'groepen', 'stamgegevens', 'locaties', 'foutlog', 'onbekende-producten', 'audit-log', 'scanner']
     .filter(function (k) { return k !== 'locaties' || magLocatiesBeheren(); });
   if (adminSchermen.some(heeftScherm)) {
     // Geen 3 nieuwe samengevoegde
@@ -4442,6 +4571,7 @@ function renderSidebar() {
     if (heeftScherm('stamgegevens')) instellingen += sidebarBtnHtml('sbStamgegevens', 'stamgegevens', t('masterData'));
     if (heeftScherm('locaties')) instellingen += sidebarBtnHtml('sbLocaties', 'locaties', t('locations'));
     if (heeftScherm('backups')) instellingen += sidebarBtnHtml('sbBackups', 'backups', t('bkTitel'));
+    if (heeftScherm('scanner')) instellingen += sidebarBtnHtml('sbScanner', 'scanner', t('scTitel'));
     let datakwaliteit = '';
     if (heeftScherm('foutlog')) datakwaliteit += sidebarBtnHtml('sbFoutlog', 'foutlog', t('errorLog'));
     if (heeftScherm('onbekende-producten')) datakwaliteit += sidebarBtnHtml('sbOnbekendeProducten', 'onbekende-producten', t('unknownProducts'));
@@ -4486,6 +4616,7 @@ function renderSidebar() {
   wire('sbStamgegevens', showStamgegevens);
   wire('sbLocaties', showLocatiesBeheer);
   wire('sbBackups', showBackups);
+  wire('sbScanner', showScannerHandleiding);
   wire('sbFoutlog', showFoutlog);
   wire('sbOnbekendeProducten', showOnbekendeProducten);
   wire('sbAuditLog', showAuditLog);
@@ -11757,6 +11888,253 @@ function showBackups() {
     .catch(function () { document.getElementById('content').innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
 }
 
+// =====================================================================
+// v1.1.22: Beheer -> Scanner instellen. Handleiding (Zebra DS2278: het
+// GS1-scheidingsteken als "|" laten doorsturen), testbarcodes en een
+// testvak dat laat zien wat Stocuro van een scan maakt. Boekt niets.
+// =====================================================================
+const SC_GTIN = '09999990000446'; // testproductcode, bestaat niet als product
+const SC_TESTS = [
+  { nr: 1, titel: 'scTest1', delen: ['FNC1', '01' + SC_GTIN, '10', 'TEST123', 'FNC1', '17311228', '21', 'SN987'], leesbaar: '(01)' + SC_GTIN + ' (10)TEST123 (17)311228 (21)SN987', voor: '01' + SC_GTIN + '10TEST123', na: '1731122821SN987' },
+  { nr: 2, titel: 'scTest2', delen: ['FNC1', '01' + SC_GTIN, '17280430', '10', '6051861', 'FNC1', '91', '3101'], leesbaar: '(01)' + SC_GTIN + ' (17)280430 (10)6051861 (91)3101', voor: '01' + SC_GTIN + '17280430106051861', na: '913101' },
+  { nr: 3, titel: 'scTest3', delen: ['FNC1', '01' + SC_GTIN, '17311228', '10', 'TEST456'], leesbaar: '(01)' + SC_GTIN + ' (17)311228 (10)TEST456', voor: '01' + SC_GTIN + '1731122810TEST456', na: null },
+];
+const SC128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232'.split(' ');
+
+// Code 128 (GS1-128): cijferparen in set C, de rest in set B, FNC1 = 102.
+function sc128Codeer(delen) {
+  const w = []; let set = null;
+  delen.forEach(function (d) {
+    if (d === 'FNC1') { if (set === null) { w.push(105); set = 'C'; } w.push(102); return; }
+    const nodig = /^\d+$/.test(d) && d.length % 2 === 0 ? 'C' : 'B';
+    if (set !== nodig) { w.push(set === null ? (nodig === 'C' ? 105 : 104) : (nodig === 'C' ? 99 : 100)); set = nodig; }
+    if (nodig === 'C') { for (let i = 0; i < d.length; i += 2) w.push(parseInt(d.substr(i, 2), 10)); }
+    else { for (let i = 0; i < d.length; i++) w.push(d.charCodeAt(i) - 32); }
+  });
+  let som = w[0]; for (let i = 1; i < w.length; i++) som += i * w[i];
+  w.push(som % 103);
+  return w;
+}
+// Teruglezen ter controle: geeft de tekst die een scanner zou sturen ('|' voor een scheidingsteken).
+function sc128Lees(w) {
+  let uit = '', set = w[0] === 105 ? 'C' : 'B', som = w[0];
+  for (let i = 1; i < w.length - 1; i++) {
+    const v = w[i]; som += i * v;
+    if (v === 102) { if (i > 1) uit += '|'; }
+    else if (set === 'C' && v === 100) set = 'B';
+    else if (set === 'B' && v === 99) set = 'C';
+    else uit += set === 'C' ? ('0' + v).slice(-2) : String.fromCharCode(v + 32);
+  }
+  return som % 103 === w[w.length - 1] ? uit : null;
+}
+function sc128Svg(w) {
+  const m = 2, h = 110, patroon = w.map(function (v) { return SC128[v]; }).join('') + '2331112';
+  let x = 10 * m, zwart = true, rects = '';
+  for (let i = 0; i < patroon.length; i++) {
+    const b = parseInt(patroon[i], 10) * m;
+    if (zwart) rects += '<rect x="' + x + '" y="0" width="' + b + '" height="' + h + '"/>';
+    x += b; zwart = !zwart;
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + (x + 10 * m) + '" height="' + h + '" shape-rendering="crispEdges" style="background:#fff;display:block;">' + rects + '</svg>';
+}
+
+// De handleiding zit niet in de code (openbare repository, auteursrecht
+// Zebra): per installatie ophalen of uploaden, zie api/scanner_handleiding.php.
+// Is hij er, dan worden de paginanummers links die op die pagina openen.
+function scToonHandleiding(pdf) {
+  const vak = document.getElementById('scHandleiding');
+  if (!vak) return;
+  const beheerder = !!(window.CURRENT_USER && window.CURRENT_USER.is_beheerder);
+  fetch('api/scanner_handleiding.php?info=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+    const extern = '<a href="' + pdf + '" target="_blank" rel="noopener">' + escapeHtml(t('scHandleidingLink')) + '</a>';
+    if (d && d.aanwezig) {
+      vak.innerHTML = '📘 <a href="api/scanner_handleiding.php" target="_blank" rel="noopener"><strong>' + escapeHtml(t('scHdlOpenen')) + '</strong></a> <span class="form-hint">(' + escapeHtml(tf('scHdlOpgeslagen', { datum: d.datum })) + ')</span>'
+        + '<p class="form-hint">' + escapeHtml(t('scHdlKlik')) + '</p>';
+      document.querySelectorAll('.sc-pdf').forEach(function (el) {
+        el.innerHTML = '<a href="api/scanner_handleiding.php#page=' + el.getAttribute('data-p') + '" target="_blank" rel="noopener">' + el.innerHTML + '</a>';
+      });
+      return;
+    }
+    let h = '<p>' + escapeHtml(t('scHdlNiet')) + ' ' + extern + '</p>';
+    if (beheerder) {
+      h += '<div class="edit-actions"><button type="button" class="action-btn" id="scHdlOphalen">' + t('scHdlOphalenKnop') + '</button> <span id="scHdlStatus" class="form-hint"></span></div>'
+        + '<p class="form-hint">' + escapeHtml(t('scHdlUploadHint')) + '</p>'
+        + '<div class="edit-actions"><input type="file" id="scHdlBestand" accept="application/pdf,.pdf"> <button type="button" class="action-btn" id="scHdlUpload">' + t('scHdlUploadKnop') + '</button></div>';
+    } else {
+      h += '<p class="form-hint">' + escapeHtml(t('scHdlVraagBeheerder')) + '</p>';
+    }
+    vak.innerHTML = h;
+    if (!beheerder) return;
+    const status = document.getElementById('scHdlStatus');
+    function klaar(res) {
+      if (!res || res.success === false || res.error) { status.textContent = (res && res.error) || t('somethingWrong'); document.getElementById('scHdlOphalen').disabled = false; return; }
+      scToonHandleiding(pdf);
+    }
+    document.getElementById('scHdlOphalen').addEventListener('click', function () {
+      this.disabled = true;
+      status.textContent = t('scHdlBezig');
+      apiPost('api/scanner_handleiding.php', { actie: 'ophalen' }, klaar, klaar);
+    });
+    document.getElementById('scHdlUpload').addEventListener('click', function () {
+      const invoer = document.getElementById('scHdlBestand');
+      if (!invoer.files || !invoer.files[0]) return;
+      const fd = new FormData();
+      fd.append('bestand', invoer.files[0]);
+      status.textContent = t('scHdlBezig');
+      fetch('api/scanner_handleiding.php?actie=upload', { method: 'POST', credentials: 'same-origin', body: fd })
+        .then(function (r) { return r.json(); }).then(klaar).catch(function () { klaar(null); });
+    });
+  }).catch(function () { vak.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+}
+
+function showScannerHandleiding() {
+  setRoute('scanner');
+  currentPage = 'scanner';
+  const pdf = 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2278-prg-en.pdf';
+  let h = '<h2>' + t('scTitel') + '</h2>';
+  h += '<p>' + escapeHtml(t('scIntro')) + '</p>';
+  h += '<div class="login-error" style="display:block;background:#fff8e1;border-color:#f5a623;color:#333;">' + escapeHtml(t('scVolgorde')) + '</div>';
+
+  h += '<div class="section-title" style="margin-top:1.5rem;">' + t('scStappenTitel') + '</div>';
+  h += '<p class="form-hint">' + escapeHtml(t('scStappenHint')) + '</p>';
+  h += '<div class="edit-section-box" id="scHandleiding"><p>' + t('loading') + '</p></div>';
+  h += '<table><tr><th>#</th><th>' + t('scColScan') + '</th><th>' + t('scColPdf') + '</th><th>' + t('scColGedrukt') + '</th><th>' + t('scColHoor') + '</th></tr>';
+  [['scStap1', '94', '5-36', 'scHoor1'], ['scStap2', '412–413', 'G-1 / G-2', 'scHoor2'], ['scStap3', '163', '8-14', 'scHoor3']].forEach(function (s, i) {
+    h += '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(t(s[0])) + '</td><td><span class="sc-pdf" data-p="' + parseInt(s[1], 10) + '">' + s[1] + '</span></td><td>' + s[2] + '</td><td>' + escapeHtml(t(s[3])) + '</td></tr>';
+  });
+  h += '</table>';
+  h += '<ul class="form-hint" style="margin-top:.6rem;">'
+    + '<li>' + escapeHtml(t('scTipFout')) + '</li><li>' + escapeHtml(t('scTipScherm')) + '</li><li>' + escapeHtml(t('scTipBluetooth')) + '</li>'
+    + '<li>' + escapeHtml(t('scTipUit')) + '</li><li>' + escapeHtml(t('scTipTerug')) + '</li><li>' + escapeHtml(t('scTipDataMatrix')) + '</li></ul>';
+
+  h += '<div class="section-title" style="margin-top:1.5rem;">' + t('scTestTitel') + '</div>';
+  h += '<p class="form-hint">' + escapeHtml(t('scTestHint')) + '</p>';
+  SC_TESTS.forEach(function (b) {
+    const w = sc128Codeer(b.delen);
+    const verwacht = b.voor + (b.na ? '|' + b.na : '');
+    h += '<div class="edit-section-box" style="margin:.8rem 0;"><strong>' + escapeHtml(tf('scBarcode', { nr: b.nr })) + ':</strong> ' + escapeHtml(t(b.titel));
+    h += sc128Lees(w) === verwacht
+      ? '<div style="padding:1rem 0 .3rem;overflow-x:auto;">' + sc128Svg(w) + '</div><div style="font-family:monospace;">' + escapeHtml(b.leesbaar) + '</div>'
+      : '<p class="login-error" style="display:block;">' + escapeHtml(t('somethingWrong')) + '</p>';
+    h += '</div>';
+  });
+
+  h += '<div class="section-title" style="margin-top:1.5rem;">' + t('scVakTitel') + '</div>';
+  h += '<p class="form-hint">' + escapeHtml(t('scVakHint')) + '</p>';
+  h += '<textarea id="scTestVak" rows="4" style="width:100%;font-family:monospace;" autocomplete="off" spellcheck="false" placeholder="' + escapeAttr(t('scVakPlaceholder')) + '"></textarea>';
+  h += '<div class="edit-actions"><button type="button" class="action-btn" id="scWis">' + t('scWis') + '</button></div><div id="scUitslag"></div>';
+  document.getElementById('content').innerHTML = h;
+
+  scToonHandleiding(pdf);
+
+  const vak = document.getElementById('scTestVak');
+  const uitslag = document.getElementById('scUitslag');
+  let timer = null;
+  function zichtbaar(regel) {
+    return escapeHtml(regel).replace(/\|/g, '<mark>|</mark>').replace(/\x1D/g, '<mark>⟨GS⟩</mark>').replace(/\\F/g, '<mark>\\F</mark>');
+  }
+  function oordeel(regel) {
+    const kaal = regel.replace(/[|\x1D]/g, '');
+    const metTeken = /[|\x1D]/.test(regel) || regel.indexOf('\\F') >= 0;
+    for (let i = 0; i < SC_TESTS.length; i++) {
+      const b = SC_TESTS[i];
+      if (kaal !== b.voor + (b.na || '')) continue;
+      if (!b.na) return ['ok', tf('scOordeel3', { nr: b.nr })];
+      if (regel === b.voor + '|' + b.na || regel === b.voor + '\x1D' + b.na) return ['ok', tf('scOordeelGoed', { nr: b.nr })];
+      return ['fout', tf('scOordeelNiet', { nr: b.nr })];
+    }
+    return [metTeken ? 'ok' : 'info', t(metTeken ? 'scOordeelEchtMet' : 'scOordeelEchtZonder')];
+  }
+  function verwerk() {
+    const regels = vak.value.split('\n').map(function (r) { return r.replace(/\r/g, ''); }).filter(function (r) { return r.trim() !== ''; }).slice(-10);
+    if (!regels.length) { uitslag.innerHTML = ''; return; }
+    let html = '<table><tr><th>' + t('scColOntvangen') + '</th><th>' + t('scColOordeel') + '</th><th>' + t('colLot') + '</th><th>' + t('scColVerval') + '</th></tr>';
+    regels.forEach(function (r, i) {
+      const o = oordeel(r);
+      const kleur = o[0] === 'ok' ? '#1b5e20' : o[0] === 'fout' ? '#b71c1c' : '#555';
+      html += '<tr><td style="font-family:monospace;word-break:break-all;">' + zichtbaar(r) + '</td><td style="color:' + kleur + ';">' + (o[0] === 'ok' ? '✓ ' : o[0] === 'fout' ? '✗ ' : '') + escapeHtml(o[1]) + '</td>'
+        + '<td id="scLot' + i + '">…</td><td id="scVerval' + i + '">…</td></tr>';
+    });
+    uitslag.innerHTML = html + '</table>';
+    // Wat Stocuro er bij een echte scan van maakt (zelfde parser, boekt niets).
+    regels.forEach(function (r, i) {
+      fetch('api/gs1_parse.php?gs1_raw=' + encodeURIComponent(r), { credentials: 'same-origin' }).then(function (x) { return x.json(); }).then(function (d) {
+        const lot = document.getElementById('scLot' + i), verval = document.getElementById('scVerval' + i);
+        if (!lot || !verval) return;
+        lot.innerHTML = d && d.lot ? '<code>' + escapeHtml(d.lot) + '</code>' : '–';
+        verval.textContent = d && d.vervaldatum_sql ? d.vervaldatum_sql.split('-').reverse().join('-') : '–';
+      }).catch(function () {});
+    });
+  }
+  vak.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(verwerk, 250); });
+  document.getElementById('scWis').addEventListener('click', function () { vak.value = ''; uitslag.innerHTML = ''; vak.focus(); });
+  vak.focus();
+}
+
+// v1.1.22: Back-ups -> Lotnummers herstellen. Eerst een voorbeeld (GET),
+// dan pas uitvoeren (POST, de server maakt eerst een back-up).
+function initLotHerstel() {
+  const knop = document.getElementById('lhVoorbeeld');
+  const vak = document.getElementById('lhInhoud');
+  if (!knop || !vak) return;
+  const datum = function (d) { return d ? String(d).split('-').reverse().join('-') : '–'; };
+  function laad() {
+    vak.innerHTML = '<p>' + t('loading') + '</p>';
+    fetch('api/lot_herstel.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(toon)
+      .catch(function () { vak.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+  }
+  function toon(d) {
+    if (!d || d.error) { vak.innerHTML = '<div class="login-error" style="display:block;">' + escapeHtml((d && d.error) || t('somethingWrong')) + '</div>'; return; }
+    let h = '';
+    if (!d.herstel.length) {
+      h += '<p class="empty">' + t('lhNiets') + '</p>';
+    } else {
+      h += '<p><strong>' + escapeHtml(tf('lhSamenvatting', { lotten: d.herstel.length, boekingen: d.boekingen })) + '</strong></p>';
+      h += '<table><tr><th>' + t('lhColProduct') + '</th><th>' + t('lhColNu') + '</th><th>' + t('lhColWordt') + '</th><th>' + t('lhColVerval') + '</th><th>' + t('lhColBoekingen') + '</th></tr>';
+      d.herstel.forEach(function (r) {
+        const verval = r.oudVervaldatum ? datum(r.oudVervaldatum) : (r.nieuweVervaldatum ? '<strong>' + datum(r.nieuweVervaldatum) + '</strong> <span class="form-hint">(' + t('lhAangevuld') + ')</span>' : '–');
+        h += '<tr><td>' + productNaamLinkHtml(r.ean, r.naam, true) + (r.tweedeProduct ? '<br><span class="form-hint">⚠️ ' + escapeHtml(t('lhTweedeProduct')) + '</span>' : '') + '</td>'
+          + '<td><code>' + escapeHtml(r.oudLot) + '</code></td><td><code>' + escapeHtml(r.nieuwLot) + '</code></td><td>' + verval + '</td><td>' + r.boekingen + '</td></tr>';
+      });
+      h += '</table>';
+      h += '<div class="edit-actions" style="margin:1rem 0;"><button class="edit-save" id="lhUitvoeren">' + t('lhUitvoeren') + '</button> <span id="lhStatus" class="form-hint"></span></div>';
+    }
+    if (d.controleren.length) {
+      h += '<div class="section-title" style="margin-top:1.5rem;">' + t('lhControlerenTitel') + '</div><p class="form-hint">' + escapeHtml(t('lhControlerenHint')) + '</p>';
+      h += '<table><tr><th>' + t('lhColProduct') + '</th><th>' + t('lhColNu') + '</th><th>' + t('lhColBoekingen') + '</th><th></th><th></th></tr>';
+      d.controleren.forEach(function (r) {
+        h += '<tr><td>' + productNaamLinkHtml(r.ean, r.naam, true) + '</td><td><code>' + escapeHtml(r.oudLot) + '</code></td><td>' + r.boekingen + '</td><td class="form-hint">'
+          + escapeHtml(t(r.reden === 'dubbel' ? 'lhRedenDubbel' : r.reden === 'geenLot' ? (r.tweedeProduct ? 'lhRedenGeplakt' : 'lhRedenGeenLot') : 'lhRedenVerschillend')) + '</td>'
+          + '<td><button type="button" class="action-btn lh-gecontroleerd" data-ean="' + escapeAttr(r.ean) + '" data-lot="' + escapeAttr(r.oudLot) + '">' + t('lhGecontroleerd') + '</button></td></tr>';
+      });
+      h += '</table>';
+    }
+    if (d.gecontroleerd) h += '<p class="form-hint">' + escapeHtml(tf('lhAlGecontroleerd', { n: d.gecontroleerd })) + '</p>';
+    vak.innerHTML = h;
+    bindProductNaamLinks(vak);
+    vak.querySelectorAll('.lh-gecontroleerd').forEach(function (knopG) {
+      knopG.addEventListener('click', function () {
+        knopG.disabled = true;
+        apiPost('api/lot_herstel.php', { actie: 'gecontroleerd', ean: knopG.getAttribute('data-ean'), lot: knopG.getAttribute('data-lot') }, function (res) {
+          if (!res || res.success === false || res.error) { knopG.disabled = false; alert((res && res.error) || t('somethingWrong')); return; }
+          laad();
+        }, function (err) { knopG.disabled = false; alert((err && err.error) || t('somethingWrong')); });
+      });
+    });
+    const uit = document.getElementById('lhUitvoeren');
+    if (uit) uit.addEventListener('click', function () {
+      if (!confirm(tf('lhBevestig', { lotten: d.herstel.length, boekingen: d.boekingen }))) return;
+      uit.disabled = true;
+      document.getElementById('lhStatus').textContent = t('lhBezig');
+      apiPost('api/lot_herstel.php', { actie: 'uitvoeren' }, function (res) {
+        if (!res || res.success === false || res.error) { uit.disabled = false; document.getElementById('lhStatus').textContent = (res && res.error) || t('somethingWrong'); return; }
+        vak.innerHTML = '<div class="login-error" style="display:block;background:#e8f5e9;border-color:#4caf50;color:#1b5e20;">✓ ' + escapeHtml(tf('lhKlaar', { lotten: res.lotten, boekingen: res.boekingen, backup: res.backup || '-' })) + '</div>';
+      }, function (err) { uit.disabled = false; document.getElementById('lhStatus').textContent = (err && err.error) || t('somethingWrong'); });
+    });
+  }
+  knop.addEventListener('click', laad);
+}
+
 function renderBackups(data) {
   if (!data || data.error) {
     document.getElementById('content').innerHTML = '<h2>' + t('errorLabel') + ': ' + escapeHtml((data && data.error) || '') + '</h2>';
@@ -11800,7 +12178,12 @@ function renderBackups(data) {
   html += '<div class="section-title" style="margin-top:2rem;">' + t('bkUploadTitel') + '</div>';
   html += '<p class="form-hint">' + escapeHtml(tf('bkUploadHint', { max: data.uploadMax || '?' })) + '</p>';
   html += '<div class="edit-actions"><input type="file" id="bkUploadBestand" accept=".gz,application/gzip"> <button class="action-btn" id="bkUploadKnop">' + t('bkUploadKnop') + '</button> <span id="bkUploadStatus" class="form-hint"></span></div>';
+  // v1.1.22: lotnummers herstellen (api/lot_herstel.php).
+  html += '<div class="section-title" style="margin-top:2rem;">' + t('lhTitel') + '</div>';
+  html += '<p class="form-hint">' + escapeHtml(t('lhHint')) + '</p>';
+  html += '<div class="edit-actions"><button class="action-btn" id="lhVoorbeeld">' + t('lhVoorbeeld') + '</button></div><div id="lhInhoud"></div>';
   document.getElementById('content').innerHTML = html;
+  initLotHerstel();
 
   const errorEl = document.getElementById('formError');
   function fout(err) { errorEl.textContent = (err && err.error) || t('somethingWrong'); errorEl.style.display = 'block'; }
