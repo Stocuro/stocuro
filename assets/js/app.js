@@ -1125,6 +1125,7 @@ const TRANSLATIONS = {
     lhControlerenTitel: 'Check yourself (not changed)',
     lhControlerenHint: 'Here the correct lot number is not certain. Check the label and correct it if needed on the product page (Lots on stock → Edit), or count that product. Done? Click "Checked" and the row disappears. After a correction on the product page it disappears by itself.',
     lhGecontroleerd: '✓ Checked',
+    lhMigratieNodig: 'The database has not been updated yet (migration 072 is missing). Repairing works, but marking rows as checked only works after running the migrations via install.php.',
     lhAlGecontroleerd: '{n} row(s) already marked as checked.',
     lhRedenGeplakt: 'Two products scanned together without Enter; this product had no lot in the scan.',
     lhRedenGeenLot: 'No lot number found in the barcode.',
@@ -2954,6 +2955,7 @@ const TRANSLATIONS = {
     lhControlerenTitel: 'Zelf controleren (wordt niet aangepast)',
     lhControlerenHint: 'Hier is het juiste lotnummer niet zeker. Kijk op het etiket en pas het zo nodig aan via de productpagina (Loten op voorraad → Bewerken), of tel de voorraad van dat product. Klaar? Klik op "Gecontroleerd"; dan verdwijnt de regel. Na een correctie op de productpagina verdwijnt hij vanzelf.',
     lhGecontroleerd: '✓ Gecontroleerd',
+    lhMigratieNodig: 'De database is nog niet bijgewerkt (migratie 072 ontbreekt). Herstellen werkt wel, maar "Gecontroleerd" afvinken pas na het draaien van de migraties via install.php.',
     lhAlGecontroleerd: '{n} regel(s) al als gecontroleerd afgevinkt.',
     lhRedenGeplakt: 'Twee producten zonder Enter aan elkaar gescand; dit product had geen lot in de scan.',
     lhRedenGeenLot: 'Geen lotnummer in de barcode gevonden.',
@@ -12086,6 +12088,7 @@ function initLotHerstel() {
   function toon(d) {
     if (!d || d.error) { vak.innerHTML = '<div class="login-error" style="display:block;">' + escapeHtml((d && d.error) || t('somethingWrong')) + '</div>'; return; }
     let h = '';
+    if (d.migratieNodig) h += '<div class="login-error" style="display:block;background:#fff8e1;border-color:#f5a623;color:#333;">⚠️ ' + escapeHtml(t('lhMigratieNodig')) + '</div>';
     if (!d.herstel.length) {
       h += '<p class="empty">' + t('lhNiets') + '</p>';
     } else {

@@ -74,7 +74,29 @@ const GS1_AI_LENGTHS = [
     '10' => null, // Lot/batchnummer
     '21' => null, // Serienummer (fallback voor lot)
     '240' => null, // Interne artikelreferentie
+    '241' => null, // Klantartikelnummer; in de praktijk het REF-/catalogusnummer van de fabrikant (v1.1.23)
 ];
+
+/**
+ * v1.1.23: lotregels per fabrikant (GTIN-voorvoegsel => patroon; groep 1 is
+ * het lot zoals het op het etiket staat). Alleen voor fabrikanten die in de
+ * barcode meer achter het lot zetten dan op het etiket, op een manier die
+ * geen algemene GS1-regel kan afleiden.
+ *  - Micro Medical Solutions (Micro Stent XL): etiket "LOT 22500065", in de
+ *    barcode "22500065" + soms "0029" + (90) "I..." vóór (241). Het lot is
+ *    altijd de eerste 8 cijfers.
+ */
+const GS1_FABRIKANT_LOTREGELS = [
+    '00850009797' => '/^(\d{8})(?:\d{4})?(?:90[A-Za-z][A-Za-z0-9]*)?$/',
+];
+
+function gs1PasFabrikantLotRegelToe(string $ean, ?string $lot): ?string {
+    if ($lot === null || $lot === '') return $lot;
+    foreach (GS1_FABRIKANT_LOTREGELS as $voorvoegsel => $patroon) {
+        if (str_starts_with($ean, $voorvoegsel) && preg_match($patroon, $lot, $m)) return $m[1];
+    }
+    return $lot;
+}
 
 /**
  * Herkent een GS1 Digital Link-URL (bv. https://id.gs1.org/01/xxxx/10/zzzz
@@ -160,7 +182,7 @@ function gs1ParseHaakjes(string $raw): ?array {
         $waarde = preg_replace('/\s+/', '', $waarde);
         if (in_array($ai, ['01', '11', '17'], true)) {
             $vast .= $ai . $waarde;
-        } elseif (in_array($ai, ['10', '21', '240'], true) && !isset($variabel[$ai])) {
+        } elseif (in_array($ai, ['10', '21', '240', '241'], true) && !isset($variabel[$ai])) {
             $variabel[$ai] = $waarde;
         }
     }
@@ -169,7 +191,10 @@ function gs1ParseHaakjes(string $raw): ?array {
     $basis = parseGS1Raw($vast);
     if ($basis['ean'] === '') return ['ean' => '', 'lot' => null, 'expiry' => null, 'interneRef' => ''];
     $lot = ($variabel['10'] ?? '') !== '' ? $variabel['10'] : (($variabel['21'] ?? '') !== '' ? $variabel['21'] : null);
-    return ['ean' => $basis['ean'], 'lot' => $lot, 'expiry' => $basis['expiry'], 'interneRef' => $variabel['240'] ?? '',
+    $lot = gs1PasFabrikantLotRegelToe($basis['ean'], $lot);
+    // v1.1.23: (241) is net als (240) het catalogusnummer; (240) wint als ze er allebei zijn.
+    $ref = ($variabel['240'] ?? '') !== '' ? $variabel['240'] : ($variabel['241'] ?? '');
+    return ['ean' => $basis['ean'], 'lot' => $lot, 'expiry' => $basis['expiry'], 'interneRef' => $ref,
         'serienummer' => ($variabel['21'] ?? '') !== '' ? $variabel['21'] : null];
 }
 
@@ -220,7 +245,8 @@ function gs1LeesVariabeleWaarde(string $remaining, bool $metScheiding = false): 
     // "240" is vrijwel altijd een afgekapt lot, geen echt tweede veld
     // (bv. lot "2024082701FG" werd lot "20" + ref "82701FG").
     for ($i = 3; $i <= $zoekGrens; $i++) {
-        if (substr($remaining, $i, 3) === '240') {
+        // v1.1.23: "241" (REF-nummer van de fabrikant) is net zo'n afkappunt.
+        if (in_array(substr($remaining, $i, 3), ['240', '241'], true)) {
             // (n.a.v. een lijst van 170
             // echte GS1-scans waarin dit 1x misging): "240" komt soms
             // toevallig voor als losse deelreeks in een puur numeriek
@@ -432,7 +458,8 @@ function parseGS1Raw(?string $rawString): array {
         if ($rawString[$pos] === GS1_SCHEIDING) { $pos++; continue; }
         $naScheiding = $pos > 0 && $rawString[$pos - 1] === GS1_SCHEIDING;
         $ai3 = substr($rawString, $pos, 3);
-        if ($ai3 === '240' && $interneRef === '') {
+        // v1.1.23: (241) vult het catalogusnummer net als (240); de eerste wint.
+        if (($ai3 === '240' || $ai3 === '241') && $interneRef === '') {
             $pos += 3;
             [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos), $metScheiding);
             $interneRef = trim($waarde);
@@ -525,6 +552,8 @@ function parseGS1Raw(?string $rawString): array {
             $expiry = $datum;
         }
     }
+
+    $lot = gs1PasFabrikantLotRegelToe((string) $ean, $lot ?: null);
 
     return [
         'ean' => $ean ?: '',

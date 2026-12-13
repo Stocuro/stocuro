@@ -37,6 +37,19 @@ check('Abbott: numeriek lot + 91 zonder scheidingsteken blijft heel (bewijs nodi
 check('ongeldige datum erachter: niet afkappen', lees("01{$G}10AB12341799999") === ['AB12341799999', null, null]);
 check('productiedatum in de toekomst: niet afkappen', lees("01{$G}1724123110LOT9911" . sprintf('%02d', (int) date('y') + 2) . '0101') === ['LOT9911' . sprintf('%02d', (int) date('y') + 2) . '0101', '2024-12-31', null]);
 
+// v1.1.23: (241) = REF-nummer van de fabrikant; Micro Stent XL: lot = eerste 8 cijfers (etiket).
+$p = parseGS1Raw('0100850009797377172804021022500065002990I0029241MS30-025-120');
+check('Micro Stent XL: lot 22500065 (zoals op het etiket) + REF MS30-025-120', ($p['lot'] ?? null) === '22500065' && $p['interneRef'] === 'MS30-025-120' && gs1ExpiryToSqlDate($p['expiry']) === '2028-04-02');
+$p = parseGS1Raw('010085000979737717280402102250006590I241MS30-025-120');
+check('Micro Stent XL, ouder etiket (zonder 0029): zelfde lot 22500065', ($p['lot'] ?? null) === '22500065' && $p['interneRef'] === 'MS30-025-120');
+$p = parseGS1Raw('0100850009797377172804021022500065|90I0029|241MS30-025-120');
+check('Micro Stent XL met scheidingstekens: lot 22500065', ($p['lot'] ?? null) === '22500065' && $p['interneRef'] === 'MS30-025-120');
+$p = parseGS1Raw('(01)00850009797377(17)280402(10)ABC(241)MS30-025-120');
+check('haakjes: (241) -> interneRef MS30-025-120, lot ABC ongemoeid', $p['interneRef'] === 'MS30-025-120' && ($p['lot'] ?? null) === 'ABC');
+check('numeriek lot met "241" erin blijft heel', lees("01{$G}172812311012412345") === ['12412345', '2028-12-31', null]);
+check('fabrikantregel alleen voor die fabrikant', lees("01{$G}17280402102250006500299" . '0I0029241MS30-025-120')[0] === '22500065002990I0029');
+check('(240) wint van (241) als ze er allebei zijn', parseGS1Raw("01{$G}10LOT1|240REF-A|241REF-B")['interneRef'] === 'REF-A');
+
 // Tweede product zonder Enter: niets van dat product in dit lot.
 $p = parseGS1Raw('010406403514274201003829030060071731043010260507');
 check('tweede product: geen vreemd lot, wel gemeld', ($p['lot'] ?? null) === null && ($p['tweedeProduct'] ?? false) === true);

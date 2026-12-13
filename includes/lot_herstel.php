@@ -76,8 +76,15 @@ function lotHerstelVoorstel(): array {
 
     $telStmt = $pdo->prepare('SELECT COUNT(*) FROM transactielog WHERE ean = :ean AND lot = :lot AND vervaldatum <=> :v');
     // v1.1.22: regels uit "zelf controleren" die een beheerder heeft afgevinkt.
-    $afgevinkt = [];
-    foreach ($pdo->query('SELECT ean, lot FROM lot_herstel_gecontroleerd')->fetchAll(PDO::FETCH_ASSOC) as $a) $afgevinkt[$a['ean'] . "\x1F" . $a['lot']] = true;
+    // Bestaat de tabel nog niet (migratie 072 niet gedraaid), dan werkt het
+    // voorbeeld gewoon en meldt het scherm dat de migraties nog moeten draaien.
+    $afgevinkt = []; $migratieNodig = false;
+    try {
+        foreach ($pdo->query('SELECT ean, lot FROM lot_herstel_gecontroleerd')->fetchAll(PDO::FETCH_ASSOC) as $a) $afgevinkt[$a['ean'] . "\x1F" . $a['lot']] = true;
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S02') throw $e;
+        $migratieNodig = true;
+    }
     $herstel = []; $controleren = []; $boekingen = 0; $verborgen = 0;
     foreach ($groepen as $g) {
         if ($g['overslaan'] || !$g['uitkomsten']) continue;
@@ -112,7 +119,7 @@ function lotHerstelVoorstel(): array {
     $sorteer = fn($a, $b) => strcasecmp((string) $a['naam'], (string) $b['naam']) ?: strcmp((string) $a['oudLot'], (string) $b['oudLot']);
     usort($herstel, $sorteer);
     usort($controleren, $sorteer);
-    return ['herstel' => $herstel, 'controleren' => $controleren, 'boekingen' => $boekingen, 'gecontroleerd' => $verborgen];
+    return ['herstel' => $herstel, 'controleren' => $controleren, 'boekingen' => $boekingen, 'gecontroleerd' => $verborgen, 'migratieNodig' => $migratieNodig];
 }
 
 /** v1.1.22: een regel uit "zelf controleren" afvinken (verdwijnt daarna uit de lijst). */
@@ -120,8 +127,13 @@ function markeerLotGecontroleerd(string $ean, string $lot, string $gebruikerNaam
     $ean = normalizeEAN($ean);
     $lot = trim($lot);
     if ($ean === '' || $lot === '' || strlen($lot) > 100) return ['success' => false, 'error' => 'Onbekende regel'];
-    db()->prepare('INSERT IGNORE INTO lot_herstel_gecontroleerd (ean, lot, gecontroleerd_door) VALUES (:ean, :lot, :door)')
-        ->execute([':ean' => $ean, ':lot' => $lot, ':door' => $gebruikerNaam]);
+    try {
+        db()->prepare('INSERT IGNORE INTO lot_herstel_gecontroleerd (ean, lot, gecontroleerd_door) VALUES (:ean, :lot, :door)')
+            ->execute([':ean' => $ean, ':lot' => $lot, ':door' => $gebruikerNaam]);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S02') throw $e;
+        return ['success' => false, 'error' => 'Draai eerst de migraties (install.php): migratie 072 ontbreekt nog.'];
+    }
     logAudit($gebruikerNaam, 'lotherstel_gecontroleerd', 'artikel', $ean, "Lot \"$lot\" gecontroleerd (lijst zelf controleren)");
     return ['success' => true];
 }

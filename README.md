@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.23 — AI (241) and Micro Stent XL lots.** (241), the
+  manufacturer's REF number, is a cut-off point like (240) and fills the
+  catalogue number (also in the bracket notation; (240) wins when both are
+  present), so a scan with (241) also replaces a temporary EAN. Lot rule
+  per manufacturer: for Micro Stent XL (GTIN prefix 00850009797) the lot is
+  the first 8 digits, as printed on the label. The lot repair screen keeps
+  working (with a notice) when migration 072 has not been run yet.
 - **v1.1.22 — GS1 separators and lot number repair.** The parser now
   recognises the GS1 separator: "|" (the FN1 substitution set on the Zebra
   DS2278: Set FN1 Substitution Value 1124 + Enable USB Keyboard FN1
