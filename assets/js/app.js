@@ -1562,6 +1562,18 @@ const TRANSLATIONS = {
     slCurrentAt: 'Current at ',
     slNeeded: 'Needed',
     slNogBestellen: '{n} still to order',
+    wlTitel: 'Put away',
+    wlVoortgang: '{klaar} of {totaal} done',
+    wlBanner: '{n} item(s) go to {naar}, NOT to the location you received at',
+    wlBannerSub: 'That location is already at its maximum. Put these items in storage, in the cabinet shown below, and tick them off.',
+    wlNaarOverloop: 'To {locatie} (overflow)',
+    wlNaar: 'To {locatie}',
+    wlGeenKast: 'no cabinet yet',
+    wlStuks: '{n} to go',
+    wlAllesKlaar: 'Everything put away',
+    wlSluiten: 'Close',
+    wlAllesKlaarVraag: 'Not everything is ticked off. Mark everything as put away?',
+    wlHerinnering: 'Still {n} item(s) to {naar} — tap to see',
     slInStorage: 'In Storage',
     slAllSufficient: 'All locations have sufficient stock',
 
@@ -3416,6 +3428,18 @@ const TRANSLATIONS = {
     slCurrentAt: 'Huidig bij ',
     slNeeded: 'Nodig',
     slNogBestellen: 'nog {n} bestellen',
+    wlTitel: 'Wegleggen',
+    wlVoortgang: '{klaar} van {totaal} gedaan',
+    wlBanner: '{n} stuk(s) naar {naar}, NIET naar de locatie waar je ontvangen hebt',
+    wlBannerSub: 'Die locatie zit al op haar maximum. Leg deze stuks in het magazijn, in de kast die hieronder staat, en vink ze af.',
+    wlNaarOverloop: 'Naar {locatie} (overloop)',
+    wlNaar: 'Naar {locatie}',
+    wlGeenKast: 'nog geen kast',
+    wlStuks: 'nog {n}',
+    wlAllesKlaar: 'Alles weggelegd',
+    wlSluiten: 'Sluiten',
+    wlAllesKlaarVraag: 'Nog niet alles is afgevinkt. Alles als weggelegd markeren?',
+    wlHerinnering: 'Nog {n} stuk(s) naar {naar} — tik om te zien',
     slInStorage: 'In Berging',
     slAllSufficient: 'Alle locaties hebben voldoende voorraad',
 
@@ -13635,6 +13659,124 @@ function scanVakHtml(taId, hintId, lijstId) {
     + '<div id="' + lijstId + '" class="scanlijst"></div></div>';
 }
 
+// -----------------------------------------------------------------
+// Wegleglijst na Ontvangst (v1.1.26). Per bestemming (locatie + kast)
+// hoeveel van welk product erheen moet. Wat als overloop naar het magazijn
+// gaat, staat bovenaan in oranje, met een eigen geluid en een herinnering
+// rechtsonder op elk scherm, tot alles is afgevinkt. Bewaard in de browser
+// (localStorage), zodat de lijst een paginawissel overleeft.
+// -----------------------------------------------------------------
+const WL_SLEUTEL = 'stocuroWegleglijst';
+function wlLees() { try { return JSON.parse(localStorage.getItem(WL_SLEUTEL) || '[]') || []; } catch (e) { return []; } }
+function wlBewaar(items) { try { if (items.length) localStorage.setItem(WL_SLEUTEL, JSON.stringify(items)); else localStorage.removeItem(WL_SLEUTEL); } catch (e) { /* geen opslag */ } }
+
+function wlVoegToe(wegleggen) {
+  // Afgevinkte regels van een vorige ronde vallen weg; open regels blijven staan.
+  const items = wlLees().filter(function (i) { return !i.klaar; });
+  const ronde = Date.now();
+  (wegleggen || []).forEach(function (w, idx) {
+    items.push({ id: ronde + '-' + idx, ean: w.ean, naam: w.naam, locatie: w.locatie, kast: w.kast || '', aantal: w.aantal, overloop: !!w.overloop, klaar: false });
+  });
+  wlBewaar(items);
+  const overloop = (wegleggen || []).filter(function (w) { return w.overloop; });
+  if (overloop.length) {
+    overloopSignaal();
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* geen trilfunctie */ }
+  }
+  wlTeken();
+}
+
+function wlTeken() {
+  wlHerinnering();
+  const el = document.getElementById('wegleglijst');
+  if (!el) return;
+  const items = wlLees();
+  if (!items.length) { el.innerHTML = ''; return; }
+  const open = items.filter(function (i) { return !i.klaar; });
+  const openOverloop = open.filter(function (i) { return i.overloop; });
+  const stuksOverloop = openOverloop.reduce(function (s, i) { return s + i.aantal; }, 0);
+  let h = '<div class="wl-paneel">';
+  if (stuksOverloop) {
+    const locaties = Array.from(new Set(openOverloop.map(function (i) { return i.locatie; })));
+    h += '<div class="wl-banner">⚠️ ' + escapeHtml(tf('wlBanner', { n: stuksOverloop, naar: locaties.join(', ') })) + '<div class="wl-banner-sub">' + escapeHtml(t('wlBannerSub')) + '</div></div>';
+  }
+  h += '<div class="wl-kop"><strong>' + escapeHtml(t('wlTitel')) + '</strong> <span class="muted">' + escapeHtml(tf('wlVoortgang', { klaar: items.length - open.length, totaal: items.length })) + '</span></div>';
+  // Groepen: eerst de overloop (magazijn), dan de gewone bestemmingen; per kast.
+  const groepen = {};
+  items.forEach(function (i) {
+    const k = (i.overloop ? '0' : '1') + '|' + i.locatie + '|' + i.kast;
+    (groepen[k] = groepen[k] || []).push(i);
+  });
+  Object.keys(groepen).sort().forEach(function (k) {
+    const lijst = groepen[k];
+    const eerste = lijst[0];
+    const stuks = lijst.reduce(function (s, i) { return s + (i.klaar ? 0 : i.aantal); }, 0);
+    h += '<div class="wl-groep ' + (eerste.overloop ? 'wl-overloop' : 'wl-gewoon') + '">'
+      + '<div class="wl-groep-kop">' + (eerste.overloop ? '📦 ' + escapeHtml(tf('wlNaarOverloop', { locatie: eerste.locatie })) : '✅ ' + escapeHtml(tf('wlNaar', { locatie: eerste.locatie })))
+      + ' <span class="wl-kast">' + escapeHtml(eerste.kast || t('wlGeenKast')) + '</span>'
+      + (stuks ? ' <span class="wl-teller">' + escapeHtml(tf('wlStuks', { n: stuks })) + '</span>' : ' <span class="wl-teller klaar">✓</span>') + '</div>';
+    lijst.forEach(function (i) {
+      h += '<label class="wl-rij' + (i.klaar ? ' klaar' : '') + '"><input type="checkbox" class="wl-vink" data-id="' + escapeAttr(i.id) + '"' + (i.klaar ? ' checked' : '') + '>'
+        + '<span class="wl-aantal">' + i.aantal + '×</span><span class="wl-naam">' + escapeHtml(i.naam) + '</span></label>';
+    });
+    h += '</div>';
+  });
+  h += '<div class="edit-actions" style="margin-top:.6rem"><button type="button" class="action-btn" id="wlAllesKlaar">' + escapeHtml(t(open.length ? 'wlAllesKlaar' : 'wlSluiten')) + '</button></div></div>';
+  el.innerHTML = h;
+  el.querySelectorAll('.wl-vink').forEach(function (c) {
+    c.addEventListener('change', function () {
+      const id = this.getAttribute('data-id');
+      const nu = wlLees().map(function (i) { if (i.id === id) i.klaar = c.checked; return i; });
+      wlBewaar(nu);
+      wlTeken();
+    });
+  });
+  wire('wlAllesKlaar', function () {
+    if (open.length && !confirm(t('wlAllesKlaarVraag'))) return;
+    wlBewaar([]);
+    wlTeken();
+  });
+}
+
+// Herinnering rechtsonder, op elk scherm, zolang er overloop open staat.
+function wlHerinnering() {
+  let el = document.getElementById('wlHerinnering');
+  const open = wlLees().filter(function (i) { return !i.klaar && i.overloop; });
+  const stuks = open.reduce(function (s, i) { return s + i.aantal; }, 0);
+  if (!stuks) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('button');
+    el.type = 'button';
+    el.id = 'wlHerinnering';
+    el.className = 'wl-herinnering';
+    el.addEventListener('click', function () { showScanOntvangst(); });
+    document.body.appendChild(el);
+  }
+  const locaties = Array.from(new Set(open.map(function (i) { return i.locatie; })));
+  el.textContent = '📦 ' + tf('wlHerinnering', { n: stuks, naar: locaties.join(', ') });
+}
+
+// Eigen geluid voor overloop: drie stijgende tonen (anders dan de lage foutpiep).
+function overloopSignaal() {
+  try {
+    scanAudio = scanAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if (scanAudio.state === 'suspended') scanAudio.resume();
+    const t0 = scanAudio.currentTime + 0.01;
+    [[0, 523], [0.16, 659], [0.32, 784]].forEach(function (d) {
+      const osc = scanAudio.createOscillator();
+      const gain = scanAudio.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = d[1];
+      gain.gain.setValueAtTime(0.22, t0 + d[0]);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + d[0] + 0.15);
+      osc.connect(gain);
+      gain.connect(scanAudio.destination);
+      osc.start(t0 + d[0]);
+      osc.stop(t0 + d[0] + 0.16);
+    });
+  } catch (e) { /* geen geluid mogelijk: niet erg */ }
+}
+
 // Geluidssignaal bij een onvolledige of onbekende scan (v1.1.8): twee korte
 // lage piepjes via de Web Audio API (geen geluidsbestand nodig). Mag pas na
 // een toetsaanslag van de gebruiker; de scanner typt, dus dat is zo.
@@ -14119,6 +14261,7 @@ function renderScanOntvangstForm(locRows) {
   const locaties = scanLocatieNamen(locRows); // inclusief de Noodset (noodvoorraad)
   let html = '<h2>' + t('receiveStock') + '</h2>';
   html += '<p class="form-hint">' + t('roHint2') + '</p>';
+  html += '<div id="wegleglijst"></div>';
   html += '<div id="scanResultaat"></div>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
   html += stapHtml(1, t('roLocation'), keuzeknoppenHtml('ontvangstLocatie', locaties, standaardKeuze(locaties)));
@@ -14130,6 +14273,7 @@ function renderScanOntvangstForm(locRows) {
   html += '<div class="edit-actions"><button class="edit-save" id="ontvangstSubmit">' + t('roSave') + '</button></div>';
 
   document.getElementById('content').innerHTML = html;
+  wlTeken(); // v1.1.26: openstaande wegleglijst van een vorige ronde
   wire('backBtn', goBack);
   // Andere locatie: de uitleg bij een gekozen patiëntorder noemt de nieuwe locatie (v1.1.10).
   bindKeuzeknoppen('ontvangstLocatie', function () { if (typeof roOrder !== 'undefined' && roOrder && roDetail) roTekenDetail(roDetail); });
@@ -14266,6 +14410,8 @@ function renderScanOntvangstForm(locRows) {
         return;
       }
       toonScanResultaat('scanResultaat', tf('roProcessed', { n: result.verwerkt, m: result.overgeslagen }), lijst.groepen(), (result.meldingen || []).map(function (m) { return 'ℹ️ ' + m; }), 'ontvangstGs1');
+      // v1.1.26: wegleglijst per bestemming; overloop naar het magazijn valt op.
+      wlVoegToe(result.wegleggen || []);
       lijst.wissen();
       // : na een geslaagde actie op deze pagina blijven
       // i.p.v. terug naar Home te springen (dat voelde alsof je "telkens
@@ -18212,6 +18358,7 @@ applyStaticTranslations();
 // Standaardopmaak productlijsten (foto, naam, details), zie stapelNaamKolom().
 initStandaardLijstOpmaak();
 renderSidebar();
+wlHerinnering(); // v1.1.26: openstaande overloop ook na herladen zichtbaar
 // Dagelijkse automatische back-up, zie startDagelijkseBackup().
 setTimeout(startDagelijkseBackup, 3000);
 wireSidebarSearch();

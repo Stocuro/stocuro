@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.26 — Put-away list after receiving.** After every receipt a
+  put-away list per destination and cabinet: overflow to storage on top in
+  orange with a large banner, its own sound (three rising tones) and
+  vibration; normal destinations in green. Every line can be ticked off;
+  until all overflow is ticked off a reminder stays visible bottom right on
+  every screen. Kept in the browser (localStorage), so it survives a page
+  change or reload on that device.
 - **v1.1.25 — Storage is overflow.** Receiving at a location first fills
   each product up to that location's maximum; whatever does not fit is
   booked straight into storage (its fixed cabinet), with a message and a

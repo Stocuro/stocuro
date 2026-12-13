@@ -1074,6 +1074,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     $overloopNaar = null;
     $ruimte = [];
     $overloop = [];
+    $wegleg = []; // v1.1.26: [transactielog_id, ean, naam, locatie, aantal, overloop] per ontvangstboeking
     if ($transactieType === 'Ontvangst') {
         $magazijn = locatieNaamVoorSlot('berging');
         if ($magazijn !== null && $magazijn !== $locatie && in_array($magazijn, actieveLocatieNamen(), true)) {
@@ -1128,7 +1129,10 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
                 $tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $effectieveLocatie,
                 $transactieType, $hierAantal, $artikel['prijs'], $specialist, $procedureType, $regelOpmerking, $line, $artikel['naam'], $gebruikerNaam, $batchId
             );
-            if ($transactieType === 'Ontvangst') updateOrdersWithFIFO($artikel['ean'], $hierAantal, $transactielogId);
+            if ($transactieType === 'Ontvangst') {
+                updateOrdersWithFIFO($artikel['ean'], $hierAantal, $transactielogId);
+                $wegleg[] = [$transactielogId, $eanStr, $artikel['naam'], $effectieveLocatie, $hierAantal, false];
+            }
         }
         if ($naarMagazijn > 0) {
             $overloopOpmerking = trim($regelOpmerking . " (overloop: $locatie zat op maximum)");
@@ -1137,6 +1141,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
                 $transactieType, $naarMagazijn, $artikel['prijs'], $specialist, $procedureType, $overloopOpmerking, $line, $artikel['naam'], $gebruikerNaam, $batchId
             );
             updateOrdersWithFIFO($artikel['ean'], $naarMagazijn, $magazijnId);
+            $wegleg[] = [$magazijnId, $eanStr, $artikel['naam'], $overloopNaar, $naarMagazijn, true];
             $transactielogId ??= $magazijnId;
             // De kast waar Stocuro het in het magazijn heeft geboekt.
             $kastSt = db()->prepare('SELECT k.naam FROM transactielog t LEFT JOIN kasten k ON k.id = t.kast_id WHERE t.id = ?');
@@ -1161,9 +1166,19 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
 
     loggeOnbekendeScans($split['onbekend'], $omschrijvingen, $locatie, $transactieType, $gebruikerNaam);
 
-    foreach ($overloop as $o) {
-        $meldingen[] = '📦 ' . $locatie . ' zat op maximum: ' . $o['aantal'] . '× ' . $o['naam'] . ' geboekt in ' . $overloopNaar
-            . ($o['kast'] !== '' ? ' (' . $o['kast'] . ')' : ' (nog geen kast)') . '. Leg het daar neer.';
+    // v1.1.26: wegleglijst -- per product, locatie en kast hoeveel er heen
+    // moet (de kast is die van de boeking zelf). De frontend toont dit als
+    // gekleurde lijst; overloop naar het magazijn valt extra op.
+    $wegleggen = [];
+    if ($wegleg) {
+        $ids = implode(',', array_map(fn($w) => (int) $w[0], $wegleg));
+        $kasten = db()->query("SELECT t.id, k.naam FROM transactielog t LEFT JOIN kasten k ON k.id = t.kast_id WHERE t.id IN ($ids)")->fetchAll(PDO::FETCH_KEY_PAIR);
+        foreach ($wegleg as [$id, $e, $naam, $loc, $aantal, $isOverloop]) {
+            $kast = (string) ($kasten[$id] ?? '');
+            $sleutel = "$e|$loc|$kast";
+            $wegleggen[$sleutel] ??= ['ean' => $e, 'naam' => $naam, 'locatie' => $loc, 'kast' => $kast, 'aantal' => 0, 'overloop' => $isOverloop];
+            $wegleggen[$sleutel]['aantal'] += $aantal;
+        }
     }
 
     // Alleen bij Verbruik (niet bij
@@ -1190,6 +1205,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         // Informatieve meldingen, bijv. extra voorraad in een door Logistiek beheerd magazijn (v1.1.10).
         'meldingen' => $meldingen,
         'overloop' => array_values($overloop),
+        'wegleggen' => array_values($wegleggen),
     ];
 }
 

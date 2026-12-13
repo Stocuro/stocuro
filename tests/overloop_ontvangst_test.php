@@ -50,11 +50,16 @@ try {
     $r = verwerkScan('Ontvangst', $kamer, $scan($A, ['L1', 'L2', 'L3']) . "\n" . $scan($B, ['M1', 'M2']) . "\n" . $scan($C, ['N1', 'N2']), ['gebruikerNaam' => 'Test overloop']);
     check('ontvangst gelukt', ($r['success'] ?? false) === true && $r['verwerkt'] === 7);
     check('A: kamer tot max (2), 2 naar het magazijn', $stand($A, $kamer) === 2 && $stand($A, $magazijn) === 2);
-    check('A: overloop gemeld met aantal en kast', ($r['overloop'][0]['ean'] ?? '') === $A && $r['overloop'][0]['aantal'] === 2 && $r['overloop'][0]['kast'] === 'Testkast magazijn'
-        && count(array_filter($r['meldingen'], fn($m) => str_contains($m, '2× TEST overloop 0') && str_contains($m, $magazijn))) === 1);
+    check('A: overloop gemeld met aantal en kast', ($r['overloop'][0]['ean'] ?? '') === $A && $r['overloop'][0]['aantal'] === 2 && $r['overloop'][0]['kast'] === 'Testkast magazijn');
     check('B (geen max): alles in de kamer', $stand($B, $kamer) === 2 && $stand($B, $magazijn) === 0);
     check('C (patiëntgebonden): alles in de kamer', $stand($C, $kamer) === 2 && $stand($C, $magazijn) === 0);
     check('alleen A in de overloop', count($r['overloop']) === 1);
+    $wl = []; foreach ($r['wegleggen'] as $w) $wl[$w['ean'] . '@' . $w['locatie']] = $w;
+    check('wegleglijst: A 1× kamer (testkast), 2× magazijn als overloop',
+        ($wl["$A@$kamer"]['aantal'] ?? 0) === 1 && $wl["$A@$kamer"]['kast'] === 'Testkast overloop' && $wl["$A@$kamer"]['overloop'] === false
+        && ($wl["$A@$magazijn"]['aantal'] ?? 0) === 2 && $wl["$A@$magazijn"]['overloop'] === true && $wl["$A@$magazijn"]['kast'] === 'Testkast magazijn');
+    check('wegleglijst: B en C elk 2× in de kamer', ($wl["$B@$kamer"]['aantal'] ?? 0) === 2 && ($wl["$C@$kamer"]['aantal'] ?? 0) === 2);
+    check('overloop-melding niet meer dubbel als tekst', !array_filter($r['meldingen'], fn($m) => str_contains($m, 'zat op maximum')));
     $opm = $pdo->query("SELECT COUNT(*) FROM transactielog WHERE ean = '$A' AND locatie = " . $pdo->quote($magazijn) . " AND opmerking LIKE '%overloop%'")->fetchColumn();
     check('magazijnboekingen hebben de opmerking "overloop"', (int) $opm === 2);
 
