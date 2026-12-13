@@ -1011,10 +1011,14 @@ function markeerBergingAlsBesteld(?string $gebruikerNaam = null): array {
 function getBoodschappenData(): array {
     $status = voorraadStatus();
 
-    // bergingHuidig per EAN opzoeken
+    // bergingHuidig (en de kast in het magazijn) per EAN opzoeken
     $bergingPerEan = [];
+    $bergingKast = [];
     foreach ($status as $row) {
-        if (locatieSlotVoorNaam($row['locatie']) === 'berging') $bergingPerEan[$row['ean']] = $row['huidig'];
+        if (locatieSlotVoorNaam($row['locatie']) === 'berging') {
+            $bergingPerEan[$row['ean']] = $row['huidig'];
+            $bergingKast[$row['ean']] = (string) ($row['kastlocatie'] ?? '');
+        }
     }
 
     $locatiesBestelling = actieveLocatieNamenBestelling();
@@ -1026,9 +1030,11 @@ function getBoodschappenData(): array {
         if (!locatieHeeftGat((int) $row['huidig'], (int) $row['min'], (int) $row['max'], false)) continue;
         // Zelfde uitsluiting als getBergingData() hierboven.
         if (($row['status'] ?? 'Actief') !== 'Actief') continue;
-        // Alleen de bijvul-kant (intern, vanuit Berging) -- Handmatig
-        // (extern besteld) hoort bij getBestellersData(), niet hier.
-        if (!str_contains((string) $row['besteltype'], 'Automatisch')) continue;
+        // v1.1.25: ook Handmatig (stents, katheters): het magazijn is
+        // overloop, de locaties worden er tot hun max uit bijgevuld. Het
+        // bestellen zelf blijft bij getBestellersData(). Eenmalig niet.
+        $handmatig = str_contains((string) $row['besteltype'], 'Handmatig');
+        if (!$handmatig && !str_contains((string) $row['besteltype'], 'Automatisch')) continue;
 
         $onbeperkt = magazijnOnbeperkt((string) $row['ean'], (string) $row['besteltype']);
         $bergingHuidig = $onbeperkt ? null : ($bergingPerEan[$row['ean']] ?? 0);
@@ -1038,10 +1044,19 @@ function getBoodschappenData(): array {
 
         // v1.1.15: in hele dozen, zie rondBijvullenAfOpDoos().
         $bijvul = rondBijvullenAfOpDoos($row['max'] - $row['huidig'], $row['eenhedenPerDoos'] ?? null);
+        // Handmatig: niet meer pakken dan er in het magazijn ligt; de rest
+        // moet besteld worden (zie Bestellen).
+        $tekort = 0;
+        if ($handmatig && $bergingHuidig !== null && $bijvul['stuks'] > $bergingHuidig) {
+            $tekort = $bijvul['stuks'] - $bergingHuidig;
+            $bijvul = ['stuks' => $bergingHuidig, 'dozen' => null];
+        }
 
         $result[$row['locatie']][] = [
-            'ean' => $row['ean'], 'naam' => $row['naam'], 'huidig' => $row['huidig'],
+            'ean' => $row['ean'], 'naam' => $row['naam'], 'huidig' => $row['huidig'], 'max' => (int) $row['max'],
             'hoeveel' => $bijvul['stuks'], 'dozen' => $bijvul['dozen'], 'bergingHuidig' => $bergingHuidig,
+            'besteltype' => $row['besteltype'], 'kastHier' => (string) ($row['kastlocatie'] ?? ''),
+            'kastMagazijn' => $bergingKast[$row['ean']] ?? '', 'nogBestellen' => $tekort,
         ];
     }
     return $result;

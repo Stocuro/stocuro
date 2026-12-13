@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.25 — Storage is overflow.** Receiving at a location first fills
+  each product up to that location's maximum; whatever does not fit is
+  booked straight into storage (its fixed cabinet), with a message and a
+  note "(overflow: … was at maximum)". Not for products without a maximum
+  there, patient-specific products, or products Logistics manages in
+  storage. The refill list now also shows manually ordered products
+  (stents, catheters): stock/maximum, which cabinet to take it from and
+  put it in, and how many still need ordering when storage runs short.
 - **v1.1.24 — Product line count, cabinet overview, prices, scanner guides.**
   Tasks: per cabinet a "Product line" count — choose products (e.g. all
   Armada's) and only those are compared, completely (unscanned lots become

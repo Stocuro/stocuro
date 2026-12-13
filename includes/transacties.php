@@ -1066,6 +1066,29 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         if ($alVerbruikt) return ['success' => false, 'alVerbruikt' => true, 'alVerbruiktRegels' => $alVerbruikt, 'verwerkt' => 0];
     }
 
+    // v1.1.25: het magazijn is overloop. Bij een Ontvangst op een andere
+    // locatie wordt per product eerst die locatie tot haar max gevuld; wat
+    // er niet meer bij past, wordt meteen in het magazijn geboekt. Niet
+    // voor producten zonder max op deze locatie, patiëntgebonden producten
+    // (Eenmalig) en producten die Logistiek in het magazijn beheert.
+    $overloopNaar = null;
+    $ruimte = [];
+    $overloop = [];
+    if ($transactieType === 'Ontvangst') {
+        $magazijn = locatieNaamVoorSlot('berging');
+        if ($magazijn !== null && $magazijn !== $locatie && in_array($magazijn, actieveLocatieNamen(), true)) {
+            $overloopNaar = $magazijn;
+            $artikelInfo = artikelenMap();
+            foreach (voorraadStatus() as $r) {
+                $e = (string) $r['ean'];
+                if ($r['locatie'] !== $locatie || (int) $r['max'] <= 0) continue;
+                $bt = (string) ($artikelInfo[$e]['besteltype'] ?? '');
+                if ($bt === 'Eenmalig' || magazijnOnbeperkt($e, $bt)) continue;
+                $ruimte[$e] = max(0, (int) $r['max'] - (int) $r['huidig']);
+            }
+        }
+    }
+
     $verwerkt = 0;
     $verwerkteItems = []; // $item + transactielog_id per regel
     foreach ($resolved as $item) {
@@ -1090,14 +1113,41 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         // of eenheden_per_doos bij een herkende doos-EAN -- zie
         // lookupArtikelen(). Eén gescande barcode kan dus meerdere stuks
         // tegelijk boeken.
-        $transactielogId = insertTransactieRegel(
-            $tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $effectieveLocatie,
-            $transactieType, $artikel['hoeveelheid'], $artikel['prijs'], $specialist, $procedureType, $regelOpmerking, $line, $artikel['naam'], $gebruikerNaam, $batchId
-        );
+        // Overloop (zie hierboven): hoeveel hier, hoeveel naar het magazijn.
+        $eanStr = (string) $artikel['ean'];
+        $naarMagazijn = 0;
+        if ($overloopNaar !== null && $effectieveLocatie === $locatie && isset($ruimte[$eanStr])) {
+            $hier = min($ruimte[$eanStr], (int) $artikel['hoeveelheid']);
+            $ruimte[$eanStr] -= $hier;
+            $naarMagazijn = (int) $artikel['hoeveelheid'] - $hier;
+        }
+        $hierAantal = (int) $artikel['hoeveelheid'] - $naarMagazijn;
+        $transactielogId = null;
+        if ($hierAantal > 0) {
+            $transactielogId = insertTransactieRegel(
+                $tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $effectieveLocatie,
+                $transactieType, $hierAantal, $artikel['prijs'], $specialist, $procedureType, $regelOpmerking, $line, $artikel['naam'], $gebruikerNaam, $batchId
+            );
+            if ($transactieType === 'Ontvangst') updateOrdersWithFIFO($artikel['ean'], $hierAantal, $transactielogId);
+        }
+        if ($naarMagazijn > 0) {
+            $overloopOpmerking = trim($regelOpmerking . " (overloop: $locatie zat op maximum)");
+            $magazijnId = insertTransactieRegel(
+                $tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $overloopNaar,
+                $transactieType, $naarMagazijn, $artikel['prijs'], $specialist, $procedureType, $overloopOpmerking, $line, $artikel['naam'], $gebruikerNaam, $batchId
+            );
+            updateOrdersWithFIFO($artikel['ean'], $naarMagazijn, $magazijnId);
+            $transactielogId ??= $magazijnId;
+            // De kast waar Stocuro het in het magazijn heeft geboekt.
+            $kastSt = db()->prepare('SELECT k.naam FROM transactielog t LEFT JOIN kasten k ON k.id = t.kast_id WHERE t.id = ?');
+            $kastSt->execute([$magazijnId]);
+            $overloop[$eanStr] ??= ['ean' => $eanStr, 'naam' => $artikel['naam'], 'aantal' => 0, 'kast' => (string) ($kastSt->fetchColumn() ?: '')];
+            $overloop[$eanStr]['aantal'] += $naarMagazijn;
+        }
         $verwerkteItems[] = $item + ['transactielog_id' => $transactielogId];
 
         if ($transactieType === 'Ontvangst') {
-            updateOrdersWithFIFO($artikel['ean'], $artikel['hoeveelheid'], $transactielogId);
+            // al gekoppeld aan de bestellingen hierboven, per boeking
         } elseif ($transactieType === 'Verbruik' || $transactieType === 'Vervallen') {
             // Zie voorkomNegatieveVoorraad() hierboven --
             // de scan is hierboven al onvoorwaardelijk geboekt, dit
@@ -1110,6 +1160,11 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     }
 
     loggeOnbekendeScans($split['onbekend'], $omschrijvingen, $locatie, $transactieType, $gebruikerNaam);
+
+    foreach ($overloop as $o) {
+        $meldingen[] = '📦 ' . $locatie . ' zat op maximum: ' . $o['aantal'] . '× ' . $o['naam'] . ' geboekt in ' . $overloopNaar
+            . ($o['kast'] !== '' ? ' (' . $o['kast'] . ')' : ' (nog geen kast)') . '. Leg het daar neer.';
+    }
 
     // Alleen bij Verbruik (niet bij
     // Ontvangst of Vervallen) matchen tegen openstaande eenmalige-
@@ -1134,6 +1189,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         'omgeleid' => $omgeleid,
         // Informatieve meldingen, bijv. extra voorraad in een door Logistiek beheerd magazijn (v1.1.10).
         'meldingen' => $meldingen,
+        'overloop' => array_values($overloop),
     ];
 }
 

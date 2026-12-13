@@ -1558,9 +1558,10 @@ const TRANSLATIONS = {
     // longer shown, kept for translation-key parity)
     slHint1: 'Refill from Storage',
     slHint2: 'To Order (Manual)',
-    slRefillHint: 'Only shows what can actually be refilled from Storage right now. Nothing in Storage means nothing to show here.',
+    slRefillHint: 'What you can refill from storage right now to bring every location to its maximum, including manually ordered products (stents, catheters). Nothing in storage means nothing to show here; that appears under Ordering.',
     slCurrentAt: 'Current at ',
     slNeeded: 'Needed',
+    slNogBestellen: '{n} still to order',
     slInStorage: 'In Storage',
     slAllSufficient: 'All locations have sufficient stock',
 
@@ -3411,9 +3412,10 @@ const TRANSLATIONS = {
 
     slHint1: 'Bijvullen vanuit Berging',
     slHint2: 'Te Bestellen (Handmatig)',
-    slRefillHint: 'Toont alleen wat op dit moment daadwerkelijk vanuit Berging kan worden bijgevuld. Staat er niets in Berging, dan wordt het hier ook niet getoond.',
+    slRefillHint: 'Wat je nu vanuit het magazijn kunt bijvullen om elke locatie op haar maximum te krijgen, ook voor handmatig bestelde producten (stents, katheters). Staat er niets in het magazijn, dan wordt het hier niet getoond; dat staat bij Bestellen.',
     slCurrentAt: 'Huidig bij ',
     slNeeded: 'Nodig',
+    slNogBestellen: 'nog {n} bestellen',
     slInStorage: 'In Berging',
     slAllSufficient: 'Alle locaties hebben voldoende voorraad',
 
@@ -9839,8 +9841,12 @@ function renderBoodschappenlijst(data) {
     hasAnyItems = true;
     html += '<div class="section-title">' + loc + '</div>';
     html += '<table><tr><th>' + t('colProduct') + '</th><th>' + t('slCurrentAt') + loc + '</th><th>' + t('slNeeded') + '</th><th>' + t('slInStorage') + '</th></tr>';
+    // v1.1.25: ook handmatige producten; met de kast waar het vandaan komt en waar het heen gaat.
     items.forEach(item => {
-      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a></td><td>' + item.huidig + '</td><td><strong>+' + item.hoeveel + '</strong>' + dozenSuffixHtml(item.dozen) + '</td><td>' + item.bergingHuidig + '</td></tr>';
+      const route = (item.kastMagazijn || item.kastHier)
+        ? '<div class="muted" style="font-size:12px">' + escapeHtml((item.kastMagazijn || t('tlZonderKast')) + ' → ' + (item.kastHier || t('tlZonderKast'))) + '</div>' : '';
+      const bestel = item.nogBestellen > 0 ? '<div><span class="badge badge-monitoren">' + escapeHtml(tf('slNogBestellen', { n: item.nogBestellen })) + '</span></div>' : '';
+      html += '<tr><td><a class="product-link" data-ean="' + item.ean + '">' + escapeHtml(item.naam) + '</a>' + route + '</td><td>' + item.huidig + (item.max ? ' / ' + item.max : '') + '</td><td><strong>+' + item.hoeveel + '</strong>' + dozenSuffixHtml(item.dozen) + bestel + '</td><td>' + (item.bergingHuidig === null ? '–' : item.bergingHuidig) + '</td></tr>';
     });
     html += '</table>';
   });
