@@ -125,9 +125,10 @@ function gs1VoorEenmaligeBestelling(array $data): array {
  */
 function getEenmaligeBestellingItems(int $bestellingId): array {
     $stmt = db()->prepare(
-        'SELECT id, ean, productnaam, lot, vervaldatum, onbekend, status, ontvangst_verwerkt,
-                afgehandeld_op, afgehandeld_door, aangemaakt_op
-         FROM eenmalige_bestelling_items WHERE eenmalige_bestelling_id = :id ORDER BY id ASC'
+        'SELECT i.id, i.ean, i.productnaam, i.lot, i.vervaldatum, i.onbekend, i.status, i.ontvangst_verwerkt,
+                i.afgehandeld_op, i.afgehandeld_door, i.aangemaakt_op, a.prijs, (a.ean IS NOT NULL) AS artikel_bestaat
+         FROM eenmalige_bestelling_items i LEFT JOIN artikelen a ON a.ean = i.ean
+         WHERE i.eenmalige_bestelling_id = :id ORDER BY i.id ASC'
     );
     $stmt->execute([':id' => $bestellingId]);
     return array_map(function (array $r): array {
@@ -143,6 +144,9 @@ function getEenmaligeBestellingItems(int $bestellingId): array {
             'status' => $r['status'], 'ontvangstVerwerkt' => (bool) $r['ontvangst_verwerkt'],
             'afgehandeldOp' => $r['afgehandeld_op'], 'afgehandeldDoor' => $r['afgehandeld_door'],
             'aangemaaktOp' => $r['aangemaakt_op'],
+            // v1.1.24: prijs per stuk uit het artikel; null = nog geen prijs ingevuld.
+            'prijs' => $r['prijs'] !== null && (float) $r['prijs'] > 0 ? (float) $r['prijs'] : null,
+            'artikelBestaat' => (bool) $r['artikel_bestaat'],
         ];
     }, $stmt->fetchAll());
 }

@@ -27,6 +27,11 @@ try {
     check('opnieuw: vervangt de vorige', $r['success'] === true && str_contains((string) file_get_contents($doel), 'nieuwer'));
     check('opslagplek in uploads/handleidingen (niet in git)', str_ends_with(scannerHandleidingPad(), '/uploads/handleidingen/zebra-ds2278.pdf'));
     check('vast Zebra-adres via https', str_starts_with(SCANNER_HANDLEIDING_URL, 'https://www.zebra.com/'));
+    // v1.1.24: draadloos (ds2278) en bedraad (ds2208), elk een eigen bestand.
+    check('bedraad model: eigen bestand', str_ends_with(scannerHandleidingPad('ds2208'), '/uploads/handleidingen/zebra-ds2208.pdf'));
+    check('onbekend model valt terug op ds2278', scannerModel('../../etc/passwd') === 'ds2278' && scannerHandleidingPad('x') === scannerHandleidingPad());
+    check('quick start guides: eigen bestanden', str_ends_with(scannerHandleidingPad('ds2278-qsg'), '/zebra-ds2278-qsg.pdf') && str_ends_with(scannerHandleidingPad('ds2208-qsg'), '/zebra-ds2208-qsg.pdf'));
+    check('alle adressen vast en via https bij Zebra', count(array_filter(SCANNER_HANDLEIDINGEN, fn($u) => str_starts_with($u, 'https://www.zebra.com/'))) === count(SCANNER_HANDLEIDINGEN));
 } finally {
     @unlink($doel); @rmdir("$map/sub"); @rmdir($map);
 }

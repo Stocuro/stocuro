@@ -9,8 +9,21 @@ declare(strict_types=1);
 
 const SCANNER_HANDLEIDING_URL = 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2278-prg-en.pdf';
 const SCANNER_HANDLEIDING_MAX = 30 * 1024 * 1024;
+// v1.1.24: per model (draadloos DS2278, bedraad DS2208) een eigen handleiding.
+const SCANNER_HANDLEIDINGEN = [
+    'ds2278' => SCANNER_HANDLEIDING_URL,
+    'ds2208' => 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2208-prg-en.pdf',
+    // Quick start guides: koppelen, Enter na de scan, reset, piepjes en lampjes.
+    'ds2278-qsg' => 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2278-qsg-en.pdf',
+    'ds2208-qsg' => 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2208-qsg-en.pdf',
+];
 
-function scannerHandleidingPad(): string { return __DIR__ . '/../uploads/handleidingen/zebra-ds2278.pdf'; }
+/** Geldig document (model, of model-qsg voor de quick start guide) of de standaard (ds2278). */
+function scannerModel(?string $model): string {
+    return is_string($model) && isset(SCANNER_HANDLEIDINGEN[$model]) ? $model : 'ds2278';
+}
+
+function scannerHandleidingPad(string $model = 'ds2278'): string { return __DIR__ . '/../uploads/handleidingen/zebra-' . scannerModel($model) . '.pdf'; }
 
 /** Controleert dat $tmp een PDF is en zet hem op zijn plek (atomair). */
 function bewaarScannerHandleiding(string $tmp, ?string $doel = null): array {
@@ -37,11 +50,13 @@ function bewaarScannerHandleiding(string $tmp, ?string $doel = null): array {
 }
 
 /** Downloadt de handleiding van zebra.com (vast adres, alleen https) en bewaart hem. */
-function haalScannerHandleidingOp(?string $doel = null): array {
+function haalScannerHandleidingOp(?string $doel = null, string $model = 'ds2278'): array {
+    $model = scannerModel($model);
+    $doel ??= scannerHandleidingPad($model);
     @set_time_limit(120);
     $tmp = tempnam(sys_get_temp_dir(), 'hdl');
     $fh = fopen($tmp, 'wb');
-    $ch = curl_init(SCANNER_HANDLEIDING_URL);
+    $ch = curl_init(SCANNER_HANDLEIDINGEN[$model]);
     curl_setopt_array($ch, [
         CURLOPT_FILE => $fh, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,

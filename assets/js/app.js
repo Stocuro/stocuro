@@ -469,6 +469,22 @@ const TRANSLATIONS = {
     tkKastenHint: 'Not required. Pick a cabinet and count all of it, or just one shelf: then only the products you scan are compared and the rest of the cabinet is left alone.',
     tkKastSub: '{n} products · counted: {wanneer}',
     tkPlank: 'Shelf',
+    tkProductlijn: 'Product line',
+    plKiesHint: 'Choose which products in this cabinet you will count, e.g. type "armada" and press Enter. Only these products are compared, but completely: a lot you do not scan is booked as missing. Everything else in the cabinet is left alone, and the cabinet does not count as fully checked.',
+    plZoekPlaceholder: 'Search, e.g. armada',
+    plAllesZichtbaar: 'Select all visible',
+    plNiets: 'Select none',
+    plInSysteem: '{n} in Stocuro',
+    plStart: 'Start counting',
+    plStartN: 'Count {n} product(s)',
+    plKiesMinstens: 'Choose at least one product.',
+    plTelHint: 'Scan every item of the chosen {n} product(s) in this cabinet (one scan per item). Anything not scanned is booked as missing.',
+    plGekozen: 'Chosen products ({n})',
+    plBuitenTitel: 'Scanned but not chosen',
+    plBuitenHint: 'These are not part of this product line and were left alone.',
+    plNogEen: 'Another product line',
+    lcZonderKast: 'No cabinet location yet',
+    lcZonderKastHint: 'Products with stock or a min/max here, but without a cabinet. Assign a cabinet on the product page.',
     tkHeleKast: 'Whole cabinet',
     tkVervallenOp: 'expired on {datum}',
     tkBinnenkortTitel: 'Expiring soon: use first',
@@ -1035,6 +1051,35 @@ const TRANSLATIONS = {
     scIntro: 'A GS1 barcode holds several fields in a row: product code, lot number, expiry date, serial number. Between a field of varying length (such as the lot number) and the next field the barcode contains an invisible separator. If the scanner does not pass it on, Stocuro has to guess where the lot number ends. With the setting below the scanner sends a "|" instead, and Stocuro knows for sure.',
     scVolgorde: 'Only set up a scanner like this once this version of Stocuro (1.1.22 or newer) is running. Older versions do not know the "|" and put it in the lot number.',
     scStappenTitel: 'Zebra DS2278 (cordless, with USB cradle)',
+    scKiesTitel: 'Which scanner do you use?',
+    scQsgLink: 'Quick start guide at Zebra (PDF)',
+    scQsgOpenen: 'Open quick start guide',
+    scQsgNiet: 'The quick start guide is not stored in Stocuro yet.',
+    scHandigTitel: 'Useful settings',
+    scHandigHint: 'From the quick start guide and the manual. Click a PDF page number to open the document at that page.',
+    scColWat: 'Setting',
+    scColDocument: 'Document',
+    scDocQsg: 'Quick start guide',
+    scDocHandleiding: 'Manual',
+    scHVolume: 'Beep volume: "Low Volume", "Medium Volume" or "High Volume"',
+    scHToon: 'Beep pitch: "Beeper Tone"',
+    scHEnter: 'Enter after every scan: "Add Enter Key". Stocuro expects one scan per line; do several scans end up on one line, scan this.',
+    scHCaps: 'Caps Lock does not matter: "USB-Override Caps Lock Key". Use this if letters in lot numbers arrive in the wrong case while Caps Lock is on.',
+    scHEigenStandaard: 'After setting up "|": scan "Write to Custom Defaults". A later "Restore Defaults" then keeps the "|".',
+    scHReset: 'Reset: "Set Defaults" / "Return to Factory Defaults". Warning: this also erases the "|" (and pairing); then do steps 1 to 3 again.',
+    scHKoppelen: 'Pairing: scan the PAIR barcode on the cradle. Directly to the PC via Bluetooth: "HID Bluetooth Classic".',
+    scHPiepjes: 'What the beeps and lights mean',
+    scHProblemen: 'Troubleshooting',
+    scModelDraadloos: 'Cordless (Zebra DS2278 with cradle)',
+    scModelBedraad: 'Wired (Zebra DS2208)',
+    scStappenTitelBedraad: 'Zebra DS2208 (wired, USB cable)',
+    scVoorbereidDraadloos: 'Before you start: the cradle is connected to the PC with its USB cable, and the scanner is paired with the cradle (place it in the cradle, or scan the PAIR barcode on the cradle). Check that a normal scan arrives in the test field below. Then scan the programming barcodes with the cordless scanner; the beeps come from the scanner.',
+    scVoorbereidBedraad: 'Before you start: connect the scanner with its USB cable directly to the PC (it then works as a keyboard, the default). Check that a normal scan arrives in the test field below, then scan the programming barcodes.',
+    scTipDraadloosBereik: 'Stay close to the cradle while programming. If the scanner loses its connection, place it back in the cradle (or scan the PAIR barcode) and continue at step 1.',
+    scTipDraadloosAnder: 'Another or replacement scanner paired with the cradle? Check it with the test field below and program it as well if no "|" appears.',
+    scTipUitBedraad: 'Only a normal beep for a programming barcode? Then scanning programming codes is switched off: "Enable Parameter Bar Code Scanning" (PDF page 54, printed 5-6). Consult ICT if needed.',
+    scTipTerugBedraad: 'To undo: scan "Disable USB Keyboard FN1 Substitution" (PDF page 105, printed 7-13). Do not use "Set Factory Defaults": it also erases all other settings.',
+    scTipAnderMerk: 'Another brand or type? Look in its manual for "FN1 substitution" or "GS1 / group separator" and set it to the "|" character (ASCII 124). Then check with the test field below.',
     scStappenHint: 'Scan the programming barcodes from the Zebra manual, in this order. Page numbers: the page in the PDF viewer and the number printed at the bottom of the page.',
     scHandleidingLink: 'Manual at Zebra (PDF)',
     scHdlOpenen: 'Open manual',
@@ -1814,6 +1859,14 @@ const TRANSLATIONS = {
     oeNoneYet: 'No patient-specific orders yet',
     ebAantalHint: 'Filled in automatically from the number of GS1 barcodes scanned above -- not typed by hand.',
     ebItemsTitle: 'Scanned items',
+    ebColPrijs: 'Price',
+    ebPrijsOntbreekt: 'no price',
+    ebPrijsOntbreektN: '{n} without price',
+    ebPrijsInvullen: 'fill in',
+    ebPrijsTotaal: 'Total: {totaal} ({n} of {van} items with a price).',
+    eaPrijsTotaal: 'Total of this request: {totaal}',
+    eaPrijsOntbreektN: '{n} line(s) without price',
+    eaPrijsSubtotaal: '{n}× = {totaal}',
     ebItemsEmpty: 'No items scanned yet -- scan a GS1 barcode above and save to add the first one.',
     ebItemOnbekend: 'Unrecognized product',
     ebStatusOntvangen: 'Received',
@@ -2306,6 +2359,22 @@ const TRANSLATIONS = {
     tkKastenHint: 'Geen verplichting. Kies een kast en tel de hele kast, of alleen één plank: dan worden alleen de producten die je scant vergeleken en blijft de rest van de kast ongemoeid.',
     tkKastSub: '{n} producten · geteld: {wanneer}',
     tkPlank: 'Plank',
+    tkProductlijn: 'Productlijn',
+    plKiesHint: 'Kies welke producten in deze kast je telt, bijvoorbeeld typ "armada" en druk op Enter. Alleen deze producten worden vergeleken, maar dan wel volledig: een lot dat je niet scant, wordt als tekort geboekt. De rest van de kast blijft ongemoeid, en de kast telt niet als helemaal gecontroleerd.',
+    plZoekPlaceholder: 'Zoeken, bijvoorbeeld armada',
+    plAllesZichtbaar: 'Alles wat zichtbaar is aanvinken',
+    plNiets: 'Niets aanvinken',
+    plInSysteem: '{n} in Stocuro',
+    plStart: 'Start tellen',
+    plStartN: '{n} product(en) tellen',
+    plKiesMinstens: 'Kies minstens één product.',
+    plTelHint: 'Scan elk stuk van de gekozen {n} product(en) in deze kast (één scan per stuk). Wat je niet scant, wordt als tekort geboekt.',
+    plGekozen: 'Gekozen producten ({n})',
+    plBuitenTitel: 'Gescand maar niet gekozen',
+    plBuitenHint: 'Deze horen niet bij deze productlijn en zijn ongemoeid gelaten.',
+    plNogEen: 'Nog een productlijn',
+    lcZonderKast: 'Nog geen kastlocatie',
+    lcZonderKastHint: 'Producten met voorraad of een min/max op deze locatie, maar zonder kast. Wijs een kast toe op de productpagina.',
     tkHeleKast: 'Hele kast',
     tkVervallenOp: 'vervallen op {datum}',
     tkBinnenkortTitel: 'Binnenkort vervallen: eerst gebruiken',
@@ -2865,6 +2934,35 @@ const TRANSLATIONS = {
     scIntro: 'Een GS1-barcode bevat meerdere velden achter elkaar: productcode, lotnummer, vervaldatum, serienummer. Tussen een veld met wisselende lengte (zoals het lotnummer) en het volgende veld staat in de barcode een onzichtbaar scheidingsteken. Stuurt de scanner dat niet door, dan moet Stocuro raden waar het lotnummer ophoudt. Met de instelling hieronder stuurt de scanner er een "|" voor, en weet Stocuro het zeker.',
     scVolgorde: 'Stel een scanner pas zo in als deze versie van Stocuro (1.1.22 of nieuwer) draait. Oudere versies kennen het "|" niet en zetten het in het lotnummer.',
     scStappenTitel: 'Zebra DS2278 (draadloos, met USB-houder)',
+    scKiesTitel: 'Welke scanner gebruik je?',
+    scQsgLink: 'Quick start guide bij Zebra (PDF)',
+    scQsgOpenen: 'Quick start guide openen',
+    scQsgNiet: 'De quick start guide staat nog niet in Stocuro.',
+    scHandigTitel: 'Handige instellingen',
+    scHandigHint: 'Uit de quick start guide en de handleiding. Klik op een PDF-paginanummer om het document op die pagina te openen.',
+    scColWat: 'Instelling',
+    scColDocument: 'Document',
+    scDocQsg: 'Quick start guide',
+    scDocHandleiding: 'Handleiding',
+    scHVolume: 'Volume van de piep: "Low Volume", "Medium Volume" of "High Volume"',
+    scHToon: 'Toonhoogte van de piep: "Beeper Tone"',
+    scHEnter: 'Enter na elke scan: "Add Enter Key". Stocuro verwacht één scan per regel; komen meerdere scans op één regel, scan dan deze.',
+    scHCaps: 'Caps Lock maakt niet uit: "USB-Override Caps Lock Key". Gebruik dit als letters in lotnummers met de verkeerde hoofdletters binnenkomen terwijl Caps Lock aan staat.',
+    scHEigenStandaard: 'Na het instellen van "|": scan "Write to Custom Defaults". Een latere "Restore Defaults" houdt de "|" dan vast.',
+    scHReset: 'Resetten: "Set Defaults" / "Return to Factory Defaults". Let op: dit wist ook de "|" (en de koppeling); doe daarna stap 1 tot en met 3 opnieuw.',
+    scHKoppelen: 'Koppelen: scan de PAIR-barcode op de houder. Rechtstreeks via Bluetooth aan de pc: "HID Bluetooth Classic".',
+    scHPiepjes: 'Wat de piepjes en lampjes betekenen',
+    scHProblemen: 'Problemen oplossen',
+    scModelDraadloos: 'Draadloos (Zebra DS2278 met houder)',
+    scModelBedraad: 'Bedraad (Zebra DS2208)',
+    scStappenTitelBedraad: 'Zebra DS2208 (bedraad, USB-kabel)',
+    scVoorbereidDraadloos: 'Voordat je begint: de houder zit met zijn USB-kabel aan de pc, en de scanner is gekoppeld aan de houder (zet hem in de houder, of scan de PAIR-barcode op de houder). Controleer dat een gewone scan in het testvak hieronder aankomt. Scan daarna de instelbarcodes met de draadloze scanner; de piepjes komen uit de scanner.',
+    scVoorbereidBedraad: 'Voordat je begint: sluit de scanner met zijn USB-kabel rechtstreeks aan op de pc (hij werkt dan als toetsenbord, de standaard). Controleer dat een gewone scan in het testvak hieronder aankomt, en scan daarna de instelbarcodes.',
+    scTipDraadloosBereik: 'Blijf tijdens het instellen dicht bij de houder. Verliest de scanner de verbinding, zet hem dan terug in de houder (of scan de PAIR-barcode) en begin opnieuw bij stap 1.',
+    scTipDraadloosAnder: 'Een andere of vervangende scanner aan de houder gekoppeld? Controleer hem met het testvak hieronder, en stel hem ook in als er geen "|" verschijnt.',
+    scTipUitBedraad: 'Hoor je bij een instelbarcode alleen een gewone piep? Dan staat het scannen van instelcodes uit: "Enable Parameter Bar Code Scanning" (PDF-pagina 54, gedrukt 5-6). Overleg eventueel met de ICT.',
+    scTipTerugBedraad: 'Terugdraaien: scan "Disable USB Keyboard FN1 Substitution" (PDF-pagina 105, gedrukt 7-13). Gebruik niet "Set Factory Defaults": dat wist ook alle andere instellingen.',
+    scTipAnderMerk: 'Ander merk of type? Zoek in de handleiding naar "FN1 substitution" of "GS1 / group separator" en stel die in op het teken "|" (ASCII 124). Controleer daarna met het testvak hieronder.',
     scStappenHint: 'Scan de instelbarcodes uit de handleiding van Zebra, in deze volgorde. Paginanummers: de pagina in de PDF-viewer en het nummer dat onderaan de pagina gedrukt staat.',
     scHandleidingLink: 'Handleiding bij Zebra (PDF)',
     scHdlOpenen: 'Handleiding openen',
@@ -3578,6 +3676,14 @@ const TRANSLATIONS = {
     oeNoneYet: 'Nog geen patiëntgebonden bestellingen',
     ebAantalHint: 'Wordt automatisch ingevuld op basis van het aantal hierboven gescande GS1-barcodes -- niet met de hand intypen.',
     ebItemsTitle: 'Gescande items',
+    ebColPrijs: 'Prijs',
+    ebPrijsOntbreekt: 'geen prijs',
+    ebPrijsOntbreektN: '{n} zonder prijs',
+    ebPrijsInvullen: 'invullen',
+    ebPrijsTotaal: 'Totaal: {totaal} ({n} van {van} items met een prijs).',
+    eaPrijsTotaal: 'Totaal van deze aanvraag: {totaal}',
+    eaPrijsOntbreektN: '{n} regel(s) zonder prijs',
+    eaPrijsSubtotaal: '{n}× = {totaal}',
     ebItemsEmpty: 'Nog geen items gescand -- scan hierboven een GS1-barcode en sla op om het eerste item toe te voegen.',
     ebItemOnbekend: 'Onbekend product',
     ebStatusOntvangen: 'Ontvangen',
@@ -5677,6 +5783,7 @@ function tkKastenLijstHtml(loc) {
       + (k.noodvoorraad ? ' <span class="bt-badge bt-handmatig">🚨 ' + t('lcNoodvoorraad') + '</span>' : '') + '</div>'
       + '<div class="bv-item-sub">' + escapeHtml(tf('tkKastSub', { n: k.producten, wanneer: tkGeleden(k.laatstGeteld) })) + '</div></div>'
       + '<div class="tk-kast-knoppen"><button type="button" class="action-btn tk-plank-btn" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">📏 ' + t('tkPlank') + '</button>'
+      + '<button type="button" class="action-btn tk-productlijn-btn" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">🔎 ' + t('tkProductlijn') + '</button>'
       + '<button type="button" class="action-btn taak-tellen-btn" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="' + escapeAttr(k.naam) + '">🗄️ ' + t('tkHeleKast') + '</button></div></div>';
   }).join('') + '</div>';
 }
@@ -5917,6 +6024,7 @@ function bindTakenKnoppen(root) {
   eenmaal('.tk-tel-btn', function () { hertelTerugNaar = function () { showTaken('laborant'); }; showHertelling(this.getAttribute('data-ean'), this.getAttribute('data-locatie')); });
   eenmaal('.taak-tellen-btn', function () { showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast'), false); });
   eenmaal('.tk-plank-btn', function () { showTelling(this.getAttribute('data-locatie'), this.getAttribute('data-kast'), true); });
+  eenmaal('.tk-productlijn-btn', function () { showProductlijnKiezen(this.getAttribute('data-locatie'), this.getAttribute('data-kast')); });
   eenmaal('.taak-inventarisatie-btn', function () { showInventarisatie(this.getAttribute('data-locatie')); });
   eenmaal('.taak-product-btn', function () { showProductEdit(this.getAttribute('data-ean')); });
   eenmaal('.tk-meer', function () {
@@ -5946,21 +6054,85 @@ function bindTakenKnoppen(root) {
 // -----------------------------------------------------------------
 // plank (v1.0.84): alleen de gescande producten vergelijken, zie
 // verwerkTelling() $alleenGescand in includes/telling.php.
-function showTelling(locatie, kastlocatie, plank) {
+// selectie (v1.1.24, productlijn tellen): { eans: [...], namen: [...] } of null.
+function showTelling(locatie, kastlocatie, plank, selectie) {
   if (!kastlocatie) { showTaken(); return; } // altijd per kast tellen
   setRoute('telling', locatie);
   currentPage = 'telling';
   document.getElementById('content').innerHTML = '<p>' + t('loading') + '</p>';
-  renderTellingForm(locatie, kastlocatie || null, !!plank);
+  renderTellingForm(locatie, kastlocatie || null, !!plank && !selectie, selectie || null);
 }
 
-function renderTellingForm(locatie, kastlocatie, plank) {
+// v1.1.24: productlijn tellen -- kies in een kast welke producten je telt
+// (bv. alle Armada's). Alleen die worden vergeleken, maar dan wel volledig:
+// een niet-gescand lot wordt tekort. De rest van de kast blijft ongemoeid.
+function showProductlijnKiezen(locatie, kast) {
+  setRoute('telling', locatie);
+  currentPage = 'telling';
+  const content = document.getElementById('content');
+  content.innerHTML = '<p>' + t('loading') + '</p>';
+  fetch('api/telling.php?actie=kastproducten&locatie=' + encodeURIComponent(locatie) + '&kast=' + encodeURIComponent(kast), { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (lijst) {
+      if (!Array.isArray(lijst)) { content.innerHTML = '<p class="empty">' + escapeHtml((lijst && lijst.error) || t('hwLoadError')) + '</p>'; return; }
+      let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tlTitle') + escapeHtml(locatie) + ' – ' + escapeHtml(kast) + ' – ' + escapeHtml(t('tkProductlijn')) + '</h2>'
+        + '<div class="bv-melding" style="margin-bottom:1rem">🔎 ' + escapeHtml(t('plKiesHint')) + '</div>'
+        + '<input type="search" id="plZoek" placeholder="' + escapeAttr(t('plZoekPlaceholder')) + '" style="max-width:420px;width:100%;margin-bottom:0.5rem;">'
+        + '<div style="margin-bottom:0.5rem;"><button type="button" class="action-btn" id="plAllesAan">' + t('plAllesZichtbaar') + '</button> <button type="button" class="action-btn" id="plAllesUit">' + t('plNiets') + '</button></div>';
+      if (!lijst.length) html += '<p class="empty">' + t('lcKastLeeg') + '</p>';
+      html += '<div id="plLijst">' + lijst.map(function (p) {
+        return '<label class="pl-keuze" style="display:flex;gap:8px;align-items:center;padding:4px 0;" data-zoek="' + escapeAttr((p.naam + ' ' + p.ean).toLowerCase()) + '">'
+          + '<input type="checkbox" class="pl-vink" value="' + escapeAttr(p.ean) + '" data-naam="' + escapeAttr(p.naam) + '"> <span style="flex:1">' + escapeHtml(p.naam) + '</span><span class="muted">' + escapeHtml(tf('plInSysteem', { n: p.systeemAantal })) + '</span></label>';
+      }).join('') + '</div>'
+        + '<div id="formError" class="login-error" style="display:none;"></div>'
+        + '<div class="edit-actions"><button class="edit-save" id="plStart">' + t('plStart') + '</button></div>';
+      content.innerHTML = html;
+      wire('backBtn', goBack);
+      const zoek = document.getElementById('plZoek');
+      const zichtbaar = function () { return Array.from(content.querySelectorAll('.pl-keuze')).filter(function (l) { return l.style.display !== 'none'; }); };
+      const telStart = function () {
+        const n = content.querySelectorAll('.pl-vink:checked').length;
+        document.getElementById('plStart').textContent = tf('plStartN', { n: n });
+      };
+      zoek.addEventListener('input', function () {
+        const woorden = this.value.toLowerCase().split(/\s+/).filter(Boolean);
+        content.querySelectorAll('.pl-keuze').forEach(function (l) {
+          const tekst = l.getAttribute('data-zoek');
+          l.style.display = woorden.every(function (w) { return tekst.indexOf(w) !== -1; }) ? '' : 'none';
+        });
+      });
+      zoek.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('plAllesAan').click(); } });
+      wire('plAllesAan', function () { zichtbaar().forEach(function (l) { l.querySelector('.pl-vink').checked = true; }); telStart(); });
+      wire('plAllesUit', function () { content.querySelectorAll('.pl-vink').forEach(function (v) { v.checked = false; }); telStart(); });
+      content.querySelectorAll('.pl-vink').forEach(function (v) { v.addEventListener('change', telStart); });
+      telStart();
+      wire('plStart', function () {
+        const gekozen = Array.from(content.querySelectorAll('.pl-vink:checked'));
+        if (!gekozen.length) {
+          const err = document.getElementById('formError');
+          err.textContent = t('plKiesMinstens'); err.style.display = 'block'; return;
+        }
+        showTelling(locatie, kast, false, {
+          eans: gekozen.map(function (v) { return v.value; }),
+          namen: gekozen.map(function (v) { return v.getAttribute('data-naam'); }),
+        });
+      });
+      zoek.focus();
+    })
+    .catch(function () { content.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+}
+
+function renderTellingForm(locatie, kastlocatie, plank, selectie) {
   // Titel/subtitel tonen de gekozen kast erbij als deze
   // telling met opzet tot één kast beperkt is (kastlocatie !== null) --
   // zie verwerkTelling() in includes/telling.php voor de matching-logica.
-  const titelSuffix = (kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie)) + (plank ? ' – ' + escapeHtml(t('tkPlank')) : '');
+  const titelSuffix = (kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie)) + (plank ? ' – ' + escapeHtml(t('tkPlank')) : '') + (selectie ? ' – ' + escapeHtml(t('tkProductlijn')) : '');
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tlTitle') + titelSuffix + '</h2>';
-  if (plank) {
+  if (selectie) {
+    html += '<div class="bv-melding" style="margin-bottom:1rem">🔎 ' + escapeHtml(tf('plTelHint', { n: selectie.eans.length })) + '</div>'
+      + '<details style="margin-bottom:1rem"><summary>' + escapeHtml(tf('plGekozen', { n: selectie.eans.length })) + '</summary><ul>'
+      + selectie.namen.map(function (n) { return '<li>' + escapeHtml(n) + '</li>'; }).join('') + '</ul></details>';
+  } else if (plank) {
     html += '<div class="bv-melding" style="margin-bottom:1rem">📏 ' + escapeHtml(t('tlPlankHint')) + '</div>';
   } else {
     if (kastlocatie) html += '<p class="form-hint">' + tf('tlKastHint', { kast: kastlocatie }) + '</p>';
@@ -5994,6 +6166,7 @@ function renderTellingForm(locatie, kastlocatie, plank) {
       kastlocatie: kastlocatie || '',
       lot_invoer: lotInvoer || {},
       alleen_gescand: !!plank,
+      productlijn: selectie ? selectie.eans : undefined,
     }, function (result) {
       if (result.onbekend) {
         btn.disabled = false;
@@ -6015,7 +6188,7 @@ function renderTellingForm(locatie, kastlocatie, plank) {
         errorEl.style.display = 'block';
         return;
       }
-      renderTellingResultaat(locatie, kastlocatie, result, plank);
+      renderTellingResultaat(locatie, kastlocatie, result, plank, selectie);
     }, function (err) {
       btn.disabled = false;
       errorEl.textContent = err.error || t('somethingWrong');
@@ -6025,9 +6198,9 @@ function renderTellingForm(locatie, kastlocatie, plank) {
   btn.addEventListener('click', function () { doSubmit({}, {}, {}); });
 }
 
-function renderTellingResultaat(locatie, kastlocatie, result, plank) {
+function renderTellingResultaat(locatie, kastlocatie, result, plank, selectie) {
   scrollNaarBoven();
-  const titelSuffix = (kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie)) + (plank ? ' – ' + escapeHtml(t('tkPlank')) : '');
+  const titelSuffix = (kastlocatie ? (escapeHtml(locatie) + ' – ' + escapeHtml(kastlocatie)) : escapeHtml(locatie)) + (plank ? ' – ' + escapeHtml(t('tkPlank')) : '') + (selectie ? ' – ' + escapeHtml(t('tkProductlijn')) : '');
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button><h2>' + t('tlTitle') + titelSuffix + '</h2>';
   html += '<p class="form-hint">' + tf('tlProcessed', { n: result.verwerkt }) + (result.fouten.length ? tf('tlAndErrors', { n: result.fouten.length }) : '') + '.</p>';
 
@@ -6071,15 +6244,21 @@ function renderTellingResultaat(locatie, kastlocatie, result, plank) {
   if (result.fouten && result.fouten.length) {
     html += '<div class="section-title" style="margin-top:1rem;">' + t('tlUnreadable') + '</div><pre>' + escapeHtml(result.fouten.join('\n')) + '</pre>';
   }
+  if (result.buitenSelectie && result.buitenSelectie.length) {
+    html += '<div class="section-title" style="margin-top:1rem;">' + t('plBuitenTitel') + '</div><p class="form-hint">' + t('plBuitenHint') + '</p><ul>'
+      + result.buitenSelectie.map(function (r) { return '<li>' + escapeHtml(r.naam) + ' (' + r.aantal + '×)</li>'; }).join('') + '</ul>';
+  }
   if (result.logistiekBeheerd && result.logistiekBeheerd.length) {
     html += '<p class="form-hint">' + escapeHtml(tf('lgBeheerd', { namen: result.logistiekBeheerd.map(function (r) { return r.naam; }).join(', ') })) + '</p>';
   }
   html += '<div class="edit-actions">' + (plank ? '<button class="edit-save" id="tlNogPlank">📏 ' + t('tlNogEenPlank') + '</button>' : '')
+    + (selectie ? '<button class="edit-save" id="tlNogProductlijn">🔎 ' + t('plNogEen') + '</button>' : '')
     + '<button class="edit-cancel" id="tlNaarTaken">' + t('tlNaarTaken') + '</button></div>';
 
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
   wire('tlNogPlank', function () { showTelling(locatie, kastlocatie, true); });
+  wire('tlNogProductlijn', function () { showProductlijnKiezen(locatie, kastlocatie); });
   wire('tlNaarTaken', function () { showTaken('laborant'); });
   vulFotoPlekken(document.getElementById('content'), '.tk-foto');
 }
@@ -10840,15 +11019,26 @@ const EB_ITEM_STATUS_LABEL = { ontvangen: 'ebStatusOntvangen', verbruikt: 'ebSta
 function eenmaligeBestellingItemsTabelHtml(items) {
   let html = '<div class="section-title">' + t('ebItemsTitle') + '</div>';
   if (items && items.length > 0) {
-    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colEan') + '</th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('colStatus') + '</th></tr>';
+    // v1.1.24: prijs per stuk, met totaal en wat er nog ontbreekt.
+    let totaal = 0;
+    const zonderPrijs = items.filter(function (i) { return i.prijs === null || i.prijs === undefined; }).length;
+    items.forEach(function (i) { if (i.prijs) totaal += i.prijs; });
+    const euro = function (v) { return '€ ' + Number(v).toLocaleString(CURRENT_LANG === 'en' ? 'en-GB' : 'nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    html += '<p class="form-hint">' + escapeHtml(tf('ebPrijsTotaal', { totaal: euro(totaal), n: items.length - zonderPrijs, van: items.length }))
+      + (zonderPrijs ? ' <span class="badge badge-monitoren">⚠️ ' + escapeHtml(tf('ebPrijsOntbreektN', { n: zonderPrijs })) + '</span>' : '') + '</p>';
+    html += '<table class="naam-boven"><tr><th>' + t('colProduct') + '</th><th>' + t('colEan') + '</th><th>' + t('colLot') + '</th><th>' + t('colExpiryDate') + '</th><th>' + t('ebColPrijs') + '</th><th>' + t('colStatus') + '</th></tr>';
     html += items.map(function (item) {
+      const prijsHtml = item.prijs
+        ? escapeHtml(euro(item.prijs))
+        : '<span class="badge badge-monitoren">' + escapeHtml(t('ebPrijsOntbreekt')) + '</span>'
+          + (item.ean && item.artikelBestaat && magProductBewerken() ? ' <a class="eb-prijs-invullen" href="#" data-ean="' + escapeAttr(item.ean) + '">' + escapeHtml(t('ebPrijsInvullen')) + '</a>' : '');
       const naamHtml = item.onbekend
         ? '<span class="badge badge-monitoren">' + escapeHtml(t('ebItemOnbekend')) + '</span>'
         : escapeHtml(item.productnaam || '-');
       const statusKlasse = EB_ITEM_STATUS_BADGE[item.status] || 'neutraal';
       const statusLabel = t(EB_ITEM_STATUS_LABEL[item.status] || 'ebStatusOntvangen');
       const statusHtml = '<span class="badge badge-' + statusKlasse + '">' + escapeHtml(statusLabel) + '</span>';
-      return '<tr' + (item.ean ? ' data-ean="' + escapeAttr(item.ean) + '"' : '') + '><td>' + naamHtml + '</td><td>' + escapeHtml(item.ean || '-') + '</td><td>' + escapeHtml(item.lot || '-') + '</td><td>' + escapeHtml(item.vervaldatum || '-') + '</td><td>' + statusHtml + '</td></tr>';
+      return '<tr' + (item.ean ? ' data-ean="' + escapeAttr(item.ean) + '"' : '') + '><td>' + naamHtml + '</td><td>' + escapeHtml(item.ean || '-') + '</td><td>' + escapeHtml(item.lot || '-') + '</td><td>' + escapeHtml(item.vervaldatum || '-') + '</td><td>' + prijsHtml + '</td><td>' + statusHtml + '</td></tr>';
     }).join('');
     html += '</table>';
   } else {
@@ -10920,6 +11110,9 @@ function renderEenmaligeBestellingDetail(data) {
 
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
+  document.querySelectorAll('#content .eb-prijs-invullen').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); showProductEdit(this.getAttribute('data-ean')); });
+  });
   document.getElementById('ebEditBtn').addEventListener('click', function () { showEenmaligeBestellingEdit(data); });
   wire('ebNaarAanvraag', function () { showEenmaligeAanvraag(data.aanvraagId); });
 
@@ -11041,6 +11234,9 @@ function renderEenmaligeBestellingEdit(data, specialisten, procedures, gebruiker
   }
 
   document.getElementById('content').innerHTML = html;
+  document.querySelectorAll('#content .eb-prijs-invullen').forEach(function (el) {
+    el.addEventListener('click', function (e) { e.preventDefault(); showProductEdit(this.getAttribute('data-ean')); });
+  });
   document.getElementById('cancelEditBtn').addEventListener('click', function () { showEenmaligeBestellingDetail(data.id); });
   document.getElementById('cancelEditBtn2').addEventListener('click', function () { showEenmaligeBestellingDetail(data.id); });
   initGs1ScanHint('ebeGs1', 'ebeGs1Hint');
@@ -11943,47 +12139,77 @@ function sc128Svg(w) {
 // De handleiding zit niet in de code (openbare repository, auteursrecht
 // Zebra): per installatie ophalen of uploaden, zie api/scanner_handleiding.php.
 // Is hij er, dan worden de paginanummers links die op die pagina openen.
-function scToonHandleiding(pdf) {
-  const vak = document.getElementById('scHandleiding');
+// v1.1.24: model = 'ds2278' (draadloos) of 'ds2208' (bedraad), zie SC_MODELLEN.
+// Paginanummers nagekeken in de handleidingen van Zebra (PDF-pagina / gedrukt nummer).
+const SC_DOCUMENTEN = {
+  'ds2278': 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2278-prg-en.pdf', 'ds2278-qsg': 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2278-qsg-en.pdf',
+  'ds2208': 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2208-prg-en.pdf', 'ds2208-qsg': 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2208-qsg-en.pdf',
+};
+const SC_MODELLEN = {
+  ds2278: {
+    icoon: '📶', titel: 'scModelDraadloos', kop: 'scStappenTitel', voorbereiding: 'scVoorbereidDraadloos',
+    // Handige instellingen: [tekst, document, PDF-pagina, gedrukt nummer]; 'qsg' = quick start guide.
+    handig: [['scHVolume', 'prg', '65', '5-7'], ['scHToon', 'prg', '66', '5-8'], ['scHEnter', 'qsg', '10', ''], ['scHCaps', 'qsg', '10', ''],
+      ['scHEigenStandaard', 'prg', '63', '5-5'], ['scHReset', 'qsg', '10', ''], ['scHKoppelen', 'qsg', '11', ''], ['scHPiepjes', 'qsg', '11–12', ''], ['scHProblemen', 'qsg', '13', '']],
+    stappen: [['scStap1', '94', '5-36', 'scHoor1'], ['scStap2', '412–413', 'G-1 / G-2', 'scHoor2'], ['scStap3', '163', '8-14', 'scHoor3']],
+    tips: ['scTipFout', 'scTipScherm', 'scTipDraadloosBereik', 'scTipDraadloosAnder', 'scTipBluetooth', 'scTipUit', 'scTipTerug', 'scTipDataMatrix'],
+  },
+  ds2208: {
+    icoon: '🔌', titel: 'scModelBedraad', kop: 'scStappenTitelBedraad', voorbereiding: 'scVoorbereidBedraad',
+    handig: [['scHVolume', 'prg', '55', '5-7'], ['scHToon', 'prg', '56', '5-8'], ['scHEnter', 'qsg', '8', ''], ['scHCaps', 'qsg', '8', ''],
+      ['scHEigenStandaard', 'prg', '53', '5-5'], ['scHReset', 'qsg', '8', ''], ['scHPiepjes', 'qsg', '9', ''], ['scHProblemen', 'qsg', '10', '']],
+    stappen: [['scStap1', '82', '5-34', 'scHoor1'], ['scStap2', '367–368', 'G-1 / G-2', 'scHoor2'], ['scStap3', '105', '7-13', 'scHoor3']],
+    tips: ['scTipFout', 'scTipScherm', 'scTipUitBedraad', 'scTipTerugBedraad', 'scTipAnderMerk', 'scTipDataMatrix'],
+  },
+};
+
+// doc: 'ds2278', 'ds2208' (handleiding) of 'ds2278-qsg', 'ds2208-qsg' (quick
+// start guide); vakId: waar de link/knoppen komen. Paginanummers in
+// <span class="sc-pdf" data-doc="..." data-p="..."> worden links naar die pagina.
+function scToonHandleiding(doc, vakId) {
+  const pdf = SC_DOCUMENTEN[doc];
+  const api = 'api/scanner_handleiding.php?model=' + encodeURIComponent(doc);
+  const qsg = doc.indexOf('-qsg') !== -1;
+  const vak = document.getElementById(vakId);
   if (!vak) return;
   const beheerder = !!(window.CURRENT_USER && window.CURRENT_USER.is_beheerder);
-  fetch('api/scanner_handleiding.php?info=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
-    const extern = '<a href="' + pdf + '" target="_blank" rel="noopener">' + escapeHtml(t('scHandleidingLink')) + '</a>';
+  fetch(api + '&info=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+    const extern = '<a href="' + pdf + '" target="_blank" rel="noopener">' + escapeHtml(t(qsg ? 'scQsgLink' : 'scHandleidingLink')) + '</a>';
     if (d && d.aanwezig) {
-      vak.innerHTML = '📘 <a href="api/scanner_handleiding.php" target="_blank" rel="noopener"><strong>' + escapeHtml(t('scHdlOpenen')) + '</strong></a> <span class="form-hint">(' + escapeHtml(tf('scHdlOpgeslagen', { datum: d.datum })) + ')</span>'
+      vak.innerHTML = (qsg ? '📗' : '📘') + ' <a href="' + api + '" target="_blank" rel="noopener"><strong>' + escapeHtml(t(qsg ? 'scQsgOpenen' : 'scHdlOpenen')) + '</strong></a> <span class="form-hint">(' + escapeHtml(tf('scHdlOpgeslagen', { datum: d.datum })) + ')</span>'
         + '<p class="form-hint">' + escapeHtml(t('scHdlKlik')) + '</p>';
-      document.querySelectorAll('.sc-pdf').forEach(function (el) {
-        el.innerHTML = '<a href="api/scanner_handleiding.php#page=' + el.getAttribute('data-p') + '" target="_blank" rel="noopener">' + el.innerHTML + '</a>';
+      document.querySelectorAll('.sc-pdf[data-doc="' + doc + '"]').forEach(function (el) {
+        el.innerHTML = '<a href="' + api + '#page=' + el.getAttribute('data-p') + '" target="_blank" rel="noopener">' + el.innerHTML + '</a>';
       });
       return;
     }
-    let h = '<p>' + escapeHtml(t('scHdlNiet')) + ' ' + extern + '</p>';
+    let h = '<p>' + escapeHtml(t(qsg ? 'scQsgNiet' : 'scHdlNiet')) + ' ' + extern + '</p>';
     if (beheerder) {
-      h += '<div class="edit-actions"><button type="button" class="action-btn" id="scHdlOphalen">' + t('scHdlOphalenKnop') + '</button> <span id="scHdlStatus" class="form-hint"></span></div>'
+      h += '<div class="edit-actions"><button type="button" class="action-btn" id="scHdlOphalen-' + vakId + '">' + t('scHdlOphalenKnop') + '</button> <span id="scHdlStatus-' + vakId + '" class="form-hint"></span></div>'
         + '<p class="form-hint">' + escapeHtml(t('scHdlUploadHint')) + '</p>'
-        + '<div class="edit-actions"><input type="file" id="scHdlBestand" accept="application/pdf,.pdf"> <button type="button" class="action-btn" id="scHdlUpload">' + t('scHdlUploadKnop') + '</button></div>';
+        + '<div class="edit-actions"><input type="file" id="scHdlBestand-' + vakId + '" accept="application/pdf,.pdf"> <button type="button" class="action-btn" id="scHdlUpload-' + vakId + '">' + t('scHdlUploadKnop') + '</button></div>';
     } else {
       h += '<p class="form-hint">' + escapeHtml(t('scHdlVraagBeheerder')) + '</p>';
     }
     vak.innerHTML = h;
     if (!beheerder) return;
-    const status = document.getElementById('scHdlStatus');
+    const status = document.getElementById('scHdlStatus-' + vakId);
     function klaar(res) {
-      if (!res || res.success === false || res.error) { status.textContent = (res && res.error) || t('somethingWrong'); document.getElementById('scHdlOphalen').disabled = false; return; }
-      scToonHandleiding(pdf);
+      if (!res || res.success === false || res.error) { status.textContent = (res && res.error) || t('somethingWrong'); document.getElementById('scHdlOphalen-' + vakId).disabled = false; return; }
+      scToonHandleiding(doc, vakId);
     }
-    document.getElementById('scHdlOphalen').addEventListener('click', function () {
+    document.getElementById('scHdlOphalen-' + vakId).addEventListener('click', function () {
       this.disabled = true;
       status.textContent = t('scHdlBezig');
-      apiPost('api/scanner_handleiding.php', { actie: 'ophalen' }, klaar, klaar);
+      apiPost(api, { actie: 'ophalen' }, klaar, klaar);
     });
-    document.getElementById('scHdlUpload').addEventListener('click', function () {
-      const invoer = document.getElementById('scHdlBestand');
+    document.getElementById('scHdlUpload-' + vakId).addEventListener('click', function () {
+      const invoer = document.getElementById('scHdlBestand-' + vakId);
       if (!invoer.files || !invoer.files[0]) return;
       const fd = new FormData();
       fd.append('bestand', invoer.files[0]);
       status.textContent = t('scHdlBezig');
-      fetch('api/scanner_handleiding.php?actie=upload', { method: 'POST', credentials: 'same-origin', body: fd })
+      fetch(api + '&actie=upload', { method: 'POST', credentials: 'same-origin', body: fd })
         .then(function (r) { return r.json(); }).then(klaar).catch(function () { klaar(null); });
     });
   }).catch(function () { vak.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
@@ -11992,23 +12218,15 @@ function scToonHandleiding(pdf) {
 function showScannerHandleiding() {
   setRoute('scanner');
   currentPage = 'scanner';
-  const pdf = 'https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/product/ds2278-prg-en.pdf';
   let h = '<h2>' + t('scTitel') + '</h2>';
   h += '<p>' + escapeHtml(t('scIntro')) + '</p>';
   h += '<div class="login-error" style="display:block;background:#fff8e1;border-color:#f5a623;color:#333;">' + escapeHtml(t('scVolgorde')) + '</div>';
 
-  h += '<div class="section-title" style="margin-top:1.5rem;">' + t('scStappenTitel') + '</div>';
-  h += '<p class="form-hint">' + escapeHtml(t('scStappenHint')) + '</p>';
-  h += '<div class="edit-section-box" id="scHandleiding"><p>' + t('loading') + '</p></div>';
-  h += '<table><tr><th>#</th><th>' + t('scColScan') + '</th><th>' + t('scColPdf') + '</th><th>' + t('scColGedrukt') + '</th><th>' + t('scColHoor') + '</th></tr>';
-  [['scStap1', '94', '5-36', 'scHoor1'], ['scStap2', '412–413', 'G-1 / G-2', 'scHoor2'], ['scStap3', '163', '8-14', 'scHoor3']].forEach(function (s, i) {
-    h += '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(t(s[0])) + '</td><td><span class="sc-pdf" data-p="' + parseInt(s[1], 10) + '">' + s[1] + '</span></td><td>' + s[2] + '</td><td>' + escapeHtml(t(s[3])) + '</td></tr>';
-  });
-  h += '</table>';
-  h += '<ul class="form-hint" style="margin-top:.6rem;">'
-    + '<li>' + escapeHtml(t('scTipFout')) + '</li><li>' + escapeHtml(t('scTipScherm')) + '</li><li>' + escapeHtml(t('scTipBluetooth')) + '</li>'
-    + '<li>' + escapeHtml(t('scTipUit')) + '</li><li>' + escapeHtml(t('scTipTerug')) + '</li><li>' + escapeHtml(t('scTipDataMatrix')) + '</li></ul>';
-
+  // v1.1.24: keuze draadloos / bedraad; elk zijn eigen stappen en handleiding.
+  h += '<div class="section-title" style="margin-top:1.5rem;">' + t('scKiesTitel') + '</div>'
+    + '<div class="rt-filters" id="scModelKeuze">' + Object.keys(SC_MODELLEN).map(function (k) {
+      return '<button type="button" class="filter-btn" data-model="' + k + '">' + SC_MODELLEN[k].icoon + ' ' + escapeHtml(t(SC_MODELLEN[k].titel)) + '</button>';
+    }).join('') + '</div><div id="scModelInhoud"></div>';
   h += '<div class="section-title" style="margin-top:1.5rem;">' + t('scTestTitel') + '</div>';
   h += '<p class="form-hint">' + escapeHtml(t('scTestHint')) + '</p>';
   SC_TESTS.forEach(function (b) {
@@ -12027,7 +12245,38 @@ function showScannerHandleiding() {
   h += '<div class="edit-actions"><button type="button" class="action-btn" id="scWis">' + t('scWis') + '</button></div><div id="scUitslag"></div>';
   document.getElementById('content').innerHTML = h;
 
-  scToonHandleiding(pdf);
+  function toonModel(model) {
+    const m = SC_MODELLEN[model];
+    try { localStorage.setItem('stocuroScannerModel', model); } catch (e) { /* geen opslag: niet erg */ }
+    document.querySelectorAll('#scModelKeuze .filter-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-model') === model); });
+    let x = '<div class="section-title" style="margin-top:1rem;">' + escapeHtml(t(m.kop)) + '</div>'
+      + '<p class="form-hint">' + escapeHtml(t('scStappenHint')) + '</p>'
+      + '<div class="edit-section-box" id="scHandleiding"><p>' + t('loading') + '</p></div>'
+      + '<div class="edit-section-box" id="scQsg" style="margin-top:.5rem;"><p>' + t('loading') + '</p></div>'
+      + '<div class="bv-melding" style="margin:.8rem 0">' + escapeHtml(t(m.voorbereiding)) + '</div>'
+      + '<table><tr><th>#</th><th>' + t('scColScan') + '</th><th>' + t('scColPdf') + '</th><th>' + t('scColGedrukt') + '</th><th>' + t('scColHoor') + '</th></tr>';
+    m.stappen.forEach(function (st, i) {
+      x += '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(t(st[0])) + '</td><td><span class="sc-pdf" data-doc="' + model + '" data-p="' + parseInt(st[1], 10) + '">' + st[1] + '</span></td><td>' + st[2] + '</td><td>' + escapeHtml(t(st[3])) + '</td></tr>';
+    });
+    x += '</table><ul class="form-hint" style="margin-top:.6rem;">' + m.tips.map(function (k) { return '<li>' + escapeHtml(t(k)) + '</li>'; }).join('') + '</ul>';
+    // v1.1.24: handige instellingen uit de quick start guide en de handleiding.
+    x += '<div class="section-title" style="margin-top:1.2rem;">' + t('scHandigTitel') + '</div><p class="form-hint">' + escapeHtml(t('scHandigHint')) + '</p>'
+      + '<table><tr><th>' + t('scColWat') + '</th><th>' + t('scColDocument') + '</th><th>' + t('scColPdf') + '</th><th>' + t('scColGedrukt') + '</th></tr>';
+    m.handig.forEach(function (r) {
+      const doc = r[1] === 'qsg' ? model + '-qsg' : model;
+      x += '<tr><td>' + escapeHtml(t(r[0])) + '</td><td>' + escapeHtml(t(r[1] === 'qsg' ? 'scDocQsg' : 'scDocHandleiding')) + '</td><td><span class="sc-pdf" data-doc="' + doc + '" data-p="' + parseInt(r[2], 10) + '">' + r[2] + '</span></td><td>' + (r[3] || '–') + '</td></tr>';
+    });
+    x += '</table>';
+    document.getElementById('scModelInhoud').innerHTML = x;
+    scToonHandleiding(model, 'scHandleiding');
+    scToonHandleiding(model + '-qsg', 'scQsg');
+  }
+  document.querySelectorAll('#scModelKeuze .filter-btn').forEach(function (b) {
+    b.addEventListener('click', function () { toonModel(this.getAttribute('data-model')); });
+  });
+  let gekozen = 'ds2278';
+  try { const o = localStorage.getItem('stocuroScannerModel'); if (o && SC_MODELLEN[o]) gekozen = o; } catch (e) { /* standaard */ }
+  toonModel(gekozen);
 
   const vak = document.getElementById('scTestVak');
   const uitslag = document.getElementById('scUitslag');
@@ -14684,15 +14933,25 @@ function renderEenmaligeAanvraag(a, netAangemaakt, melding) {
   html += '<div class="edit-actions" style="margin:0.6rem 0"><button type="button" class="action-btn" id="eaKopieer">' + t('eaKopieer') + '</button>'
     + ' <button type="button" class="action-btn" id="eaBewerk">' + t('eaBewerk') + '</button>'
     + (nogTeBestellen ? ' <button type="button" class="edit-save" id="eaAllesBesteld">' + t('eaAllesBesteld') + '</button>' : '') + '</div>';
-  html += '<table class="ea-tabel"><tr><th>' + t('colProduct') + '</th><th>' + t('bsColArtikelnr') + '</th><th>' + t('eaAantal') + '</th><th>' + t('eaBesteld') + '</th><th>' + t('eaOntvangen') + '</th></tr>';
+  // v1.1.24: prijzen -- totaal (prijs × aantal) en welke regels nog geen prijs hebben.
+  const eaEuro = function (v) { return '€ ' + Number(v).toLocaleString(CURRENT_LANG === 'en' ? 'en-GB' : 'nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  const eaZonderPrijs = a.regels.filter(function (r) { return !r.prijs; }).length;
+  const eaTotaal = a.regels.reduce(function (s, r) { return s + (r.prijs ? r.prijs * r.aangevraagd : 0); }, 0);
+  html += '<p class="form-hint">' + escapeHtml(tf('eaPrijsTotaal', { totaal: eaEuro(eaTotaal) }))
+    + (eaZonderPrijs ? ' <span class="badge badge-monitoren">⚠️ ' + escapeHtml(tf('eaPrijsOntbreektN', { n: eaZonderPrijs })) + '</span>' : '') + '</p>';
+  html += '<table class="ea-tabel"><tr><th>' + t('colProduct') + '</th><th>' + t('bsColArtikelnr') + '</th><th>' + t('eaAantal') + '</th><th>' + t('ebColPrijs') + '</th><th>' + t('eaBesteld') + '</th><th>' + t('eaOntvangen') + '</th></tr>';
   a.regels.forEach(function (r) {
+    const prijsHtml = r.prijs
+      ? escapeHtml(eaEuro(r.prijs)) + (r.aangevraagd > 1 ? '<div class="muted" style="font-size:12px">' + escapeHtml(tf('eaPrijsSubtotaal', { n: r.aangevraagd, totaal: eaEuro(r.prijs * r.aangevraagd) })) + '</div>' : '')
+      : '<span class="badge badge-monitoren">' + escapeHtml(t('ebPrijsOntbreekt')) + '</span>'
+        + (r.ean && r.artikelBestaat && magProductBewerken() ? ' <a class="eb-prijs-invullen" href="#" data-ean="' + escapeAttr(r.ean) + '">' + escapeHtml(t('ebPrijsInvullen')) + '</a>' : '');
     html += '<tr class="' + (r.compleet ? 'ea-klaar' : '') + '"><td><a class="product-link ea-regel" data-id="' + r.id + '"' + (r.ean ? ' data-ean="' + escapeAttr(r.ean) + '"' : '') + '>' + escapeHtml(r.omschrijving) + '</a>'
       + (r.tijdelijkeEan ? '<div class="muted" style="font-size:12px">' + escapeHtml(t('eaBarcodeVolgt')) + '</div>' : '') + '</td>'
-      + '<td>' + (r.ref ? '<code class="bs-artikelnr">' + escapeHtml(r.ref) + '</code>' : '-') + '</td><td><strong>' + r.aangevraagd + '</strong></td>'
+      + '<td>' + (r.ref ? '<code class="bs-artikelnr">' + escapeHtml(r.ref) + '</code>' : '-') + '</td><td><strong>' + r.aangevraagd + '</strong></td><td>' + prijsHtml + '</td>'
       + '<td><input type="checkbox" class="ea-besteld" data-id="' + r.id + '"' + (r.status !== 'Aangevraagd' ? ' checked' : '') + (r.status === 'Ontvangen' || r.status === 'Gebruikt' ? ' disabled' : '') + '></td>'
       + '<td>' + (r.compleet ? '<span class="bv-vink">✓</span> ' : '') + r.ontvangen + ' / ' + r.aangevraagd + '</td></tr>';
     // v1.1.21: per ontvangen stuk de gegevens (vaak specials/implantaten).
-    if ((r.stuks || []).length) html += '<tr class="ea-stuks-rij"><td colspan="5">' + eaStuksHtml(r.stuks) + '</td></tr>';
+    if ((r.stuks || []).length) html += '<tr class="ea-stuks-rij"><td colspan="6">' + eaStuksHtml(r.stuks) + '</td></tr>';
   });
   html += '</table>';
   if (!a.compleet) {
@@ -14702,6 +14961,9 @@ function renderEenmaligeAanvraag(a, netAangemaakt, melding) {
   content.innerHTML = html;
   wire('backBtn', goBack);
   // Productnaam -> productpagina (v1.1.10); een regel zonder product (vrije tekst) -> die regel.
+  content.querySelectorAll('.eb-prijs-invullen').forEach(function (el) {
+    el.addEventListener('click', function (e) { e.preventDefault(); showProductEdit(this.getAttribute('data-ean')); });
+  });
   content.querySelectorAll('.ea-regel').forEach(function (el) {
     el.addEventListener('click', function () {
       if (this.getAttribute('data-ean')) showProductDetail(this.getAttribute('data-ean'));
@@ -15857,6 +16119,12 @@ function laadKastenBeheer() {
           });
           html += '</table>';
         }
+        // v1.1.24: producten op deze locatie zonder kast.
+        if (loc.zonderKast > 0) {
+          html += '<table class="lc-zonder-kast"><tr><td><strong>📭 ' + escapeHtml(t('lcZonderKast')) + '</strong><div class="form-hint">' + escapeHtml(t('lcZonderKastHint')) + '</div></td>'
+            + '<td><a class="lc-kast-toggle" href="#" data-locatie="' + escapeAttr(loc.locatie) + '" data-kast="" data-zonder="1">📦 ' + loc.zonderKast + ' <span class="form-hint">(' + t('lcKastToon') + ')</span></a></td><td></td></tr>'
+            + '<tr class="lc-kast-producten-rij" style="display:none;"><td colspan="3"></td></tr></table>';
+        }
         // Nieuwe kast aanmaken op deze locatie (migratie 053) -- alleen beheerder.
         if (!magLocatiesBeheren()) return;
         html += '<div style="display:flex; gap:8px; margin:6px 0 4px; max-width:420px;">'
@@ -15889,7 +16157,12 @@ function laadKastenBeheer() {
           cel.innerHTML = '<p class="form-hint">' + t('loading') + '</p>';
           fetch('api/locaties.php?actie=kast_producten&locatie=' + encodeURIComponent(locatie) + '&kast=' + encodeURIComponent(kast), { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
-            .then(function (lijst) { cel.innerHTML = kastProductenTabelHtml(lijst, magKastMinMaxWijzigen()); stapelNaamKolom(cel); wireProductLinks(cel); wireKastMinMax(cel, locatie, kast); })
+            .then(function (lijst) {
+              const zonder = link.getAttribute('data-zonder') === '1';
+              cel.innerHTML = kastProductenTabelHtml(lijst, !zonder && magKastMinMaxWijzigen());
+              stapelNaamKolom(cel); wireProductLinks(cel);
+              if (!zonder) wireKastMinMax(cel, locatie, kast);
+            })
             .catch(function () { cel.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
         });
       });

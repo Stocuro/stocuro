@@ -305,13 +305,19 @@ function kastVerwijderen(string $locatieNaam, string $naam, ?string $gebruikerNa
  * voor het uitklappen van een kast onder Beheer -> Locaties.
  */
 function kastProducten(string $locatieNaam, string $kast): array {
-    // V2 stap 1c: voorraad en min/max van deze kast; de status volgt de
-    // hele locatie (zoals op de voorraadlijsten).
-    $eans = array_flip(plekEansInKast($locatieNaam, $kast));
+    // v1.1.24: lege kastnaam = producten die hier nog geen kastlocatie hebben.
+    $zonderKast = trim($kast) === '';
     $inKast = [];
-    foreach (plekKastVoorraadPerLot($locatieNaam, $kast) as $r) {
-        $inKast[$r['ean']] = ($inKast[$r['ean']] ?? 0) + $r['huidig'];
-        $eans[$r['ean']] = true;
+    if ($zonderKast) {
+        $eans = array_flip(productenZonderKast($locatieNaam));
+    } else {
+        // V2 stap 1c: voorraad en min/max van deze kast; de status volgt de
+        // hele locatie (zoals op de voorraadlijsten).
+        $eans = array_flip(plekEansInKast($locatieNaam, $kast));
+        foreach (plekKastVoorraadPerLot($locatieNaam, $kast) as $r) {
+            $inKast[$r['ean']] = ($inKast[$r['ean']] ?? 0) + $r['huidig'];
+            $eans[$r['ean']] = true;
+        }
     }
     if (!$eans) return [];
 
@@ -319,6 +325,7 @@ function kastProducten(string $locatieNaam, string $kast): array {
     foreach (voorraadStatus() as $r) {
         if ($r['locatie'] === $locatieNaam && isset($eans[(string) $r['ean']])) $voorraad[(string) $r['ean']] = $r;
     }
+    if ($zonderKast) foreach ($voorraad as $ean => $r) $inKast[$ean] = (int) $r['huidig'];
     $artikelen = artikelenMap();
     $rijen = [];
     foreach (array_keys($eans) as $ean) {
@@ -327,6 +334,7 @@ function kastProducten(string $locatieNaam, string $kast): array {
         if ($a === null) continue;
         $min = 0; $max = 0; $vast = false; $aantalKasten = 0;
         foreach (plekKastenVan($ean, $locatieNaam) as $k) {
+            if ($zonderKast) { $min += $k['min']; $max += $k['max']; continue; }
             $aantalKasten++;
             if (mb_strtolower($k['kast']) === mb_strtolower($kast)) { $min = $k['min']; $max = $k['max']; $vast = $k['vast']; }
         }
@@ -422,6 +430,26 @@ function kastLaatstGeteldMap(): array {
  * naambeheer, niet de tellijst.
  * @return list<array{locatie:string, kasten:list<array{naam:string, aantal:int}>}>
  */
+/**
+ * v1.1.24: producten die op deze locatie voorraad of een min/max hebben,
+ * maar nog geen enkele kast (Locaties -> "Nog geen kastlocatie").
+ * @return list<string>
+ */
+function productenZonderKast(string $locatieNaam): array {
+    $sleutel = plekSleutel($locatieNaam);
+    if ($sleutel === null) return [];
+    $uit = [];
+    foreach (voorraadStatus() as $r) {
+        if ($r['locatie'] !== $locatieNaam) continue;
+        if ((int) $r['huidig'] <= 0 && (int) $r['min'] <= 0 && (int) $r['max'] <= 0) continue;
+        $ean = (string) $r['ean'];
+        $heeftKast = false;
+        foreach (plekCache()[$ean][$sleutel]['kasten'] ?? [] as $k) if (($k['kastId'] ?? null) !== null) { $heeftKast = true; break; }
+        if (!$heeftKast) $uit[] = $ean;
+    }
+    return $uit;
+}
+
 function kastenOverzicht(): array {
     $result = [];
     foreach (actieveLocatieNamen() as $locatie) {
@@ -444,7 +472,7 @@ function kastenOverzicht(): array {
             $kb = $b['ouder'] ?? $b['naam'];
             return strnatcasecmp($ka, $kb) ?: (($a['ouder'] !== null) <=> ($b['ouder'] !== null)) ?: strnatcasecmp($a['naam'], $b['naam']);
         });
-        $result[] = ['locatie' => $locatie, 'kasten' => $kasten];
+        $result[] = ['locatie' => $locatie, 'kasten' => $kasten, 'zonderKast' => count(productenZonderKast($locatie))];
     }
     return $result;
 }

@@ -51,8 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // v1.0.84: alleen_gescand = één plank tellen (zie verwerkTelling()).
     $alleenGescand = !empty($body['alleen_gescand']);
+    // v1.1.24: productlijn = lijst eans; alleen die worden (volledig) vergeleken.
+    $productlijn = null;
+    if (isset($body['productlijn']) && is_array($body['productlijn'])) {
+        $productlijn = [];
+        foreach ($body['productlijn'] as $e) if (is_string($e) && preg_match('/^\d{8,14}$/', $e)) $productlijn[$e] = true;
+        if (!$productlijn) { http_response_code(400); jsonResponse(['error' => 'Kies minstens één product']); }
+        $alleenGescand = false;
+    }
     apiTry(fn() => verwerkTelling($locatie, $gs1Raw, $user['naam'], $body['omschrijvingen'] ?? [], $kastlocatie, $body['lot_invoer'] ?? [],
-        $alleenGescand ? 'Planktelling' : 'Kastcontrole', null, $alleenGescand));
+        $productlijn !== null ? 'Productlijntelling' : ($alleenGescand ? 'Planktelling' : 'Kastcontrole'), null, $alleenGescand, $productlijn));
 } else {
     $locatie = (string) ($_GET['locatie'] ?? '');
     if ($locatie === '') {
@@ -61,6 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (($_GET['actie'] ?? '') === 'kastlocaties') {
         apiTry(fn() => kastlocatiesVoorLocatie($locatie));
+    } elseif (($_GET['actie'] ?? '') === 'kastproducten') {
+        // v1.1.24: keuzelijst voor "productlijn tellen" (producten van één kast).
+        $kast = trim((string) ($_GET['kast'] ?? ''));
+        apiTry(fn() => $kast === '' ? [] : getTellingArtikelen($locatie, $kast));
     } else {
         apiTry(fn() => getTellingArtikelen($locatie));
     }

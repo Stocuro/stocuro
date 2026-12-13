@@ -155,7 +155,7 @@ function aanvraagOntvangenPerRegel(array $ids): array {
 }
 
 function getEenmaligeAanvraag(string $aanvraagId): array {
-    $st = db()->prepare('SELECT e.*, a.artikelref, a.productnaam FROM eenmalige_bestellingen e LEFT JOIN artikelen a ON a.ean = e.ean WHERE e.aanvraag_id = ? ORDER BY e.id');
+    $st = db()->prepare('SELECT e.*, a.artikelref, a.productnaam, a.prijs AS artikel_prijs, (a.ean IS NOT NULL) AS artikel_bestaat FROM eenmalige_bestellingen e LEFT JOIN artikelen a ON a.ean = e.ean WHERE e.aanvraag_id = ? ORDER BY e.id');
     $st->execute([$aanvraagId]);
     $rijen = $st->fetchAll();
     if (!$rijen) return ['error' => 'Aanvraag niet gevonden'];
@@ -170,7 +170,10 @@ function getEenmaligeAanvraag(string $aanvraagId): array {
         $regels[] = ['id' => (int) $r['id'], 'omschrijving' => $r['productnaam'] ?: $r['artikelomschrijving'], 'ref' => (string) ($r['artikelref'] ?? ''),
             'ean' => $r['ean'], 'tijdelijkeEan' => $r['ean'] !== null && isTijdelijkeEan((string) $r['ean']),
             'aangevraagd' => $nodig, 'ontvangen' => $binnen, 'status' => $r['status'], 'compleet' => $binnen >= $nodig,
-            'stuks' => $stuks[(int) $r['id']] ?? []];
+            'stuks' => $stuks[(int) $r['id']] ?? [],
+            // v1.1.24: prijs per stuk uit het artikel; null = nog geen prijs.
+            'prijs' => $r['artikel_prijs'] !== null && (float) $r['artikel_prijs'] > 0 ? (float) $r['artikel_prijs'] : null,
+            'artikelBestaat' => (bool) $r['artikel_bestaat']];
     }
     $k = $rijen[0];
     return ['aanvraag_id' => $aanvraagId, 'patientnummer' => $k['patientnummer'], 'procedure' => $k['procedure_type'], 'specialist' => $k['specialist'],

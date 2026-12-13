@@ -60,6 +60,17 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.24 — Product line count, cabinet overview, prices, scanner guides.**
+  Tasks: per cabinet a "Product line" count — choose products (e.g. all
+  Armada's) and only those are compared, completely (unscanned lots become
+  missing); the rest of the cabinet is left alone. Locations: per location
+  "No cabinet location yet" lists products with stock or min/max but no
+  cabinet. Patient orders and requests show the price per item, the total
+  and which items still lack a price. Scanner setup: choose cordless
+  (DS2278 with cradle) or wired (DS2208), each with its own verified pages,
+  plus a "Useful settings" table (volume, Enter after scan, reset, Write to
+  Custom Defaults, beeps) from the quick start guide; manuals and quick
+  start guides are fetched or uploaded per installation (not in git).
 - **v1.1.23 — AI (241) and Micro Stent XL lots.** (241), the
   manufacturer's REF number, is a cut-off point like (240) and fills the
   catalogue number (also in the bracket notation; (240) wins when both are

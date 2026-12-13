@@ -183,7 +183,7 @@ function tellingLotSleutel(string $ean, ?string $lot, ?string $vervaldatumSql): 
  * wat er niet op die plank ligt als tekort geboekt wordt. Een product dat
  * helemaal op is, wordt zo niet gevonden -- daarvoor is Hertellen.
  */
-function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = [], string $opmerkingBron = 'Kastcontrole', ?array $aanvulEans = null, bool $alleenGescand = false): array {
+function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerNaam, array $omschrijvingen = [], ?string $kastlocatie = null, array $lotInvoer = [], string $opmerkingBron = 'Kastcontrole', ?array $aanvulEans = null, bool $alleenGescand = false, ?array $productlijn = null): array {
     if (!in_array($locatie, actieveLocatieNamen(), true)) {
         throw new RuntimeException('Onbekende of inactieve locatie');
     }
@@ -203,6 +203,22 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     // artikel, dat dan ook meteen in DEZE telling meetelt.
     $aangemaakt = maakArtikelenVoorOnbekendeRegels($split['onbekend'], $omschrijvingen, $gebruikerNaam);
     $split['bekend'] = array_merge($split['bekend'], $aangemaakt['nieuwBekend']);
+
+    // v1.1.24, productlijn tellen: alleen de gekozen producten (set ean =>
+    // true) worden vergeleken, en die wel helemaal -- ook een lot dat niet
+    // gescand is, wordt tekort. Wat er verder gescand wordt, blijft
+    // ongemoeid en komt terug in 'buitenSelectie'.
+    $buitenSelectie = [];
+    if ($productlijn !== null) {
+        $binnen = [];
+        foreach ($split['bekend'] as $item) {
+            $ean = (string) $item['artikel']['ean'];
+            if (isset($productlijn[$ean])) { $binnen[] = $item; continue; }
+            $buitenSelectie[$ean] ??= ['ean' => $ean, 'naam' => $item['artikel']['naam'] ?? $ean, 'aantal' => 0];
+            $buitenSelectie[$ean]['aantal'] += (int) ($item['artikel']['hoeveelheid'] ?? 1);
+        }
+        $split['bekend'] = $binnen;
+    }
 
     // V2 stap 1c (besloten 6 december 2026): bij het tellen van een kast
     // telt alles mee wat er ligt. Een product dat hier (nog) geen plek had,
@@ -340,6 +356,11 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
         $systeemPerLot = array_filter($systeemPerLot, fn($s) => isset($geteld[$s['ean']]) || isset($geteld[(string) $s['ean']]));
     }
 
+    if ($productlijn !== null) {
+        $systeem = array_filter($systeem, fn($ean) => isset($productlijn[(string) $ean]), ARRAY_FILTER_USE_KEY);
+        $systeemPerLot = array_filter($systeemPerLot, fn($s) => isset($productlijn[(string) $s['ean']]));
+    }
+
     // Aanvullen (zie $aanvulEans in de docblock): bestaande voorraad van
     // producten die al in deze kast stonden telt als al geteld.
     $bijgescand = $geteld;
@@ -439,8 +460,8 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     // een kast-telling is per definitie maar een deel van de locatie, dus
     // mag de periodieke Kastcontrole-taak (includes/taken.php) daardoor
     // niet verdwijnen.
-    if ($alleenGescand) {
-        // Een plank is geen hele kast: de kast blijft "niet geteld".
+    if ($alleenGescand || $productlijn !== null) {
+        // Een plank of productlijn is geen hele kast: de kast blijft "niet geteld".
     } elseif ($kastlocatie === null) {
         zetLaatstGeteld($locatie, $tijdstempel);
     } else {
@@ -460,11 +481,12 @@ function verwerkTelling(string $locatie, string $gs1RawBlock, string $gebruikerN
     // Bij aanvullen alleen wat in deze ronde bijgescand is.
     $gecontroleerd = $aanvulEans !== null ? array_filter($regels, fn($r) => ($r['bijgescand'] ?? 0) > 0) : $regels;
     logControle(array_map(fn($r) => $r['ean'], $gecontroleerd), $locatie, $gebruikerNaam,
-        $alleenGescand ? 'plank' : strtolower($opmerkingBron), $tijdstempel);
+        $alleenGescand ? 'plank' : ($productlijn !== null ? 'productlijn' : strtolower($opmerkingBron)), $tijdstempel);
 
     return [
         'success' => true, 'verwerkt' => $verwerkt, 'fouten' => $fouten, 'regels' => $regels, 'alleenGescand' => $alleenGescand,
         'kastlocatie' => $kastlocatie, 'verkeerdeKast' => $verkeerdeKast, 'verplaatst' => $verplaatst,
         'logistiekBeheerd' => array_values($logistiekBeheerd),
+        'buitenSelectie' => array_values($buitenSelectie),
     ];
 }
