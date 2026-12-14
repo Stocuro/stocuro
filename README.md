@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.29 — Consumption never taken from another room or cart.** When
+  an Automatic product is consumed in a room where Stocuro has none in
+  stock, it is now only written off from Storage (its own stock there, or
+  the storage Logistics manages), never from another room or cart. A
+  scanned lot/serial number of a Manual or One-off product (implants) is
+  still followed to the one place where it lies. A correction in the
+  storage Logistics manages is no longer labelled a counting error.
 - **v1.1.28 — Replacement for a product that is not deliverable.** When a
   product is set to "Not deliverable" with a replacement product, its
   min/max and cabinet stay in place and are replenished with the

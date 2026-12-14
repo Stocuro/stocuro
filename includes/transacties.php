@@ -676,6 +676,17 @@ function alVerbruikteLotten(array $items): array {
     return $uit;
 }
 
+/** Besteltype van een artikel (v1.1.29), voor de afboekregel bij Verbruik. */
+function verbruikBesteltype(string $ean): string {
+    static $cache = [];
+    if (!array_key_exists($ean, $cache)) {
+        $st = db()->prepare('SELECT besteltype FROM artikelen WHERE ean = :e');
+        $st->execute([':e' => $ean]);
+        $cache[$ean] = (string) $st->fetchColumn();
+    }
+    return $cache[$ean];
+}
+
 function voorkomNegatieveVoorraad(string $ean, string $locatie, ?string $lot, ?string $vervaldatumSql, string $artikelNaam, ?float $prijsOpMoment, ?string $gebruikerNaam = null): void {
     $huidig = huidigeVoorraadVoorLot($ean, $locatie, $lot);
     if ($huidig >= 0) return;
@@ -684,6 +695,11 @@ function voorkomNegatieveVoorraad(string $ean, string $locatie, ?string $lot, ?s
     $wat = $lot !== null ? "van lot $lot van dit product" : "van dit product";
     $opmerking = "Automatische correctie: deze boeking zou de voorraad $wat op $locatie op $huidig hebben gebracht, wat niet kan. "
         . "Voorraad teruggezet naar 0 -- wijst op een telfout, controleer de kastvoorraad op deze locatie.";
+    // v1.1.29: het magazijn dat Logistiek beheert telt Stocuro niet; verbruik
+    // daaruit is geen telfout.
+    if (magazijnOnbeperktOp($ean, $locatie)) {
+        $opmerking = "Verbruik uit $locatie, dat Logistiek beheert: Stocuro telt die voorraad niet, dus teruggezet naar 0 (geen telfout).";
+    }
     insertTransactieRegel(
         date('Y-m-d H:i:s'), $ean, $lot, $vervaldatumSql, $locatie, 'Correctie: negatieve voorraad', $tekort,
         $prijsOpMoment, null, null, $opmerking, null, $artikelNaam, $gebruikerNaam
@@ -1007,11 +1023,22 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     // of in meerdere andere ruimtes, dan blijft het gewoon de gescande
     // ruimte: bij nul is er sowieso iets mis (nergens voorraad) en bij
     // meerdere zou gokken een verkeerde ruimte kunnen leegboeken.
+    // v1.1.29: een Automatisch-product (gewoon verbruiksmateriaal) wordt
+    // nooit van een andere kamer of kar afgeboekt, alleen van het Magazijn:
+    // daar ligt het op voorraad (ook als Logistiek het beheert en Stocuro die
+    // voorraad niet telt). Gemeld: Illumena Neo was in de Container gebruikt
+    // maar werd van de OK Kar afgeboekt. Een gescand lot/serienummer van een
+    // Handmatig- of Eenmalig-product (implantaten, bijv. op de EVAR Kar)
+    // wordt wel gevolgd naar de plek waar het ligt.
+    $magazijnNaam = locatieNaamVoorSlot('berging');
+    if ($magazijnNaam !== null && !in_array($magazijnNaam, actieveLocatieNamen(), true)) $magazijnNaam = null;
     $omgeleid = [];
     $itemsMetLocatie = [];
     foreach ($split['bekend'] as $item) {
         $artikel = $item['artikel'];
         $effectieveLocatie = $locatie;
+        $besteltype = verbruikBesteltype((string) $artikel['ean']);
+        $automatisch = str_contains($besteltype, 'Automatisch');
         // v1.1.21: eerst op lot. Een gescand lot (bij implantaten vaak een
         // serienummer) dat hier niet ligt maar op precies één andere plek
         // wél, komt van die plek -- ook als het product verder op meer
@@ -1021,7 +1048,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         $scanLot = trim((string) ($item['parsed']['lot'] ?? ''));
         if ($transactieType === 'Verbruik' && $scanLot !== '' && huidigeVoorraadVoorLot($artikel['ean'], $locatie, $scanLot) <= 0) {
             $lotElders = array_keys(array_filter(huidigeVoorraadPerLocatie($artikel['ean'], $scanLot), fn($n, $loc) => $n > 0 && $loc !== $locatie, ARRAY_FILTER_USE_BOTH));
-            if (count($lotElders) === 1) {
+            if (count($lotElders) === 1 && (!$automatisch || $lotElders[0] === $magazijnNaam)) {
                 $effectieveLocatie = $lotElders[0];
                 $omgeleid[] = ['ean' => $artikel['ean'], 'naam' => $artikel['naam'], 'van' => $locatie, 'naar' => $effectieveLocatie];
                 $itemsMetLocatie[] = $item + ['effectieveLocatie' => $effectieveLocatie];
@@ -1031,7 +1058,15 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         if ($transactieType === 'Verbruik') {
             $perLocatie = huidigeVoorraadPerLocatie($artikel['ean']);
             $huidigHier = scanLocatieVoorraad($artikel['ean'], $locatie, $perLocatie);
-            if ($huidigHier <= 0) {
+            if ($huidigHier <= 0 && $automatisch) {
+                // Alleen het Magazijn: als daar eigen voorraad ligt of als
+                // Logistiek het beheert. Anders blijft het de gescande plek.
+                if ($magazijnNaam !== null && $magazijnNaam !== $locatie
+                    && (($perLocatie[$magazijnNaam] ?? 0) > 0 || magazijnOnbeperkt((string) $artikel['ean'], $besteltype))) {
+                    $effectieveLocatie = $magazijnNaam;
+                    $omgeleid[] = ['ean' => $artikel['ean'], 'naam' => $artikel['naam'], 'van' => $locatie, 'naar' => $effectieveLocatie];
+                }
+            } elseif ($huidigHier <= 0) {
                 $andereMetVoorraad = [];
                 foreach ($perLocatie as $loc => $aantal) {
                     if ($loc !== $locatie && $aantal > 0) $andereMetVoorraad[] = $loc;
