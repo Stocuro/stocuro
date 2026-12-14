@@ -226,6 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             logAudit($beheerder['naam'], 'gebruiker_bijgewerkt', 'gebruiker', (string) $id, "rol=$rol, is_beheerder=" . ($isBeheerder ? '1' : '0') . ', actief=' . ($actief ? '1' : '0'));
+            if (!$actief) vergeetApparaten($id); // v1.1.31: geen onthouden apparaten meer
             return ['success' => true];
         });
     } elseif ($actie === 'scanaccount_actief') {
@@ -241,6 +242,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             logAudit($beheerder['naam'], $actief ? 'scanaccount_ingeschakeld' : 'scanaccount_uitgeschakeld', 'gebruiker', (string) $id, null);
             return ['success' => true, 'actief' => $actief];
         });
+    } elseif ($actie === 'tweestap_reset') {
+        // v1.1.31: tweestapsverificatie van een collega resetten (telefoon
+        // kwijt). Bij de volgende keer inloggen stelt die het opnieuw in
+        // (als het verplicht is) of kan het zelf weer aanzetten.
+        apiTry(fn() => tweestapResetDoorBeheerder((int) ($body['id'] ?? 0), $beheerder['naam']));
     } elseif ($actie === 'wachtwoord_resetten') {
         // : een beheerder moet het wachtwoord van een
         // ander account kunnen resetten (bijv. vergeten wachtwoord) --
@@ -265,6 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             logAudit($beheerder['naam'], 'wachtwoord_gereset', 'gebruiker', (string) $id, null);
+            vergeetApparaten($id); // v1.1.31: nieuw wachtwoord = opnieuw een code
             return ['success' => true, 'message' => 'Wachtwoord gereset'];
         });
     } elseif ($actie === 'licentie_koppelen') {
@@ -404,6 +411,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        $tweestap = tweestapPerGebruiker();
+        $tweestapModus = tweestapModus();
         foreach ($rows as &$row) {
             $row['groepen'] = gebruikerGroepIds((int) $row['id']);
             $licentie = controleerLicentieGebruiker((int) $row['id']);
@@ -419,6 +428,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // renderGebruikers() (assets/js/app.js) leest 'm van de eerste
             // rij.
             $row['licentieAnomalieAantal'] = $aantalGeldigeVrij;
+            // v1.1.31: tweestapsverificatie aan/uit, en de instelling (ook per rij).
+            $row['tweestapActief'] = ($tweestap[(int) $row['id']] ?? 0) === 1;
+            $row['tweestapModus'] = $tweestapModus;
         }
         unset($row);
         return $rows;

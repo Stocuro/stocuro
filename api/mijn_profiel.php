@@ -52,6 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // beheerder-reset in api/gebruikers.php) -- alleen dat de
             // actie heeft plaatsgevonden.
             logAudit($user['naam'], 'eigen_wachtwoord_gewijzigd', 'gebruiker', (string) $user['id'], null);
+            vergeetApparaten((int) $user['id']); // v1.1.31: nieuw wachtwoord = opnieuw een code
             return ['success' => true, 'message' => 'Wachtwoord gewijzigd'];
         });
     } else {

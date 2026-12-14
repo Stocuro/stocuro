@@ -60,6 +60,17 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.31 — Two-step verification (optional).** After the password, a
+  6-digit code from an authenticator app (Microsoft Authenticator, Google
+  Authenticator, ...; the open TOTP standard, no link with a provider). Off
+  by default; an administrator chooses in Users: off, optional, required
+  for administrators, or required for everyone. Set up in My profile (QR
+  code or key) or, when required, straight after the password. A device is
+  remembered for 30 days; 8 one-time recovery codes; an administrator can
+  reset someone's two-step verification. A new password or an inactive
+  account forgets the remembered devices. The shared scan account is never
+  asked for a code. QR codes are made by Stocuro itself (no external
+  library). Migration 075. Issue #21.
 - **v1.1.30 — Order numbers instead of patient numbers; scan account can
   be disabled.** A patient-specific order no longer asks for a patient
   number: Stocuro gives each order its own number (PO-2026-0045), which

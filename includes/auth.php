@@ -36,6 +36,7 @@ require_once __DIR__ . '/groepen.php';
 // includes/license.php voor de volledige toelichting.
 require_once __DIR__ . '/license.php';
 require_once __DIR__ . '/scanaccount.php';
+require_once __DIR__ . '/tweestap.php'; // v1.1.31: tweestapsverificatie
 require_once __DIR__ . '/backup.php';
 
 // Losse rol, geen echt account: een bezoeker die niet is ingelogd. Nooit
@@ -279,8 +280,32 @@ function attemptLogin(string $email, string $wachtwoord): array {
         return ['success' => false, 'error' => 'Licentie niet geldig: ' . $licentie['reden'] . ' Neem contact op met je beheerder.'];
     }
 
+    // v1.1.31: tweestapsverificatie. Is er een code nodig, dan is de
+    // gebruiker nog NIET ingelogd: het inlogscherm vraagt de code (of laat
+    // hem eerst instellen), zie includes/tweestap.php.
+    $tweestap = tweestapNaWachtwoord($user);
+    if ($tweestap !== null) return $tweestap;
+
+    return voltooiLogin((int) $user['id']);
+}
+
+/**
+ * Zet de ingelogde gebruiker in de sessie (na wachtwoord en zo nodig de
+ * code van de tweestapsverificatie). Controleert actief en licentie opnieuw.
+ */
+function voltooiLogin(int $id): array {
+    $stmt = db()->prepare('SELECT id, naam, email, rol, is_beheerder, is_scanaccount, actief, taal FROM users WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    $user = $stmt->fetch();
+    if (!$user || !$user['actief']) return ['success' => false, 'error' => 'Onjuiste inloggegevens'];
+    $licentie = controleerLicentieGebruiker($id);
+    if (!$licentie['ok']) {
+        return ['success' => false, 'error' => 'Licentie niet geldig: ' . $licentie['reden'] . ' Neem contact op met je beheerder.'];
+    }
+
     startSessionIfNeeded();
     session_regenerate_id(true);
+    unset($_SESSION['tweestap']);
     $_SESSION['user'] = [
         'id' => (int) $user['id'],
         'naam' => $user['naam'],

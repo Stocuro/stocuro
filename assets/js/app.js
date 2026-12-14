@@ -1114,6 +1114,40 @@ const TRANSLATIONS = {
     scTestHint: 'Three barcodes with a made-up test product code. Scan them into the test field below.',
     scBarcode: 'Barcode {nr}',
     scMaatKlein: 'Small barcodes',
+    tsTitel: 'Two-step verification',
+    tsBeheerUitleg: 'After the password, also a 6-digit code from an authenticator app (Microsoft Authenticator, Google Authenticator, ...). A device is remembered for 30 days after a code. The shared scan account is never asked for a code.',
+    tsModus_uit: 'Off',
+    tsModus_optioneel: 'Optional',
+    tsModus_beheerders: 'Required for administrators',
+    tsModus_iedereen: 'Required for everyone',
+    tsModusUitleg_uit: 'Nobody is asked for a code.',
+    tsModusUitleg_optioneel: 'Everyone can turn it on themselves in My profile.',
+    tsModusUitleg_beheerders: 'Administrators must use it; they set it up the next time they sign in. Others can turn it on themselves.',
+    tsModusUitleg_iedereen: 'Everyone with a personal account must use it and sets it up the next time they sign in.',
+    tsModusBevestig_beheerders: 'Make two-step verification required for administrators? They must set it up with an authenticator app the next time they sign in. Make sure you have a phone with such an app at hand yourself.',
+    tsModusBevestig_iedereen: 'Make two-step verification required for everyone? Everyone must set it up with an authenticator app on their phone the next time they sign in.',
+    tsReset: 'Reset 2FA',
+    tsResetBevestig: 'Reset two-step verification of {naam} (e.g. lost phone)? The app link, recovery codes and remembered devices are removed; {naam} sets it up again at the next sign-in.',
+    tsStaatUit: 'Two-step verification is off. An administrator can turn it on in Users.',
+    tsUitleg: 'Extra security: after your password, Stocuro asks for a code from Microsoft Authenticator (or another authenticator app). A device is remembered for 30 days after a code.',
+    tsVerplichtNogNiet: 'Two-step verification is required for your account. Set it up now, otherwise you must at the next sign-in.',
+    tsInstellen: 'Set up',
+    tsStap1: 'Open Microsoft Authenticator on your phone and tap + → Other account (Google, Facebook, etc.).',
+    tsStap2: 'Scan this QR code.',
+    tsSleutelHandmatig: 'Cannot scan? Choose "Enter code manually" and type this key:',
+    tsStap3: 'Type the 6-digit code the app now shows for Stocuro.',
+    tsBevestig: 'Confirm',
+    tsHerstelUitleg: 'Two-step verification is on. Keep these recovery codes somewhere safe (not on your phone). Each code works once, if you lose your phone.',
+    tsCodesKlaar: 'I have saved them',
+    tsAan: 'On',
+    tsAanSinds: 'since {datum} · {codes} recovery codes left · {apparaten} remembered devices',
+    tsWeinigCodes: 'You are almost out of recovery codes. Create new ones.',
+    tsNieuweCodes: 'New recovery codes',
+    tsVergeet: 'Forget remembered devices',
+    tsVergeetBevestig: 'Forget all remembered devices? Stocuro then asks for a code again on every device.',
+    tsUitzetten: 'Turn off',
+    tsVerplichtHint: 'Two-step verification is required for your account and cannot be turned off.',
+    tsVraagCode: 'Type the 6-digit code from your authenticator app:',
     scMaatGroot: 'Large barcodes',
     scTest1: 'lot with letters, followed by an expiry date and serial number',
     scTest2: 'lot with digits only, followed by an internal code (as with Supera)',
@@ -3047,6 +3081,40 @@ const TRANSLATIONS = {
     scTestHint: 'Drie streepjescodes met een verzonnen testproductcode. Scan ze in het testvak hieronder.',
     scBarcode: 'Barcode {nr}',
     scMaatKlein: 'Kleine barcodes',
+    tsTitel: 'Tweestapsverificatie',
+    tsBeheerUitleg: 'Na het wachtwoord ook een code van 6 cijfers uit een authenticator-app (Microsoft Authenticator, Google Authenticator, ...). Een apparaat wordt na een code 30 dagen onthouden. Het gedeelde scanaccount krijgt nooit een code gevraagd.',
+    tsModus_uit: 'Uit',
+    tsModus_optioneel: 'Optioneel',
+    tsModus_beheerders: 'Verplicht voor beheerders',
+    tsModus_iedereen: 'Verplicht voor iedereen',
+    tsModusUitleg_uit: 'Niemand krijgt een code gevraagd.',
+    tsModusUitleg_optioneel: 'Iedereen kan het zelf aanzetten in Mijn profiel.',
+    tsModusUitleg_beheerders: 'Beheerders moeten het gebruiken; zij stellen het bij de volgende keer inloggen in. Anderen kunnen het zelf aanzetten.',
+    tsModusUitleg_iedereen: 'Iedereen met een eigen account moet het gebruiken en stelt het bij de volgende keer inloggen in.',
+    tsModusBevestig_beheerders: 'Tweestapsverificatie verplicht maken voor beheerders? Bij de volgende keer inloggen moeten zij het instellen met een authenticator-app. Zorg dat je zelf een telefoon met zo\'n app bij de hand hebt.',
+    tsModusBevestig_iedereen: 'Tweestapsverificatie verplicht maken voor iedereen? Bij de volgende keer inloggen moet iedereen het instellen met een authenticator-app op de telefoon.',
+    tsReset: '2FA resetten',
+    tsResetBevestig: 'Tweestapsverificatie van {naam} resetten (bijv. telefoon kwijt)? De app-koppeling, herstelcodes en onthouden apparaten vervallen; bij de volgende keer inloggen stelt {naam} het opnieuw in.',
+    tsStaatUit: 'Tweestapsverificatie staat uit. Een beheerder kan het aanzetten in Gebruikers.',
+    tsUitleg: 'Extra beveiliging: na je wachtwoord vraagt Stocuro een code uit Microsoft Authenticator (of een andere authenticator-app). Een apparaat wordt na een code 30 dagen onthouden.',
+    tsVerplichtNogNiet: 'Tweestapsverificatie is verplicht voor jouw account. Stel het nu in, anders moet het bij de volgende keer inloggen.',
+    tsInstellen: 'Instellen',
+    tsStap1: 'Open Microsoft Authenticator op je telefoon en tik op + → Ander account (Google, Facebook, enz.).',
+    tsStap2: 'Scan deze QR-code.',
+    tsSleutelHandmatig: 'Lukt scannen niet? Kies "Code handmatig invoeren" en typ deze sleutel:',
+    tsStap3: 'Typ de code van 6 cijfers die de app nu bij Stocuro toont.',
+    tsBevestig: 'Bevestigen',
+    tsHerstelUitleg: 'Tweestapsverificatie staat aan. Bewaar deze herstelcodes op een veilige plek (niet op je telefoon). Elke code werkt één keer, als je je telefoon kwijt bent.',
+    tsCodesKlaar: 'Ik heb ze bewaard',
+    tsAan: 'Aan',
+    tsAanSinds: 'sinds {datum} · {codes} herstelcodes over · {apparaten} onthouden apparaten',
+    tsWeinigCodes: 'Je hebt bijna geen herstelcodes meer. Maak nieuwe aan.',
+    tsNieuweCodes: 'Nieuwe herstelcodes',
+    tsVergeet: 'Onthouden apparaten vergeten',
+    tsVergeetBevestig: 'Alle onthouden apparaten vergeten? Daarna vraagt Stocuro op elk apparaat weer een code.',
+    tsUitzetten: 'Uitzetten',
+    tsVerplichtHint: 'Tweestapsverificatie is verplicht voor jouw account en kan niet uit.',
+    tsVraagCode: 'Typ de code van 6 cijfers uit je authenticator-app:',
     scMaatGroot: 'Grote barcodes',
     scTest1: 'lot met letters, daarna nog een vervaldatum en serienummer',
     scTest2: 'lot met alleen cijfers, daarna een interne code (zoals bij Supera)',
@@ -16893,6 +16961,9 @@ function renderProfiel(data) {
     html += '<p class="form-hint">' + t('profLicentieBlokkadeHint') + '</p>';
   }
 
+  // v1.1.31: tweestapsverificatie (niet voor het scanaccount).
+  if (!(window.CURRENT_USER && window.CURRENT_USER.is_scanaccount == 1)) html += '<div id="profTweestap"></div>';
+
   html += '<div class="section-title">' + t('profWachtwoordTitle') + '</div>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
   html += '<div class="form-group"><label>' + t('profHuidigWachtwoord') + '</label><input type="password" id="profHuidigWachtwoord"></div>';
@@ -16901,6 +16972,7 @@ function renderProfiel(data) {
 
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
+  laadProfielTweestap();
 
   document.getElementById('profWachtwoordSubmit').addEventListener('click', function () {
     const btn = this;
@@ -16923,6 +16995,89 @@ function renderProfiel(data) {
       errorEl.style.display = 'block';
     });
   });
+}
+
+/**
+ * v1.1.31: tweestapsverificatie in Mijn profiel: instellen (QR-code en
+ * sleutel, eerste code, herstelcodes), nieuwe herstelcodes, onthouden
+ * apparaten vergeten en (als het niet verplicht is) uitzetten.
+ */
+function laadProfielTweestap() {
+  const vak = document.getElementById('profTweestap');
+  if (!vak) return;
+  fetch('api/tweestap.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (st) {
+    if (!st || st.error || st.scanaccount) { vak.innerHTML = ''; return; }
+    let h = '<div class="section-title">🔐 ' + t('tsTitel') + '</div><div id="tsFout" class="login-error" style="display:none;"></div>';
+    if (st.modus === 'uit' && !st.actief) {
+      vak.innerHTML = h + '<p class="form-hint">' + escapeHtml(t('tsStaatUit')) + '</p>';
+      return;
+    }
+    if (st.actief) {
+      h += '<p><span class="badge badge-ok">' + escapeHtml(t('tsAan')) + '</span> '
+        + escapeHtml(tf('tsAanSinds', { datum: String(st.ingesteldOp || '').substring(0, 10).split('-').reverse().join('-'), codes: st.herstelcodes, apparaten: st.apparaten })) + '</p>'
+        + (st.herstelcodes <= 2 ? '<p class="form-hint"><strong>' + escapeHtml(t('tsWeinigCodes')) + '</strong></p>' : '')
+        + '<div class="edit-actions"><button type="button" class="action-btn" id="tsNieuweCodes">' + t('tsNieuweCodes') + '</button>'
+        + '<button type="button" class="action-btn" id="tsVergeet">' + t('tsVergeet') + '</button>'
+        + (st.verplicht ? '' : '<button type="button" class="action-btn" id="tsUit">' + t('tsUitzetten') + '</button>') + '</div>'
+        + (st.verplicht ? '<p class="form-hint">' + escapeHtml(t('tsVerplichtHint')) + '</p>' : '')
+        + '<div id="tsCodesVak"></div>';
+    } else {
+      h += '<p class="form-hint">' + escapeHtml(t(st.verplicht ? 'tsVerplichtNogNiet' : 'tsUitleg')) + '</p>'
+        + '<div class="edit-actions"><button type="button" class="edit-save" id="tsStart">' + t('tsInstellen') + '</button></div><div id="tsInstelVak"></div>';
+    }
+    vak.innerHTML = h;
+    const fout = function (err) {
+      const el = document.getElementById('tsFout');
+      el.textContent = (err && err.error) || t('somethingWrong');
+      el.style.display = 'block';
+    };
+    const toonCodes = function (doel, codes) {
+      document.getElementById(doel).innerHTML = '<div class="ts-codes"><p>' + escapeHtml(t('tsHerstelUitleg')) + '</p><pre>' + escapeHtml(codes.join('\n')) + '</pre>'
+        + '<button type="button" class="edit-save" id="tsCodesKlaar">' + t('tsCodesKlaar') + '</button></div>';
+      wire('tsCodesKlaar', laadProfielTweestap);
+    };
+    const vraagCode = function () {
+      const c = window.prompt(t('tsVraagCode'));
+      return c === null ? null : c.trim();
+    };
+    wire('tsStart', function () {
+      apiPost('api/tweestap.php', { actie: 'start' }, function (res) {
+        if (!res || res.success === false) return fout(res);
+        document.getElementById('tsStart').style.display = 'none';
+        document.getElementById('tsInstelVak').innerHTML = '<div class="ts-instel"><ol><li>' + escapeHtml(t('tsStap1')) + '</li><li>' + escapeHtml(t('tsStap2')) + '</li></ol>'
+          + '<div class="ts-qr">' + res.qrSvg + '</div>' // SVG door de server gemaakt
+          + '<p class="form-hint">' + escapeHtml(t('tsSleutelHandmatig')) + '<br><code class="ts-sleutel">' + escapeHtml(res.geheim) + '</code></p>'
+          + '<ol start="3"><li>' + escapeHtml(t('tsStap3')) + '</li></ol>'
+          + '<div class="form-group"><input type="text" id="tsCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="ts-code-invoer"></div>'
+          + '<div class="edit-actions"><button type="button" class="edit-save" id="tsBevestig">' + t('tsBevestig') + '</button></div></div>';
+        document.getElementById('tsCode').focus();
+        wire('tsBevestig', function () {
+          apiPost('api/tweestap.php', { actie: 'bevestig', code: document.getElementById('tsCode').value }, function (r) {
+            if (r && r.success === false) return fout(r);
+            toonCodes('tsInstelVak', r.herstelcodes || []);
+          }, fout);
+        });
+      }, fout);
+    });
+    wire('tsNieuweCodes', function () {
+      const c = vraagCode(); if (c === null) return;
+      apiPost('api/tweestap.php', { actie: 'herstelcodes', code: c }, function (r) {
+        if (r && r.success === false) return fout(r);
+        toonCodes('tsCodesVak', r.herstelcodes || []);
+      }, fout);
+    });
+    wire('tsVergeet', function () {
+      if (!window.confirm(t('tsVergeetBevestig'))) return;
+      apiPost('api/tweestap.php', { actie: 'apparaten_vergeten' }, laadProfielTweestap, fout);
+    });
+    wire('tsUit', function () {
+      const c = vraagCode(); if (c === null) return;
+      apiPost('api/tweestap.php', { actie: 'uitzetten', code: c }, function (r) {
+        if (r && r.success === false) return fout(r);
+        laadProfielTweestap();
+      }, fout);
+    });
+  }).catch(function () { vak.innerHTML = ''; });
 }
 
 function showGebruikers() {
@@ -17053,6 +17208,13 @@ function renderGebruikers(data, legacy, groepen) {
     html += '<div class="login-error" style="display:block;margin-bottom:16px;">'
       + tf('guLicentieAnomalie', { aantal: data[0].licentieAnomalieAantal }) + '</div>';
   }
+  // v1.1.31: tweestapsverificatie aan/uit voor de hele installatie.
+  const tsModus = (Array.isArray(data) && data[0] && data[0].tweestapModus) || 'uit';
+  html += '<div class="edit-section-box ts-beheer"><div class="section-title" style="margin-top:0;">🔐 ' + t('tsTitel') + '</div>'
+    + '<p class="form-hint">' + escapeHtml(t('tsBeheerUitleg')) + '</p>'
+    + '<div class="rt-filters" id="tsModusKeuze">' + ['uit', 'optioneel', 'beheerders', 'iedereen'].map(function (m) {
+      return '<button type="button" class="filter-btn' + (m === tsModus ? ' active' : '') + '" data-modus="' + m + '">' + escapeHtml(t('tsModus_' + m)) + '</button>';
+    }).join('') + '</div><p class="form-hint" id="tsModusUitleg">' + escapeHtml(t('tsModusUitleg_' + tsModus)) + '</p></div>';
 
   const functieOpties = ['specialist', 'laborant', 'bekijker'];
   // Groepenlijst kan leeg zijn (bv. als api/groepen.php om
@@ -17141,6 +17303,7 @@ function renderGebruikers(data, legacy, groepen) {
         // er op dat moment zichtbaar is (het invoerveld tijdens bewerken,
         // anders de tekst zelf), dus opslaan werkt in beide standen.
         + '<span class="gu-naam-tekst gu-card-naam" data-id="' + u.id + '">' + escapeHtml(u.naam) + '</span>'
+        + (u.tweestapActief ? ' <span class="badge badge-ok" title="' + escapeAttr(t('tsTitel')) + '">🔐 2FA</span>' : '')
         + '<input type="text" class="gu-naam-input" data-id="' + u.id + '" value="' + escapeAttr(u.naam) + '" style="display:none;">'
         + '</div>';
       html += '<div class="gu-card-body">';
@@ -17193,6 +17356,7 @@ function renderGebruikers(data, legacy, groepen) {
         // actief/groepen bijwerkt), want dit is een onafhankelijke actie
         // die geen van de kaartvelden nodig heeft.
         + '<button class="action-btn gu-wachtwoord-reset-btn" data-id="' + u.id + '" data-naam="' + escapeAttr(u.naam) + '">' + t('guWachtwoordResetten') + '</button>'
+        + (u.tweestapActief ? '<button class="action-btn gu-tweestap-reset-btn" data-id="' + u.id + '" data-naam="' + escapeAttr(u.naam) + '">' + t('tsReset') + '</button>' : '')
         + '<input type="file" accept="image/*" class="gu-foto-input" data-id="' + u.id + '" style="display:none;">'
         + '<button class="action-btn gu-foto-btn" data-id="' + u.id + '">' + t('fotoUpload') + '</button>'
         + (u.foto ? '<button class="action-btn gu-foto-remove-btn" data-id="' + u.id + '">' + t('fotoRemove') + '</button>' : '')
@@ -17415,6 +17579,26 @@ function renderGebruikers(data, legacy, groepen) {
   // mailafhankelijkheid voor dit soort acties, zie webhook/licentie-mail
   // die dat wel doet maar via een aparte, optionele configuratie) -- de
   // beheerder geeft het zelf door aan de gebruiker.
+  // v1.1.31: tweestapsverificatie: instelling en reset per collega.
+  document.querySelectorAll('#tsModusKeuze .filter-btn').forEach(function (knop) {
+    knop.addEventListener('click', function () {
+      const modus = this.getAttribute('data-modus');
+      if ((modus === 'beheerders' || modus === 'iedereen') && !window.confirm(t('tsModusBevestig_' + modus))) return;
+      apiPost('api/tweestap.php', { actie: 'modus', modus: modus }, function () {
+        document.querySelectorAll('#tsModusKeuze .filter-btn').forEach(function (b) { b.classList.toggle('active', b === knop); });
+        document.getElementById('tsModusUitleg').textContent = t('tsModusUitleg_' + modus);
+      }, function (err) { alert((err && err.error) || t('somethingWrong')); });
+    });
+  });
+  document.querySelectorAll('.gu-tweestap-reset-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!window.confirm(tf('tsResetBevestig', { naam: this.getAttribute('data-naam') }))) return;
+      btn.disabled = true;
+      apiPost('api/gebruikers.php', { actie: 'tweestap_reset', id: this.getAttribute('data-id') }, function () { showGebruikers(); },
+        function (err) { btn.disabled = false; alert((err && err.error) || t('somethingWrong')); });
+    });
+  });
+
   // v1.1.30: gedeeld scanaccount uit- of weer inschakelen.
   document.querySelectorAll('.gu-scanaccount-toggle').forEach(function (btn) {
     btn.addEventListener('click', function () {
