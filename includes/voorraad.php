@@ -357,6 +357,7 @@ function voorraadStatus(): array {
     $locaties = actieveLocatieNamen(); // één keer, niet per artikel (v1.1.12)
     $netto = transactieNettoPerLocatie();
     $orderStatusMap = openOrderStatusMap();
+    $vervangingen = vervangingVoorgangers(); // v1.1.28
 
     $result = [];
     // (string)-cast hier om dezelfde reden als in includes/telling.php en
@@ -377,6 +378,28 @@ function voorraadStatus(): array {
 
             [$min, $max] = artikelMinMax($artikel, $locatie);
             $huidig = $netto[$ean][$locatie] ?? 0;
+            $eigenMin = $min; $eigenMax = $max;
+            $kastlocatie = artikelKastlocatie($artikel, $locatie);
+
+            // v1.1.28: vervangt dit artikel een niet-leverbaar artikel, dan
+            // vult het ook diens plek aan. De voorraad die van het oude
+            // artikel nog ligt telt mee: min/max hier = eigen min/max + wat
+            // het oude artikel nog tekortkomt t.o.v. zijn eigen min/max.
+            // Zo werken bijvullen, bestellen en overloop zonder aanpassing.
+            $vervangtVoor = [];
+            $huidigSamen = $huidig; $minSamen = $min; $maxSamen = $max;
+            foreach ($vervangingen[$ean] ?? [] as $oudEan) {
+                $oud = $artikelen[$oudEan] ?? null;
+                if ($oud === null) continue;
+                [$oMin, $oMax] = artikelMinMax($oud, $locatie);
+                $oHuidig = (int) ($netto[$oudEan][$locatie] ?? 0);
+                if ($oMin === 0 && $oMax === 0) continue;
+                $min += max(0, $oMin - max(0, $oHuidig));
+                $max += max(0, $oMax - max(0, $oHuidig));
+                $huidigSamen += max(0, $oHuidig); $minSamen += $oMin; $maxSamen += $oMax;
+                if ($kastlocatie === '') $kastlocatie = artikelKastlocatie($oud, $locatie);
+                $vervangtVoor[] = ['ean' => (string) $oudEan, 'naam' => $oud['productnaam'], 'huidig' => $oHuidig, 'min' => $oMin, 'max' => $oMax];
+            }
 
             // Skip alleen als min=0 EN max=0 EN huidig=0 (zelfde regel als getOverzichtData)
             if ($min === 0 && $max === 0 && $huidig === 0) continue;
@@ -393,19 +416,9 @@ function voorraadStatus(): array {
             // hij helemaal LEEG (0) was. Voor kamers (par-systeem) IS max het
             // vereiste niveau, dus daar geldt nu: alles onder max is Laag.
             // Berging behoudt zijn eigen, echte min-drempel ongewijzigd.
-            $status = 'OK';
-            if ($huidig === 0) {
-                $status = 'LEEG';
-            } elseif ($min > 0) {
-                // Min ingesteld: Berging (bestelpunt) of een kamer met
-                // een eigen min (migratie 044) -- pas Laag onder de min.
-                if ($huidig < $min) $status = 'LAAG';
-                elseif ($max > 0 && $huidig > $max) $status = 'HOOG';
-            } elseif ($max > 0) {
-                // Kamer (par-systeem): max is het vereiste niveau zelf.
-                if ($huidig < $max) $status = 'LAAG';
-                elseif ($huidig > $max) $status = 'HOOG';
-            }
+            $status = voorraadStatusLabel($huidig, $min, $max);
+            // v1.1.28: met vervanging telt de status voor beide artikelen samen.
+            if ($vervangtVoor) $status = voorraadStatusLabel($huidigSamen, $minSamen, $maxSamen);
 
             $prijs = (float) $artikel['prijs'];
 
@@ -418,7 +431,7 @@ function voorraadStatus(): array {
                 'max' => $max,
                 'voorraadStatus' => $status,
                 'orderStatus' => $orderStatusMap[$ean] ?? '',
-                'kastlocatie' => artikelKastlocatie($artikel, $locatie),
+                'kastlocatie' => $kastlocatie,
                 'besteltype' => $artikel['besteltype'],
                 'prijs' => $prijs,
                 'waarde' => $huidig * $prijs,
@@ -435,10 +448,35 @@ function voorraadStatus(): array {
                 // van een niet-Actief artikel gewoon door, dat verandert hier
                 // niet.
                 'status' => $artikel['status'] ?? 'Actief',
+                // v1.1.28: vervanging. min/max hierboven zijn inclusief het
+                // tekort van de vervangen artikelen; eigenMin/eigenMax zijn
+                // die van dit artikel zelf.
+                'vervangtVoor' => $vervangtVoor,
+                'eigenMin' => $eigenMin,
+                'eigenMax' => $eigenMax,
             ];
         }
     }
     return $result;
+}
+
+/**
+ * Voorraadstatus van één rij (zie voorraadStatus()). Kamers zonder min
+ * (par-systeem): alles onder de max is Laag. Met een min (magazijn of een
+ * kamer met eigen min, migratie 044): pas Laag onder de min.
+ */
+function voorraadStatusLabel(int $huidig, int $min, int $max): string {
+    if ($huidig === 0) return 'LEEG';
+    if ($min > 0) {
+        if ($huidig < $min) return 'LAAG';
+        if ($max > 0 && $huidig > $max) return 'HOOG';
+        return 'OK';
+    }
+    if ($max > 0) {
+        if ($huidig < $max) return 'LAAG';
+        if ($huidig > $max) return 'HOOG';
+    }
+    return 'OK';
 }
 
 /**

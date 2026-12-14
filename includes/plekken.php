@@ -81,6 +81,37 @@ function plekCache(bool $vernieuw = false): array {
  */
 function plekCacheLegen(): void {
     plekCache(true);
+    vervangingVoorgangers(true);
+}
+
+/**
+ * Vervanging (v1.1.28): een artikel dat 'Niet leverbaar' is met een
+ * vervangend artikel houdt zijn plekken (min/max, kast); die worden
+ * aangevuld met het vervangende artikel. Geeft per vervangend (Actief)
+ * artikel de EAN's van de artikelen die het vervangt. Een keten
+ * (A vervangen door B, B ook niet leverbaar en vervangen door C) wordt
+ * gevolgd tot het eerste Actieve artikel: C vult dan A en B aan.
+ * @return array<string, list<string>>  vervanger-EAN => [voorganger-EAN, ...]
+ */
+function vervangingVoorgangers(bool $vernieuw = false): array {
+    static $cache = null;
+    if ($vernieuw) { $cache = null; return []; }
+    if ($cache !== null) return $cache;
+    $cache = [];
+    $perId = [];
+    foreach (db()->query('SELECT id, ean, status, vervangend_artikel_id FROM artikelen') as $r) $perId[(int) $r['id']] = $r;
+    foreach ($perId as $r) {
+        if ($r['status'] !== 'Niet leverbaar' || $r['vervangend_artikel_id'] === null) continue;
+        $volgende = $perId[(int) $r['vervangend_artikel_id']] ?? null;
+        $gezien = [(int) $r['id'] => true];
+        while ($volgende !== null && $volgende['status'] === 'Niet leverbaar' && $volgende['vervangend_artikel_id'] !== null && !isset($gezien[(int) $volgende['id']])) {
+            $gezien[(int) $volgende['id']] = true;
+            $volgende = $perId[(int) $volgende['vervangend_artikel_id']] ?? null;
+        }
+        if ($volgende === null || $volgende['status'] !== 'Actief') continue;
+        $cache[(string) $volgende['ean']][] = (string) $r['ean'];
+    }
+    return $cache;
 }
 
 /** Sleutel van een bekende locatie waar plekken voor bestaan, of null. */
@@ -361,7 +392,15 @@ function plekHernoemKast(string $locatie, string $oud, string $nieuw): int {
 /** Id van de vaste kast van een product op een locatie, of null. */
 function plekVasteKastId(string $ean, string $locatie): ?int {
     $sleutel = plekSleutel($locatie);
-    return $sleutel === null ? null : (plekCache()[$ean][$sleutel]['kastId'] ?? null);
+    if ($sleutel === null) return null;
+    $eigen = plekCache()[$ean][$sleutel]['kastId'] ?? null;
+    if ($eigen !== null || isset(plekCache()[$ean][$sleutel])) return $eigen;
+    // v1.1.28: geen eigen plek hier, maar vervangt het een niet-leverbaar
+    // artikel dat hier wel een kast heeft: dan komt het in die kast.
+    foreach (vervangingVoorgangers()[$ean] ?? [] as $oud) {
+        if (($k = plekCache()[$oud][$sleutel]['kastId'] ?? null) !== null) return $k;
+    }
+    return null;
 }
 
 /**

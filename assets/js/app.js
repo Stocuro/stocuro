@@ -1482,8 +1482,11 @@ const TRANSLATIONS = {
     statusBadgeReturned: 'Returned',
     pdNietLeverbaar: '⚠️ Not deliverable — temporarily unavailable from the supplier.',
     pdNietMeerInGebruik: '⛔ No longer in use.',
-    pdVervangenDoor: 'Replaced by: {naam}',
+    pdVervangenDoor: 'Replaced by: {naam}. The min/max of this product stays in place and is replenished with that product.',
     pdNogGeenVervanger: 'No replacement product set yet.',
+    pdAlternatiefVoor: '🔁 Alternative for:',
+    pdAlternatiefUitleg: 'That product is not deliverable. Its min/max stays in place and is replenished with this product; its remaining stock still counts.',
+    pdVultAanVoor: 'Also replenishes {naam}: stock there {huidig}, min/max {min}/{max}',
     pdStatusWijzigen: 'Change status →',
 
     // Manufacturers (migration 012)
@@ -1548,7 +1551,7 @@ const TRANSLATIONS = {
 
     // Status/vervanger-sectie op het bewerkscherm.
     peStatusTitel: 'Status',
-    peStatusHint: 'Mark this product as temporarily not deliverable (with an optional replacement product) or as permanently no longer in use. Both are excluded from Min/Max Advice, the Shopping List and the Storage Restock List -- existing physical stock and past transactions are unaffected.',
+    peStatusHint: 'Mark this product as temporarily not deliverable (with an optional replacement product) or as permanently no longer in use. Both are excluded from Min/Max Advice, Restock and ordering -- existing physical stock and past transactions are unaffected. With a replacement product, the min/max of this product stays in place and is replenished and ordered with the replacement; the remaining stock of this product still counts.',
     peStatus: 'Status',
     peVervanger: 'Replacement product',
     peVervangerGeen: '(no replacement set)',
@@ -3364,8 +3367,11 @@ const TRANSLATIONS = {
     statusBadgeReturned: 'Retourneren',
     pdNietLeverbaar: '⚠️ Niet leverbaar — tijdelijk niet te bestellen bij de leverancier.',
     pdNietMeerInGebruik: '⛔ Niet meer in gebruik.',
-    pdVervangenDoor: 'Vervangen door: {naam}',
+    pdVervangenDoor: 'Vervangen door: {naam}. De min/max van dit artikel blijft staan en wordt met dat artikel aangevuld.',
     pdNogGeenVervanger: 'Nog geen vervangend artikel ingesteld.',
+    pdAlternatiefVoor: '🔁 Alternatief voor:',
+    pdAlternatiefUitleg: 'Dat artikel is niet leverbaar. Zijn min/max blijft staan en wordt aangevuld met dit artikel; wat er nog van ligt telt mee.',
+    pdVultAanVoor: 'Vult ook aan voor {naam}: daar {huidig} op voorraad, min/max {min}/{max}',
     pdStatusWijzigen: 'Status wijzigen →',
 
     // Producenten
@@ -3424,7 +3430,7 @@ const TRANSLATIONS = {
     peEanChangeSuccess: 'EAN gewijzigd naar {ean}.',
 
     peStatusTitel: 'Status',
-    peStatusHint: 'Markeer dit artikel als tijdelijk niet leverbaar (met optioneel een vervangend artikel) of als blijvend niet meer in gebruik. Beide worden overgeslagen bij Min/Max Advies, de Boodschappenlijst en de Berging-bestellijst -- bestaande fysieke voorraad en eerdere transacties blijven ongewijzigd.',
+    peStatusHint: 'Markeer dit artikel als tijdelijk niet leverbaar (met optioneel een vervangend artikel) of als blijvend niet meer in gebruik. Beide worden overgeslagen bij Min/Max Advies, Bijvullen en Bestellen -- bestaande fysieke voorraad en eerdere transacties blijven ongewijzigd. Met een vervangend artikel blijft de min/max van dit artikel staan en wordt die met het vervangende artikel bijgevuld en besteld; wat er van dit artikel nog ligt telt mee.',
     peStatus: 'Status',
     peVervanger: 'Vervangend artikel',
     peVervangerGeen: '(geen vervanger ingesteld)',
@@ -6819,6 +6825,16 @@ function renderProductDetail(data) {
     html += '</div>';
   }
 
+  // v1.1.28: dit artikel is het alternatief voor een niet-leverbaar artikel.
+  if (data.vervangtArtikelen && data.vervangtArtikelen.length) {
+    html += '<div class="pd-alternatief"><strong>' + t('pdAlternatiefVoor') + '</strong> '
+      + data.vervangtArtikelen.map(function (v) {
+        return '<a class="product-vervangt-link" data-ean-vervangt="' + escapeAttr(v.ean) + '">' + escapeHtml(v.naam) + '</a>'
+          + ' <span class="muted">(' + escapeHtml(v.status === 'Niet leverbaar' ? t('statusNietLeverbaar') : v.status) + ')</span>';
+      }).join(', ')
+      + '<div class="form-hint" style="margin:4px 0 0">' + t('pdAlternatiefUitleg') + '</div></div>';
+  }
+
   if (data.categorieSpecs && data.categorieSpecs.length > 0) {
     html += '<div class="section-title">' + t('pdSpecs') + '</div><div class="specs-grid">';
     data.categorieSpecs.forEach(spec => {
@@ -6877,6 +6893,12 @@ function renderProductDetail(data) {
           + '<td>' + k.voorraad + '</td><td>' + (k.min || '-') + '</td><td>' + k.max + '</td><td colspan="' + (kolommen - 5) + '"></td></tr>';
       });
     }
+    // v1.1.28: dit artikel vult hier ook de plek van een niet-leverbaar artikel aan.
+    (item.vervangtVoor || []).forEach(function (v) {
+      html += '<tr class="pk-subrij pl-kastrij pd-vervangt-rij"><td><span class="pl-kast-pijl">↳</span></td><td colspan="' + (kolommen - 1) + '">'
+        + tf('pdVultAanVoor', { naam: '<a class="product-vervangt-link" data-ean-vervangt="' + escapeAttr(v.ean) + '">' + escapeHtml(v.naam) + '</a>', huidig: v.huidig, min: v.min || '-', max: v.max })
+        + '</td></tr>';
+    });
     if (magProductBewerken()) {
       html += '<tr class="pk-subrij"><td></td><td colspan="' + (kolommen - 1) + '"><a class="pk-beheer-link" data-locatie="' + escapeAttr(item.locatie) + '">🗄️ ' + t('pkBeheren') + '</a>'
         + '<div class="pk-paneel" data-locatie="' + escapeAttr(item.locatie) + '" style="display:none"></div></td></tr>';
@@ -7119,6 +7141,7 @@ function renderProductDetail(data) {
   if (statusEditLink) statusEditLink.addEventListener('click', function () { showProductEdit(data.ean); });
   const vervangerLink = document.querySelector('.product-vervanger-link');
   if (vervangerLink) vervangerLink.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean-vervanger')); });
+  document.querySelectorAll('.product-vervangt-link').forEach(function (a) { a.addEventListener('click', function () { showProductDetail(this.getAttribute('data-ean-vervangt')); }); });
 
   // Lotnummer/vervaldatum per lot
   // corrigeren vanaf dit overzicht -- zie includes/lot_correcties.php.

@@ -929,11 +929,23 @@ function getProductDetail(string $ean): array {
         }
     }
 
+    // v1.1.28: de andere kant van de vervanging -- welke niet-leverbare
+    // artikelen dit artikel vervangt (direct of via een keten), voor de
+    // melding "Alternatief voor ..." bovenaan de productpagina.
+    $vervangtArtikelen = [];
+    $voorgangers = vervangingVoorgangers()[$eanNorm] ?? [];
+    if ($voorgangers) {
+        $stmt = $pdo->prepare('SELECT ean, productnaam, status FROM artikelen WHERE ean IN (' . implode(',', array_fill(0, count($voorgangers), '?')) . ') ORDER BY productnaam');
+        $stmt->execute($voorgangers);
+        foreach ($stmt->fetchAll() as $v) $vervangtArtikelen[] = ['ean' => $v['ean'], 'naam' => $v['productnaam'], 'status' => $v['status']];
+    }
+
     $result = [
         'ean' => $eanNorm, 'naam' => $artikel['productnaam'],
         'status' => $artikel['status'] ?? 'Actief',
         'vervangendArtikelNaam' => $vervangendArtikelNaam,
         'vervangendArtikelEan' => $vervangendArtikelEan,
+        'vervangtArtikelen' => $vervangtArtikelen,
         // Alleen gezet als dit product ook per doos wordt
         // geleverd, zie ARTIKEL_EDIT_FIELDS hierboven.
         'doosEan' => $artikel['doos_ean'] ?? null,
@@ -985,8 +997,11 @@ function getProductDetail(string $ean): array {
         $result['totaalWaarde'] += $row['waarde'];
         $advies = $minmaxAdviesPerLocatie[$row['locatie']] ?? null;
         $result['voorraad_per_locatie'][] = [
-            'locatie' => $row['locatie'], 'huidig' => $row['huidig'], 'min' => $row['min'],
-            'max' => $row['max'], 'status' => $row['voorraadStatus'],
+            // v1.1.28: bij vervanging de eigen min/max van dit artikel; wat
+            // het voor een niet-leverbaar artikel aanvult staat in vervangtVoor.
+            'locatie' => $row['locatie'], 'huidig' => $row['huidig'], 'min' => $row['eigenMin'] ?? $row['min'],
+            'max' => $row['eigenMax'] ?? $row['max'], 'status' => $row['voorraadStatus'],
+            'vervangtVoor' => $row['vervangtVoor'] ?? [],
             'kastlocatie' => $row['kastlocatie'], 'waarde' => $row['waarde'],
             // V2 stap 1c: de kasten op deze locatie, met eigen voorraad en min/max.
             'kasten' => plekKastenVan((string) $result['ean'], (string) $row['locatie']),

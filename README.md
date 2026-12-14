@@ -60,6 +60,16 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.28 — Replacement for a product that is not deliverable.** When a
+  product is set to "Not deliverable" with a replacement product, its
+  min/max and cabinet stay in place and are replenished with the
+  replacement: restocking, ordering and overflow on receipt use the
+  replacement's own min/max plus what the old product is still short of
+  its min/max (its remaining stock counts). The replacement is booked into
+  the old product's cabinet when it has none of its own there. Chains
+  (A → B → C) are followed to the first active product. The replacement's
+  page shows "Alternative for: …" with a link, and per location what it
+  replenishes.
 - **v1.1.27 — Link a scanned box to an existing product.** When a box
   barcode was scanned before it was known, a temporary product is created.
   "Merge with an existing product" now asks what the barcode is: one item
