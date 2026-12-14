@@ -16,6 +16,12 @@
  *     alleen mee als het doel ze nog niet heeft;
  *   - het bronproduct wordt verwijderd en open meldingen in Onbekende
  *     producten voor die EAN worden afgerond.
+ * Als doos koppelen (v1.1.27): was de gescande barcode niet die van een stuk
+ * maar van een doos van het bestaande product, dan wordt de EAN van de bron de
+ * doos-EAN van het doel (met N stuks per doos) in plaats van een alternatieve
+ * barcode. Elke scan van het tijdelijke product was een hele doos, dus de
+ * boekingen en bestellingen van de bron worden omgerekend naar stuks (x N; de
+ * prijs per stuk / N, zodat de waarde gelijk blijft).
  * Vooraf wordt automatisch een back-up gemaakt; alles gebeurt in één
  * transactie (alles of niets). Zie api/samenvoegen.php.
  */
@@ -51,13 +57,36 @@ function samenvoegArtikel(string $ean): ?array {
     return $st->fetch() ?: null;
 }
 
-/** Wat er bij samenvoegen gebeurt, zonder iets te wijzigen. */
-function samenvoegVoorbeeld(string $bronEan, string $doelEan): array {
+/** Maximaal aantal stuks per doos bij "als doos koppelen" (tikfoutbeveiliging). */
+const SAMENVOEG_MAX_DOOS_STUKS = 10000;
+
+/**
+ * Controles voor "als doos koppelen": geeft een foutmelding of null.
+ * $doosStuks null = gewoon samenvoegen (alternatieve barcode).
+ */
+function samenvoegDoosFout(array $bron, array $doel, ?int $doosStuks): ?string {
+    if ($doosStuks === null) return null;
+    if ($doosStuks < 2 || $doosStuks > SAMENVOEG_MAX_DOOS_STUKS) return 'Vul in hoeveel stuks er in de doos zitten (minimaal 2).';
+    if (isTijdelijkeEan((string) $bron['ean'])) return 'Dit product heeft nog een tijdelijke EAN, geen echte doosbarcode.';
+    $doelDoos = trim((string) ($doel['doos_ean'] ?? ''));
+    if ($doelDoos !== '' && $doelDoos !== (string) $bron['ean']) {
+        return "'{$doel['productnaam']}' heeft al een andere doos-EAN ($doelDoos). Een product kan één doos-EAN hebben; maak die eerst leeg of voeg samen als alternatieve barcode.";
+    }
+    $st = db()->prepare('SELECT productnaam FROM artikelen WHERE doos_ean = :e AND id NOT IN (:b, :d)');
+    $st->execute([':e' => $bron['ean'], ':b' => $bron['id'], ':d' => $doel['id']]);
+    if ($naam = $st->fetchColumn()) return "De EAN {$bron['ean']} is al de doos-EAN van '$naam'.";
+    return null;
+}
+
+/** Wat er bij samenvoegen gebeurt, zonder iets te wijzigen. $doosStuks: zie samenvoegDoosFout(). */
+function samenvoegVoorbeeld(string $bronEan, string $doelEan, ?int $doosStuks = null): array {
     $bron = samenvoegArtikel($bronEan);
     $doel = samenvoegArtikel($doelEan);
     if (!$bron) return ['error' => 'Product niet gevonden: ' . $bronEan];
     if (!$doel) return ['error' => 'Product niet gevonden: ' . $doelEan];
     if ($bron['id'] === $doel['id']) return ['error' => 'Kies een ánder product om mee samen te voegen.'];
+    if ($fout = samenvoegDoosFout($bron, $doel, $doosStuks)) return ['error' => $fout, 'doosFout' => true];
+    $alsDoos = $doosStuks !== null;
     $pdo = db();
 
     $tellingen = [];
@@ -72,7 +101,7 @@ function samenvoegVoorbeeld(string $bronEan, string $doelEan): array {
     $voorraad = [];
     foreach (voorraadStatus() as $r) {
         if ((string) $r['ean'] === (string) $bron['ean'] && (int) $r['huidig'] !== 0) {
-            $voorraad[] = ['locatie' => $r['locatie'], 'huidig' => (int) $r['huidig']];
+            $voorraad[] = ['locatie' => $r['locatie'], 'huidig' => (int) $r['huidig'] * ($doosStuks ?? 1)];
         }
     }
 
@@ -88,6 +117,8 @@ function samenvoegVoorbeeld(string $bronEan, string $doelEan): array {
         $b = trim((string) ($bron[$v] ?? ''));
         if ($b === '') continue;
         $d = trim((string) ($doel[$v] ?? ''));
+        // Als doos: de doos-EAN van het doel wordt de EAN van de bron zelf.
+        if ($alsDoos && $v === 'doos_ean') { $velden[] = ['veld' => $v, 'waarde' => $b, 'actie' => 'vervalt', 'doelWaarde' => (string) $bron['ean']]; continue; }
         $velden[] = ['veld' => $v, 'waarde' => $b, 'actie' => $d === '' ? 'mee' : ($d === $b ? 'gelijk' : 'vervalt'), 'doelWaarde' => $d];
     }
     if (!empty($bron['foto_data'])) {
@@ -98,9 +129,30 @@ function samenvoegVoorbeeld(string $bronEan, string $doelEan): array {
     if ((string) ($bron['categorie'] ?? '') !== '' && (string) ($doel['categorie'] ?? '') !== '' && $bron['categorie'] !== $doel['categorie']) {
         $waarschuwingen[] = "Andere categorie: '{$bron['categorie']}' tegenover '{$doel['categorie']}'. Weet je zeker dat het hetzelfde product is?";
     }
-    if ((int) ($bron['eenheden_per_doos'] ?? 1) > 1 && trim((string) $bron['doos_ean']) === '') {
+    if (!$alsDoos && (int) ($bron['eenheden_per_doos'] ?? 1) > 1 && trim((string) $bron['doos_ean']) === '') {
         $waarschuwingen[] = 'Het product dat verdwijnt heeft meer stuks per verpakking ingesteld; een alternatieve barcode telt altijd als 1 stuk.';
     }
+    $doos = null;
+    if ($alsDoos) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM transactielog WHERE ean = :e');
+        $st->execute([':e' => $bron['ean']]);
+        $dozen = array_sum(array_column($voorraad, 'huidig')) / $doosStuks; // $voorraad is al in stuks
+        $doos = ['stuks' => $doosStuks, 'boekingen' => (int) $st->fetchColumn(), 'voorraadDozen' => (int) $dozen, 'voorraadStuks' => (int) $dozen * $doosStuks,
+            'oudeStuksPerDoos' => (int) ($doel['eenheden_per_doos'] ?? 0)];
+        $oud = (int) ($doel['eenheden_per_doos'] ?? 0);
+        if ($oud > 1 && $oud !== $doosStuks) {
+            $waarschuwingen[] = "Bij '{$doel['productnaam']}' stond $oud stuks per doos; dat wordt $doosStuks.";
+        }
+        $le = (int) ($doel['logistiek_eenheden'] ?? 0);
+        if ($le > 1 && $le !== $doosStuks) {
+            $waarschuwingen[] = "De interne logistiekcode van '{$doel['productnaam']}' staat voor $le stuks, de doos voor $doosStuks. Klopt dat?";
+        }
+        foreach ($tellingen as $tt) {
+            if ($tt['tabel'] === 'artikel_alternatieve_codes') $waarschuwingen[] = 'De alternatieve barcodes van het product dat verdwijnt tellen na het samenvoegen als 1 stuk, niet als doos.';
+            if ($tt['tabel'] === 'eenmalige_bestelling_items' || $tt['tabel'] === 'eenmalige_bestellingen') $waarschuwingen[] = 'Er zijn patiëntgebonden bestellingen met dit product; die worden niet omgerekend naar stuks. Kijk ze na.';
+        }
+    }
+
     $st = $pdo->prepare('SELECT COUNT(*) FROM artikelen WHERE vervangend_artikel_id = :id');
     $st->execute([':id' => $bron['id']]);
     $vervangt = (int) $st->fetchColumn();
@@ -112,7 +164,11 @@ function samenvoegVoorbeeld(string $bronEan, string $doelEan): array {
         'vervangtVerwijzingen' => $vervangt, 'waarschuwingen' => $waarschuwingen,
         // v1.1.21: doel heeft nog een tijdelijke EAN (product op catalogusnummer):
         // dan neemt het de echte barcode van de bron over i.p.v. een alternatieve.
-        'neemtBarcodeOver' => samenvoegNeemtBarcodeOver($bron, $doel),
+        'neemtBarcodeOver' => !$alsDoos && samenvoegNeemtBarcodeOver($bron, $doel),
+        // v1.1.27: als doos koppelen (null = gewoon samenvoegen).
+        'alsDoos' => $doos,
+        'doelDoosEan' => (string) ($doel['doos_ean'] ?? ''),
+        'doelStuksPerDoos' => (int) ($doel['eenheden_per_doos'] ?? 0),
     ];
 }
 
@@ -151,9 +207,10 @@ function samenvoegPlekPlan(string $bronEan, string $doelEan): array {
     return $plan;
 }
 
-/** Voert het samenvoegen uit (met back-up vooraf, in één transactie). */
-function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaam): array {
-    $voorbeeld = samenvoegVoorbeeld($bronEan, $doelEan);
+/** Voert het samenvoegen uit (met back-up vooraf, in één transactie). $doosStuks: zie samenvoegDoosFout(). */
+function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaam, ?int $doosStuks = null): array {
+    $voorbeeld = samenvoegVoorbeeld($bronEan, $doelEan, $doosStuks);
+    $alsDoos = $doosStuks !== null;
     if (isset($voorbeeld['error'])) return ['success' => false, 'error' => $voorbeeld['error']];
     $bron = samenvoegArtikel($bronEan);
     $doel = samenvoegArtikel($doelEan);
@@ -181,7 +238,15 @@ function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaa
                 $pdo->prepare('DELETE FROM product_plek WHERE id = :id')->execute([':id' => $p['id']]);
             }
         }
-        // 2. Alle andere verwijzingen.
+        // 2. Als doos: elke boeking/bestelling van de bron was een hele doos.
+        //    Omrekenen naar stuks vóórdat ze naar het doel gaan.
+        if ($alsDoos) {
+            $pdo->prepare('UPDATE transactielog SET hoeveelheid = hoeveelheid * :n, prijs_op_moment = ROUND(prijs_op_moment / :n2, 2) WHERE ean = :b')
+                ->execute([':n' => $doosStuks, ':n2' => $doosStuks, ':b' => $bron['ean']]);
+            $pdo->prepare('UPDATE orders SET hoeveelheid_besteld = hoeveelheid_besteld * :n, hoeveelheid_ontvangen = hoeveelheid_ontvangen * :n2 WHERE ean = :b')
+                ->execute([':n' => $doosStuks, ':n2' => $doosStuks, ':b' => $bron['ean']]);
+        }
+        // Alle andere verwijzingen.
         foreach (array_keys(SAMENVOEG_TABELLEN) as $tabel) {
             $pdo->prepare("UPDATE $tabel SET ean = :d WHERE ean = :b")->execute([':d' => $doel['ean'], ':b' => $bron['ean']]);
         }
@@ -193,6 +258,7 @@ function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaa
         foreach (SAMENVOEG_VELDEN as $v) {
             if (trim((string) ($bron[$v] ?? '')) !== '' && trim((string) ($doel[$v] ?? '')) === '') $over[$v] = $bron[$v];
         }
+        if ($alsDoos) unset($over['doos_ean']);
         if (isset($over['doos_ean'])) $over['eenheden_per_doos'] = $bron['eenheden_per_doos'];
         if (isset($over['logistiek_code'])) $over['logistiek_eenheden'] = $bron['logistiek_eenheden'];
         if (!empty($bron['foto_data']) && empty($doel['foto_data'])) { $over['foto_data'] = $bron['foto_data']; $over['foto_mime'] = $bron['foto_mime']; }
@@ -207,7 +273,12 @@ function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaa
         //    van de bron de echte barcode van het doel (met alle verwijzingen),
         //    net als bij de eerste scan met het catalogusnummer.
         $pdo->prepare('DELETE FROM artikelen WHERE id = :id')->execute([':id' => $bron['id']]);
-        if ($neemtOver = samenvoegNeemtBarcodeOver($bron, $doel)) {
+        $neemtOver = false;
+        if ($alsDoos) {
+            // v1.1.27: de EAN van de bron is de doos van het doel.
+            $pdo->prepare('UPDATE artikelen SET doos_ean = :e, eenheden_per_doos = :n WHERE id = :id')
+                ->execute([':e' => $bron['ean'], ':n' => $doosStuks, ':id' => $doel['id']]);
+        } elseif ($neemtOver = samenvoegNeemtBarcodeOver($bron, $doel)) {
             $pdo->prepare('UPDATE artikelen SET ean = :n WHERE id = :id')->execute([':n' => $bron['ean'], ':id' => $doel['id']]);
             foreach (ARTIKEL_EAN_CASCADE_TABELLEN as $tabel) {
                 $pdo->prepare("UPDATE $tabel SET ean = :n WHERE ean = :o")->execute([':n' => $bron['ean'], ':o' => $doel['ean']]);
@@ -231,7 +302,8 @@ function voegArtikelSamen(string $bronEan, string $doelEan, string $gebruikerNaa
     $samenvatting = implode(', ', array_map(fn($t) => $t['aantal'] . ' ' . $t['label'], $voorbeeld['tellingen']));
     logAudit($gebruikerNaam, 'artikel_samengevoegd', 'artikel', $doel['ean'],
         "'{$bron['productnaam']}' ({$bron['ean']}) samengevoegd met '{$doel['productnaam']}': " . ($samenvatting ?: 'geen boekingen')
-        . ($neemtOver ? "; tijdelijke EAN $oudeEan vervangen door de echte barcode {$bron['ean']}" : "; EAN {$bron['ean']} is nu alternatieve barcode") . "; back-up vooraf: {$backup['naam']}");
+        . ($alsDoos ? "; EAN {$bron['ean']} is nu de doos-EAN ($doosStuks stuks per doos), boekingen omgerekend naar stuks"
+            : ($neemtOver ? "; tijdelijke EAN $oudeEan vervangen door de echte barcode {$bron['ean']}" : "; EAN {$bron['ean']} is nu alternatieve barcode")) . "; back-up vooraf: {$backup['naam']}");
 
     return ['success' => true, 'doelEan' => $doel['ean'], 'doelNaam' => $doel['productnaam'], 'backup' => $backup['naam']];
 }

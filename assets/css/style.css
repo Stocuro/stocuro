@@ -1064,6 +1064,9 @@ svg.vd-tip path { stroke: #3b4bb0; stroke-linecap: round; fill: none; }
 /* Producten samenvoegen (v1.1.10) */
 .sv-venster { max-width: 620px; max-height: 90vh; overflow-y: auto; }
 .sv-bron { background: #f6f7fb; border-radius: 8px; padding: 0.5rem 0.7rem; font-size: 14px; margin-bottom: 0.8rem; }
+.sv-soort { background: #f6f7fb; border-radius: 8px; padding: 0.6rem 0.8rem; margin-bottom: 0.8rem; }
+.sv-soort label { display: flex; align-items: center; gap: 0.4rem; margin: 0.35rem 0; font-weight: normal; }
+.sv-soort input[type="radio"] { width: auto; margin: 0; }
 .sv-venster input#svZoek { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid #d8dbe6; border-radius: 8px; font-size: 15px; margin: 0.3rem 0 0.5rem; box-sizing: border-box; }
 .sv-resultaten { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
 .sv-hit { display: flex; flex-direction: column; text-align: left; gap: 2px; padding: 0.5rem 0.7rem; border: 1px solid #e6e8f2; border-radius: 8px; background: white; cursor: pointer; }

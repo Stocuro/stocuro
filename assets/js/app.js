@@ -628,6 +628,13 @@ const TRANSLATIONS = {
     svVeldVervalt: 'dropped (existing product already has {doel})',
     svFotoMee: 'Photo moves along', svFotoVervalt: 'Photo dropped (existing product already has a photo)',
     svBackupHint: 'A backup is made automatically first. Merging happens in one go: if anything fails, nothing changes.',
+    svSoortVraag: 'What is barcode {ean}?',
+    svSoortStuk: 'One item (becomes an alternative barcode)',
+    svSoortDoos: 'A box of',
+    svSoortStuks: 'items (becomes the box EAN)',
+    svSoortVulIn: 'Enter how many items are in the box.',
+    svWordtDoos: 'Barcode {ean} becomes the box EAN of "{naam}": one scan = {n} items.',
+    svDoosOmrekenen: 'Every scan was a whole box: {boekingen} bookings are converted to items (× {n}); stock {voor} boxes = {na} items.',
     svAnderProduct: '← Choose another product',
     svUitvoeren: 'Merge',
     svBezig: 'Working…',
@@ -2531,6 +2538,13 @@ const TRANSLATIONS = {
     svVeldVervalt: 'vervalt (bestaand product heeft al {doel})',
     svFotoMee: 'Foto gaat mee', svFotoVervalt: 'Foto vervalt (bestaand product heeft al een foto)',
     svBackupHint: 'Vooraf wordt automatisch een back-up gemaakt. Samenvoegen gebeurt in één keer: lukt iets niet, dan verandert er niets.',
+    svSoortVraag: 'Wat is barcode {ean}?',
+    svSoortStuk: 'Eén stuk (wordt een alternatieve barcode)',
+    svSoortDoos: 'Een doos van',
+    svSoortStuks: 'stuks (wordt de doos-EAN)',
+    svSoortVulIn: 'Vul in hoeveel stuks er in de doos zitten.',
+    svWordtDoos: 'Barcode {ean} wordt de doos-EAN van "{naam}": één scan = {n} stuks.',
+    svDoosOmrekenen: 'Elke scan was een hele doos: {boekingen} boekingen worden omgerekend naar stuks (× {n}); voorraad {voor} dozen = {na} stuks.',
     svAnderProduct: '← Ander product kiezen',
     svUitvoeren: 'Samenvoegen',
     svBezig: 'Bezig…',
@@ -12698,44 +12712,90 @@ function openSamenvoegen(bron, naAfloop) {
     document.querySelectorAll('#svResultaten .sv-hit').forEach(function (b) { b.addEventListener('click', function () { kies(this.getAttribute('data-ean')); }); });
   }
   zoek.addEventListener('input', toonResultaten);
+  // v1.1.27: kiezen of de barcode van de bron één stuk is (alternatieve
+  // barcode, zoals voorheen) of een doos van N stuks van het doel (wordt de
+  // doos-EAN; boekingen worden omgerekend naar stuks).
   function kies(doelEan) {
     const vak = document.getElementById('svVoorbeeld');
-    vak.innerHTML = '<p>' + t('loading') + '</p>';
-    fetch('api/samenvoegen.php?bron=' + encodeURIComponent(bron.ean) + '&doel=' + encodeURIComponent(doelEan), { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); }).then(function (v) {
-        if (v.error) { vak.innerHTML = '<div class="login-error" style="display:block">' + escapeHtml(v.error) + '</div>'; return; }
-        const VELD = { doos_ean: t('svVeldDoos'), logistiek_code: t('svVeldLogistiek'), artikelref: t('svVeldArtikelref'), merk: t('colMerk'), producent: t('colManufacturer'), foto_link: t('svVeldFoto'), foto: t('svVeldFoto') };
-        let h = '<div class="sv-plan"><div class="sv-pijl"><div class="sv-kaart weg"><small>' + t('svVerdwijnt') + '</small><b>' + escapeHtml(v.bron.naam) + '</b><code>' + escapeHtml(v.bron.ean) + '</code></div>'
-          + '<span>➜</span><div class="sv-kaart blijft"><small>' + t('svBlijft') + '</small><b>' + escapeHtml(v.doel.naam) + '</b><code>' + escapeHtml(v.doel.ean) + '</code></div></div><ul class="sv-lijst">';
-        h += '<li>🏷️ ' + escapeHtml(tf(v.neemtBarcodeOver ? 'svNeemtOver' : 'svWordtAlt', { ean: v.bron.ean, naam: v.doel.naam })) + '</li>';
-        v.tellingen.forEach(function (tt) { h += '<li>➡️ ' + escapeHtml(tt.aantal + ' ' + tt.label) + ' ' + escapeHtml(t('svGaanMee')) + '</li>'; });
-        if (v.voorraad.length) h += '<li>📦 ' + escapeHtml(t('svVoorraadMee')) + ' ' + escapeHtml(v.voorraad.map(function (x) { return x.locatie + ' ' + x.huidig; }).join(', ')) + '</li>';
-        v.plekken.mee.forEach(function (x) { h += '<li>📍 ' + escapeHtml(t('svPlekMee')) + ' ' + escapeHtml(x) + '</li>'; });
-        v.plekken.vervalt.forEach(function (x) { h += '<li class="let">📍 ' + escapeHtml(t('svPlekVervalt')) + ' ' + escapeHtml(x) + '</li>'; });
-        v.velden.forEach(function (f) {
-          if (f.actie === 'gelijk') return;
-          const uitleg = f.veld === 'foto' ? t(f.actie === 'mee' ? 'svFotoMee' : 'svFotoVervalt')
-            : (VELD[f.veld] || f.veld) + ': ' + f.waarde + ' ' + (f.actie === 'mee' ? t('svVeldMee') : tf('svVeldVervalt', { doel: f.doelWaarde || '' }));
-          h += '<li class="' + (f.actie === 'vervalt' ? 'let' : '') + '">' + (f.actie === 'mee' ? '✅ ' : '⚠️ ') + escapeHtml(uitleg) + '</li>';
-        });
-        v.waarschuwingen.forEach(function (w) { h += '<li class="let">⚠️ ' + escapeHtml(w) + '</li>'; });
-        h += '</ul><p class="form-hint">' + t('svBackupHint') + '</p>'
-          + '<div class="modal-buttons"><button type="button" class="action-btn" id="svTerug">' + t('svAnderProduct') + '</button><button type="button" class="edit-save" id="svUitvoeren">' + t('svUitvoeren') + '</button></div></div>';
-        vak.innerHTML = h;
-        const zoekDelen = [document.getElementById('svResultaten'), zoek, document.getElementById('svZoekLabel')];
-        zoekDelen.forEach(function (el) { el.style.display = 'none'; });
-        document.getElementById('svTerug').addEventListener('click', function () { vak.innerHTML = ''; zoekDelen.forEach(function (el) { el.style.display = ''; }); zoek.focus(); });
-        document.getElementById('svUitvoeren').addEventListener('click', function () {
-          const knop = this;
-          knop.disabled = true; knop.textContent = t('svBezig');
-          apiPost('api/samenvoegen.php', { bron: bron.ean, doel: v.doel.ean }, function (res) {
-            if (!res || res.success === false) { knop.disabled = false; knop.textContent = t('svUitvoeren'); const f = document.getElementById('svFout'); f.textContent = (res && res.error) || t('somethingWrong'); f.style.display = 'block'; return; }
-            sluit();
-            alert(tf('svKlaar', { naam: res.doelNaam }));
-            if (naAfloop) naAfloop(res); else showProductDetail(res.doelEan);
-          }, function (err) { knop.disabled = false; knop.textContent = t('svUitvoeren'); const f = document.getElementById('svFout'); f.textContent = (err && err.error) || t('somethingWrong'); f.style.display = 'block'; });
-        });
+    const zoekDelen = [document.getElementById('svResultaten'), zoek, document.getElementById('svZoekLabel')];
+    zoekDelen.forEach(function (el) { el.style.display = 'none'; });
+    vak.innerHTML = '<div class="sv-soort"><div class="section-title">' + escapeHtml(tf('svSoortVraag', { ean: bron.ean })) + '</div>'
+      + '<label><input type="radio" name="svSoort" value="stuk" checked> ' + t('svSoortStuk') + '</label>'
+      + '<label><input type="radio" name="svSoort" value="doos"> ' + t('svSoortDoos') + ' <input type="number" id="svDoosStuks" min="2" step="1" inputmode="numeric" style="width:5.5em" disabled> ' + t('svSoortStuks') + '</label>'
+      + '</div><div id="svPlan"><p>' + t('loading') + '</p></div>'
+      + '<div class="modal-buttons" id="svTerugRij"><button type="button" class="action-btn" id="svTerug">' + t('svAnderProduct') + '</button></div>';
+    document.getElementById('svFout').style.display = 'none';
+    document.getElementById('svTerug').addEventListener('click', function () { vak.innerHTML = ''; zoekDelen.forEach(function (el) { el.style.display = ''; }); zoek.focus(); });
+    const stuksVeld = document.getElementById('svDoosStuks');
+    let timer = null;
+    function soort() { const r = vak.querySelector('input[name="svSoort"]:checked'); return r ? r.value : 'stuk'; }
+    vak.querySelectorAll('input[name="svSoort"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        stuksVeld.disabled = soort() !== 'doos';
+        if (soort() === 'doos') stuksVeld.focus();
+        laad();
       });
+    });
+    stuksVeld.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(laad, 350); });
+    let eersteKeer = true;
+    let verzoekNr = 0;
+    function laad() {
+      const nr = ++verzoekNr;
+      const plan = document.getElementById('svPlan');
+      let doosStuks = null;
+      if (soort() === 'doos') {
+        doosStuks = parseInt(stuksVeld.value, 10);
+        if (!(doosStuks >= 2)) { plan.innerHTML = '<p class="form-hint">' + t('svSoortVulIn') + '</p>'; return; }
+      }
+      plan.innerHTML = '<p>' + t('loading') + '</p>';
+      const url = 'api/samenvoegen.php?bron=' + encodeURIComponent(bron.ean) + '&doel=' + encodeURIComponent(doelEan) + (doosStuks ? '&doosStuks=' + doosStuks : '');
+      fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (v) {
+        if (nr !== verzoekNr) return; // inmiddels iets anders gekozen of ingetikt
+        if (v.error) { plan.innerHTML = '<div class="login-error" style="display:block">' + escapeHtml(v.error) + '</div>'; return; }
+        // Eerste keer: aantal per doos van het doel alvast invullen.
+        if (eersteKeer) { eersteKeer = false; if (v.doelStuksPerDoos > 1 && !v.doelDoosEan) stuksVeld.value = v.doelStuksPerDoos; }
+        toonPlan(v, doosStuks);
+      }).catch(function () { plan.innerHTML = '<p class="empty">' + t('hwLoadError') + '</p>'; });
+    }
+    function toonPlan(v, doosStuks) {
+      const plan = document.getElementById('svPlan');
+      const VELD = { doos_ean: t('svVeldDoos'), logistiek_code: t('svVeldLogistiek'), artikelref: t('svVeldArtikelref'), merk: t('colMerk'), producent: t('colManufacturer'), foto_link: t('svVeldFoto'), foto: t('svVeldFoto') };
+      let h = '<div class="sv-plan"><div class="sv-pijl"><div class="sv-kaart weg"><small>' + t('svVerdwijnt') + '</small><b>' + escapeHtml(v.bron.naam) + '</b><code>' + escapeHtml(v.bron.ean) + '</code></div>'
+        + '<span>➜</span><div class="sv-kaart blijft"><small>' + t('svBlijft') + '</small><b>' + escapeHtml(v.doel.naam) + '</b><code>' + escapeHtml(v.doel.ean) + '</code></div></div><ul class="sv-lijst">';
+      if (v.alsDoos) {
+        h += '<li>📦 ' + escapeHtml(tf('svWordtDoos', { ean: v.bron.ean, naam: v.doel.naam, n: v.alsDoos.stuks })) + '</li>';
+        if (v.alsDoos.boekingen) h += '<li>🔢 ' + escapeHtml(tf('svDoosOmrekenen', { n: v.alsDoos.stuks, boekingen: v.alsDoos.boekingen, voor: v.alsDoos.voorraadDozen, na: v.alsDoos.voorraadStuks })) + '</li>';
+      } else {
+        h += '<li>🏷️ ' + escapeHtml(tf(v.neemtBarcodeOver ? 'svNeemtOver' : 'svWordtAlt', { ean: v.bron.ean, naam: v.doel.naam })) + '</li>';
+      }
+      v.tellingen.forEach(function (tt) { h += '<li>➡️ ' + escapeHtml(tt.aantal + ' ' + tt.label) + ' ' + escapeHtml(t('svGaanMee')) + '</li>'; });
+      if (v.voorraad.length) h += '<li>📦 ' + escapeHtml(t('svVoorraadMee')) + ' ' + escapeHtml(v.voorraad.map(function (x) { return x.locatie + ' ' + x.huidig; }).join(', ')) + '</li>';
+      v.plekken.mee.forEach(function (x) { h += '<li>📍 ' + escapeHtml(t('svPlekMee')) + ' ' + escapeHtml(x) + '</li>'; });
+      v.plekken.vervalt.forEach(function (x) { h += '<li class="let">📍 ' + escapeHtml(t('svPlekVervalt')) + ' ' + escapeHtml(x) + '</li>'; });
+      v.velden.forEach(function (f) {
+        if (f.actie === 'gelijk') return;
+        const uitleg = f.veld === 'foto' ? t(f.actie === 'mee' ? 'svFotoMee' : 'svFotoVervalt')
+          : (VELD[f.veld] || f.veld) + ': ' + f.waarde + ' ' + (f.actie === 'mee' ? t('svVeldMee') : tf('svVeldVervalt', { doel: f.doelWaarde || '' }));
+        h += '<li class="' + (f.actie === 'vervalt' ? 'let' : '') + '">' + (f.actie === 'mee' ? '✅ ' : '⚠️ ') + escapeHtml(uitleg) + '</li>';
+      });
+      v.waarschuwingen.forEach(function (w) { h += '<li class="let">⚠️ ' + escapeHtml(w) + '</li>'; });
+      h += '</ul><p class="form-hint">' + t('svBackupHint') + '</p>'
+        + '<div class="modal-buttons"><button type="button" class="edit-save" id="svUitvoeren">' + t('svUitvoeren') + '</button></div></div>';
+      plan.innerHTML = h;
+      document.getElementById('svUitvoeren').addEventListener('click', function () {
+        const knop = this;
+        knop.disabled = true; knop.textContent = t('svBezig');
+        const body = { bron: bron.ean, doel: v.doel.ean };
+        if (doosStuks) body.doosStuks = doosStuks;
+        apiPost('api/samenvoegen.php', body, function (res) {
+          if (!res || res.success === false) { knop.disabled = false; knop.textContent = t('svUitvoeren'); const f = document.getElementById('svFout'); f.textContent = (res && res.error) || t('somethingWrong'); f.style.display = 'block'; return; }
+          sluit();
+          alert(tf('svKlaar', { naam: res.doelNaam }));
+          if (naAfloop) naAfloop(res); else showProductDetail(res.doelEan);
+        }, function (err) { knop.disabled = false; knop.textContent = t('svUitvoeren'); const f = document.getElementById('svFout'); f.textContent = (err && err.error) || t('somethingWrong'); f.style.display = 'block'; });
+      });
+    }
+    laad();
   }
 }
 

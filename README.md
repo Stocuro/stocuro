@@ -60,6 +60,14 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.27 — Link a scanned box to an existing product.** When a box
+  barcode was scanned before it was known, a temporary product is created.
+  "Merge with an existing product" now asks what the barcode is: one item
+  (alternative barcode, as before) or a box of N items. As a box, the
+  barcode becomes the box EAN of the existing product (N items per box), and
+  the bookings and orders of the temporary product are converted to items
+  (× N, price per item ÷ N). Refused when the product already has another
+  box EAN or the barcode is another product's box EAN.
 - **v1.1.26 — Put-away list after receiving.** After every receipt a
   put-away list per destination and cabinet: overflow to storage on top in
   orange with a large banner, its own sound (three rising tones) and
