@@ -115,11 +115,16 @@ function addEenmaligeAanvraag(array $data, string $door): array {
         if ($n > 0 && trim((string) ($r['ean'] ?? '')) !== '') $regels[] = [normalizeEAN((string) $r['ean']), min($n, 99)];
     }
     $vrij = trim((string) ($data['artikelomschrijving'] ?? ''));
+    if (behandelingOpUitInvoer($data['behandeling_op'] ?? null) === false) return ['success' => false, 'error' => 'Ongeldige behandeldatum'];
     if (!$regels && $vrij === '') return ['success' => false, 'error' => 'Kies minstens één product of omschrijf wat er besteld moet worden.'];
     $aanvraagId = bin2hex(random_bytes(16));
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        // v1.1.30: één ordernummer voor de hele aanvraag; een meegestuurd
+        // patiëntnummer wordt genegeerd (Stocuro slaat het niet meer op).
+        $data['ordernummer'] = nieuwOrdernummer();
+        unset($data['patientnummer']);
         $samenvatting = [];
         foreach ($regels as [$ean, $n]) {
             $st = $pdo->prepare('SELECT productnaam, artikelref FROM artikelen WHERE ean = ?');
@@ -141,8 +146,8 @@ function addEenmaligeAanvraag(array $data, string $door): array {
         $pdo->rollBack();
         return ['success' => false, 'error' => $e->getMessage()];
     }
-    logAudit($door, 'patientgebonden_aanvraag', 'eenmalige_aanvraag', $aanvraagId, ($data['procedure_type'] ?? '') . ': ' . implode(', ', $samenvatting));
-    return ['success' => true, 'aanvraag_id' => $aanvraagId, 'message' => 'Patiëntgebonden bestelling aangevraagd'];
+    logAudit($door, 'patientgebonden_aanvraag', 'eenmalige_aanvraag', $aanvraagId, $data['ordernummer'] . ' ' . ($data['procedure_type'] ?? '') . ': ' . implode(', ', $samenvatting));
+    return ['success' => true, 'aanvraag_id' => $aanvraagId, 'ordernummer' => $data['ordernummer'], 'message' => 'Patiëntgebonden bestelling aangevraagd'];
 }
 
 /** Ontvangen stuks per regel (bekende gescande items). */
@@ -176,7 +181,8 @@ function getEenmaligeAanvraag(string $aanvraagId): array {
             'artikelBestaat' => (bool) $r['artikel_bestaat']];
     }
     $k = $rijen[0];
-    return ['aanvraag_id' => $aanvraagId, 'patientnummer' => $k['patientnummer'], 'procedure' => $k['procedure_type'], 'specialist' => $k['specialist'],
+    return ['aanvraag_id' => $aanvraagId, 'ordernummer' => $k['ordernummer'] ?? null, 'behandelingOp' => $k['behandeling_op'] ?? null,
+        'patientnummer' => ($k['patientnummer'] ?? '') !== '' ? $k['patientnummer'] : null, 'procedure' => $k['procedure_type'], 'specialist' => $k['specialist'],
         'besteller' => $k['besteller'], 'opmerking' => $k['opmerking'], 'tijdstempel' => $k['tijdstempel'],
         'regels' => $regels, 'aangevraagd' => $totaalNodig, 'ontvangen' => $totaalBinnen, 'compleet' => $totaalBinnen >= $totaalNodig,
         'besteld' => count(array_filter($regels, fn($r) => $r['status'] !== 'Aangevraagd'))];
@@ -312,7 +318,7 @@ function voegCatalogusRegelsToe(int $bestellingId, array $regels, bool $vervang,
             $a = $q->fetch();
             if (!$a) throw new RuntimeException("Product niet gevonden: $ean");
             // Besteller blijft wie de bestelling oorspronkelijk aanvroeg.
-            $r = addEenmaligeBestelling(['patientnummer' => $rij['patientnummer'], 'artikelomschrijving' => $a['productnaam'] . ($a['artikelref'] ? ' (' . $a['artikelref'] . ')' : ''),
+            $r = addEenmaligeBestelling(['ordernummer' => $rij['ordernummer'] ?? '', 'behandeling_op' => $rij['behandeling_op'] ?? null, 'artikelomschrijving' => $a['productnaam'] . ($a['artikelref'] ? ' (' . $a['artikelref'] . ')' : ''),
                 'ean' => $ean, 'hoeveelheid' => $n, 'aantal_aangevraagd' => $n, 'aanvraag_id' => $aanvraagId,
                 'procedure_type' => $procedure !== '' ? $procedure : $rij['procedure_type'], 'specialist' => $rij['specialist'] ?? '',
                 'besteller' => $rij['besteller'], 'opmerking' => $rij['opmerking']], null);
@@ -332,21 +338,22 @@ function voegCatalogusRegelsToe(int $bestellingId, array $regels, bool $vervang,
 
 /**
  * Hele patiëntorder (aanvraag) bewerken (v1.1.10), alles of niets:
- * - gegevens voor alle regels: patiëntnummer, procedure, specialist, besteller, opmerking;
+ * - gegevens voor alle regels: procedure, specialist, besteller, opmerking
+ *   (v1.1.30: het patiëntnummer is niet meer te wijzigen);
  * - per regel: aantal (niet lager dan wat al ontvangen is) of verwijderen (alleen
  *   als er nog niets ontvangen is);
  * - nieuwe producten erbij ('nieuw' => [[ean, aantal]]).
- * $data['patientnummer'] === null: patiëntnummer niet wijzigen (bijv. gemaskeerd).
  */
 function updateEenmaligeAanvraag(string $aanvraagId, array $data, string $door): array {
     $a = getEenmaligeAanvraag($aanvraagId);
     if (isset($a['error'])) return ['success' => false, 'error' => $a['error']];
-    $patient = $data['patientnummer'] === null ? $a['patientnummer'] : trim((string) $data['patientnummer']);
-    if ($patient === '') return ['success' => false, 'error' => 'Patiëntnummer is verplicht'];
     $procedure = trim((string) ($data['procedure_type'] ?? ''));
     $specialist = trim((string) ($data['specialist'] ?? ''));
     $besteller = trim((string) ($data['besteller'] ?? '')) ?: $a['besteller'];
     $opmerking = (string) ($data['opmerking'] ?? '');
+    // v1.1.30: behandeldatum; niet meegestuurd = ongewijzigd.
+    $behandelingOp = array_key_exists('behandeling_op', $data) ? behandelingOpUitInvoer($data['behandeling_op']) : ($a['behandelingOp'] ?? null);
+    if ($behandelingOp === false) return ['success' => false, 'error' => 'Ongeldige behandeldatum'];
     if ($fout = eenmaligeSpecialistFout($specialist, $procedure)) return ['success' => false, 'error' => $fout];
     if ($specialist !== '') {
         $st = db()->prepare("SELECT licentie_geblokkeerd FROM users WHERE naam = ? AND rol IN ('specialist', 'laborant')");
@@ -358,8 +365,8 @@ function updateEenmaligeAanvraag(string $aanvraagId, array $data, string $door):
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('UPDATE eenmalige_bestellingen SET patientnummer = ?, procedure_type = ?, specialist = ?, besteller = ?, opmerking = ? WHERE aanvraag_id = ?')
-            ->execute([$patient, $procedure ?: null, $specialist ?: null, $besteller, $opmerking !== '' ? $opmerking : null, $aanvraagId]);
+        $pdo->prepare('UPDATE eenmalige_bestellingen SET procedure_type = ?, specialist = ?, besteller = ?, opmerking = ?, behandeling_op = ? WHERE aanvraag_id = ?')
+            ->execute([$procedure ?: null, $specialist ?: null, $besteller, $opmerking !== '' ? $opmerking : null, $behandelingOp, $aanvraagId]);
         $log = [];
         foreach ((array) ($data['regels'] ?? []) as $w) {
             $id = (int) ($w['id'] ?? 0);
@@ -389,7 +396,7 @@ function updateEenmaligeAanvraag(string $aanvraagId, array $data, string $door):
             $q->execute([$ean]);
             $art = $q->fetch();
             if (!$art) throw new RuntimeException("Product niet gevonden: $ean");
-            $res = addEenmaligeBestelling(['patientnummer' => $patient, 'artikelomschrijving' => $art['productnaam'] . ($art['artikelref'] ? ' (' . $art['artikelref'] . ')' : ''),
+            $res = addEenmaligeBestelling(['ordernummer' => $a['ordernummer'] ?? '', 'behandeling_op' => $behandelingOp, 'artikelomschrijving' => $art['productnaam'] . ($art['artikelref'] ? ' (' . $art['artikelref'] . ')' : ''),
                 'ean' => $ean, 'hoeveelheid' => min($n, 99), 'aantal_aangevraagd' => min($n, 99), 'aanvraag_id' => $aanvraagId,
                 'procedure_type' => $procedure, 'specialist' => $specialist, 'besteller' => $besteller, 'opmerking' => $opmerking], null);
             if (empty($res['success'])) throw new RuntimeException($res['error'] ?? 'Toevoegen mislukt');

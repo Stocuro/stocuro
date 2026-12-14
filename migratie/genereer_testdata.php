@@ -592,7 +592,7 @@ try {
     testdata_log('Eenmalige bestellingen aanmaken (18, fictief)...');
     $statussen = ['Aangevraagd', 'Besteld', 'Ontvangen', 'Gebruikt'];
     $insEenmalig = $pdo->prepare(
-        'INSERT INTO eenmalige_bestellingen (tijdstempel, patientnummer, artikelomschrijving, ean, hoeveelheid, procedure_type, specialist, besteller, opmerking, status)
+        'INSERT INTO eenmalige_bestellingen (tijdstempel, ordernummer, artikelomschrijving, ean, hoeveelheid, procedure_type, specialist, besteller, opmerking, status)
          VALUES (:tijdstempel, :patient, :omschrijving, :ean, :hoeveelheid, :procedure, :specialist, :besteller, :opmerking, :status)'
     );
     for ($i = 0; $i < 18; $i++) {
@@ -602,7 +602,7 @@ try {
         // Recente aanvragen (laatste 3 weken) staan realistischer nog niet op "Gebruikt".
         $status = $dagOffset < $AANTAL_DAGEN - 21 ? $statussen[array_rand($statussen)] : $statussen[mt_rand(0, 1)];
         $insEenmalig->execute([
-            ':tijdstempel' => $tijd, ':patient' => 'TEST-' . str_pad((string) mt_rand(1, 9999), 5, '0', STR_PAD_LEFT),
+            ':tijdstempel' => $tijd, ':patient' => sprintf('PO-TEST-%04d', $i + 1),
             ':omschrijving' => $a['naam'], ':ean' => $a['ean'], ':hoeveelheid' => mt_rand(1, 2),
             ':procedure' => $PROCEDURE_TYPEN[array_rand($PROCEDURE_TYPEN)], ':specialist' => $specialistNamen[array_rand($specialistNamen)],
             ':besteller' => $gebruikerNamen[array_rand($gebruikerNamen)], ':opmerking' => null, ':status' => $status,

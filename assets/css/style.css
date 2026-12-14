@@ -1270,3 +1270,31 @@ table.ea-stuks td.ea-bijna { color: #b9770e; font-weight: 600; }
 .pd-alternatief { background: #e8f1fb; border: 1px solid #9fc3e8; border-radius: 4px; padding: 12px 16px; margin-bottom: 16px; }
 .pd-alternatief a, .pd-vervangt-rij a { cursor: pointer; text-decoration: underline; }
 .pd-vervangt-rij td { font-size: 13px; color: #555; }
+
+/* v1.1.30: ordernummer i.p.v. patiëntnummer */
+.po-ordernr-nieuw { font-size: 1.15rem; font-weight: 700; margin: 4px 0 6px; }
+.po-ordernr-uitleg { background: #f1f5f9; border-radius: 8px; padding: 8px 12px; }
+.po-oude-pn { border: 1px solid #f59f00; background: #fff9db; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; color: #5c3c00; }
+.po-oude-pn p { margin: 4px 0 8px; }
+
+/* v1.1.30: behandeldatum en geplande procedures op Home */
+.beh-invoer { display: flex; gap: 8px; flex-wrap: wrap; }
+.beh-invoer input[type="date"] { flex: 1 1 160px; }
+.beh-invoer input[type="time"] { flex: 0 1 120px; }
+#homeGepland .home-widget-card { margin-bottom: 16px; }
+.gp-lijst { display: flex; flex-direction: column; gap: 6px; }
+.gp-rij { display: grid; grid-template-columns: 130px 1fr auto; gap: 12px; align-items: center; text-align: left; width: 100%;
+  border: 1px solid #e2e8f0; border-left: 5px solid #94a3b8; border-radius: 8px; background: #fff; padding: 8px 12px; cursor: pointer; font: inherit; color: inherit; }
+.gp-rij:hover { background: #f8fafc; }
+.gp-rij small { display: block; color: #64748b; font-size: 12px; }
+.gp-rij.gp-compleet { border-left-color: #2f9e44; }
+.gp-rij.gp-besteld { border-left-color: #1c7ed6; }
+.gp-rij.gp-aangevraagd { border-left-color: #f59f00; }
+.gp-rij.gp-urgent { border-left-color: #e03131; background: #fff5f5; }
+.gp-stand { font-weight: 600; white-space: nowrap; }
+@media (max-width: 640px) { .gp-rij { grid-template-columns: 1fr; gap: 4px; } }
+
+/* v1.1.30: compacte testbarcodes bij Scanner instellen */
+.sc-barcode { padding: .8rem 0 .3rem; overflow-x: auto; }
+.sc-barcode svg { max-width: none; }
+.sc-leesbaar { font-family: monospace; font-size: 12px; color: #475569; word-break: break-all; }

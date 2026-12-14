@@ -336,14 +336,14 @@ function splitsGemengdeEenmaligeBestelling(int $bestellingId, ?string $door = nu
             return $a ? $a['productnaam'] . ($a['artikelref'] ? ' (' . $a['artikelref'] . ')' : '') : $ean;
         };
         $insert = $pdo->prepare('INSERT INTO eenmalige_bestellingen
-                (aanvraag_id, tijdstempel, patientnummer, artikelomschrijving, ean, hoeveelheid, aantal_aangevraagd, procedure_type, specialist, besteller, opmerking, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                (aanvraag_id, ordernummer, tijdstempel, patientnummer, artikelomschrijving, ean, hoeveelheid, aantal_aangevraagd, procedure_type, specialist, besteller, opmerking, behandeling_op, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $samenvatting = [];
         foreach ($perEan as $ean => $itemIds) {
             if ($ean === $hoofdEan) continue;
             $n = count($itemIds);
-            $insert->execute([$aanvraagId, $rij['tijdstempel'], $rij['patientnummer'], $omschrijving($ean), $ean, $n, $n,
-                $rij['procedure_type'], $rij['specialist'], $rij['besteller'], $rij['opmerking'], $status]);
+            $insert->execute([$aanvraagId, $rij['ordernummer'] ?? null, $rij['tijdstempel'], $rij['patientnummer'], $omschrijving($ean), $ean, $n, $n,
+                $rij['procedure_type'], $rij['specialist'], $rij['besteller'], $rij['opmerking'], $rij['behandeling_op'] ?? null, $status]);
             $nieuwId = (int) $pdo->lastInsertId();
             $pdo->prepare('UPDATE eenmalige_bestelling_items SET eenmalige_bestelling_id = ? WHERE id IN (' . implode(',', array_fill(0, $n, '?')) . ')')
                 ->execute(array_merge([$nieuwId], $itemIds));
@@ -474,13 +474,115 @@ function eenmaligeSpecialistFout(string $specialistNaam, string $procedureNaam):
     return 'Een patiëntgebonden bestelling is voor een specialist. Een laborant kan alleen gekozen worden bij een procedure die daarvoor is opengezet (zoals PICC-lijn).';
 }
 
+/**
+ * Nieuw ordernummer voor een patiëntgebonden bestelling (v1.1.30, migratie
+ * 073), bijv. PO-2026-0045: per jaar oplopend. Stocuro legt geen
+ * patiëntnummer meer vast; dit nummer noteer je in het EPD. De tellerrij
+ * blijft vergrendeld tot de transactie klaar is (LAST_INSERT_ID(expr) is
+ * per verbinding), dus twee orders krijgen nooit hetzelfde nummer.
+ */
+function nieuwOrdernummer(): string {
+    $jaar = (int) date('Y');
+    $pdo = db();
+    $pdo->prepare('INSERT INTO ordernummer_teller (jaar, laatste) VALUES (?, LAST_INSERT_ID(1))
+                   ON DUPLICATE KEY UPDATE laatste = LAST_INSERT_ID(laatste + 1)')->execute([$jaar]);
+    return sprintf('PO-%d-%04d', $jaar, (int) $pdo->query('SELECT LAST_INSERT_ID()')->fetchColumn());
+}
+
+/** Ordernummer van een bestaande aanvraag (alle regels delen het), of null. */
+function ordernummerVanAanvraag(?string $aanvraagId): ?string {
+    if ($aanvraagId === null || $aanvraagId === '') return null;
+    $st = db()->prepare('SELECT ordernummer FROM eenmalige_bestellingen WHERE aanvraag_id = ? AND ordernummer IS NOT NULL LIMIT 1');
+    $st->execute([$aanvraagId]);
+    $nr = $st->fetchColumn();
+    return $nr === false ? null : (string) $nr;
+}
+
+/** Aantal regels waar nog een (oud) patiëntnummer in staat (v1.1.30). */
+function aantalOudePatientnummers(): int {
+    return (int) db()->query("SELECT COUNT(*) FROM eenmalige_bestellingen WHERE patientnummer IS NOT NULL AND patientnummer <> ''")->fetchColumn();
+}
+
+/**
+ * Wist alle oude patiëntnummers (v1.1.30). Alleen voor een beheerder (zie
+ * api/eenmalige_bestelling.php). Het ordernummer blijft, dus de orders zelf
+ * blijven compleet. Let op: oude back-ups bevatten ze nog wel.
+ */
+function wisOudePatientnummers(string $door): array {
+    $n = db()->exec("UPDATE eenmalige_bestellingen SET patientnummer = NULL WHERE patientnummer IS NOT NULL")
+        ?: 0;
+    logAudit($door, 'patientnummers_gewist', 'eenmalige_bestelling', null, "$n regels");
+    return ['success' => true, 'gewist' => (int) $n];
+}
+
+/**
+ * Behandeldatum uit het formulier (v1.1.30, migratie 074): 'Y-m-d',
+ * 'Y-m-d H:i', 'Y-m-dTH:i' of 'Y-m-d H:i:s'. Geeft 'Y-m-d H:i:00' terug,
+ * null voor leeg, of false als het geen geldige datum is. Zonder tijd:
+ * 00:00 (getoond als alleen de datum).
+ */
+function behandelingOpUitInvoer($waarde): string|false|null {
+    $w = trim((string) ($waarde ?? ''));
+    if ($w === '') return null;
+    if (!preg_match('/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2})?)?$/', $w, $m)) return false;
+    [$j, $mnd, $d] = array_map('intval', explode('-', $m[1]));
+    if (!checkdate($mnd, $d, $j)) return false;
+    $u = isset($m[2]) ? (int) $m[2] : 0; $min = isset($m[3]) ? (int) $m[3] : 0;
+    if ($u > 23 || $min > 59) return false;
+    return sprintf('%s %02d:%02d:00', $m[1], $u, $min);
+}
+
+/**
+ * Geplande procedures voor Home (v1.1.30): orders met een behandeldatum
+ * vanaf gisteren t/m $dagen vooruit, die nog niet klaar zijn (niet alles
+ * Gebruikt/Retourneren/Op voorraad). Per order: hoeveel er binnen is van wat
+ * er gevraagd is, en de stand: 'aangevraagd' (nog niet alles besteld),
+ * 'besteld' (onderweg) of 'compleet' (alles binnen). 'urgent' = binnen 2
+ * dagen en nog niet compleet.
+ */
+function getGeplandeProcedures(int $dagen = 30): array {
+    $st = db()->prepare("SELECT e.id, COALESCE(e.aanvraag_id, CONCAT('los-', e.id)) AS sleutel, e.aanvraag_id, e.ordernummer, e.procedure_type, e.specialist,
+                                e.behandeling_op, e.status, COALESCE(e.aantal_aangevraagd, e.hoeveelheid) AS gevraagd,
+                                (SELECT COUNT(*) FROM eenmalige_bestelling_items i WHERE i.eenmalige_bestelling_id = e.id AND i.onbekend = 0) AS binnen
+                         FROM eenmalige_bestellingen e
+                         WHERE e.behandeling_op >= CURDATE() - INTERVAL 1 DAY AND e.behandeling_op < CURDATE() + INTERVAL ? DAY
+                         ORDER BY e.behandeling_op, e.id");
+    $st->execute([$dagen + 1]);
+    $orders = [];
+    foreach ($st->fetchAll() as $r) {
+        $k = $r['sleutel'];
+        $orders[$k] ??= ['sleutel' => $k, 'id' => (int) $r['id'], 'aanvraagId' => $r['aanvraag_id'], 'ordernummer' => $r['ordernummer'],
+            'procedure' => $r['procedure_type'], 'specialist' => $r['specialist'], 'behandelingOp' => $r['behandeling_op'],
+            'regels' => 0, 'gevraagd' => 0, 'binnen' => 0, 'aangevraagd' => 0, 'afgerond' => 0];
+        $o = &$orders[$k];
+        $o['regels']++;
+        $o['gevraagd'] += (int) $r['gevraagd'];
+        $o['binnen'] += min((int) $r['binnen'], (int) $r['gevraagd']);
+        if ($r['status'] === 'Aangevraagd') $o['aangevraagd']++;
+        if (in_array($r['status'], ['Gebruikt', 'Retourneren', 'Op voorraad'], true)) $o['afgerond']++;
+        unset($o);
+    }
+    $vandaag = new DateTimeImmutable('today');
+    $uit = [];
+    foreach ($orders as $o) {
+        if ($o['afgerond'] === $o['regels']) continue; // procedure geweest, alles afgehandeld
+        $compleet = $o['binnen'] >= $o['gevraagd'];
+        $o['stand'] = $compleet ? 'compleet' : ($o['aangevraagd'] > 0 ? 'aangevraagd' : 'besteld');
+        $o['dagenTot'] = (int) $vandaag->diff(new DateTimeImmutable(substr((string) $o['behandelingOp'], 0, 10)))->format('%r%a');
+        $o['urgent'] = !$compleet && $o['dagenTot'] <= 2;
+        unset($o['afgerond']);
+        $uit[] = $o;
+    }
+    return $uit;
+}
+
 function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): array {
     $fout = eenmaligeSpecialistFout(trim((string) ($data['specialist'] ?? '')), trim((string) ($data['procedure_type'] ?? '')));
     if ($fout !== null) return ['success' => false, 'error' => $fout];
-    $patientnummer = trim($data['patientnummer'] ?? '');
     $omschrijving = trim($data['artikelomschrijving'] ?? '');
-    if ($patientnummer === '') return ['success' => false, 'error' => 'Patiëntnummer is verplicht'];
     if ($omschrijving === '') return ['success' => false, 'error' => 'Artikelomschrijving is verplicht'];
+    $behandelingOp = behandelingOpUitInvoer($data['behandeling_op'] ?? null);
+    if ($behandelingOp === false) return ['success' => false, 'error' => 'Ongeldige behandeldatum'];
 
     // Licentiecontrole ("Licentiemodel: geen naam-
     // registratie zonder licentie"): een eenmalige bestelling mag niet op
@@ -505,15 +607,20 @@ function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): arr
     // valt dit terug op de handmatig aangevraagde hoeveelheid.
     $hoeveelheid = $gs1['aantal'] !== null ? $gs1['aantal'] : max(1, (int) ($data['hoeveelheid'] ?? 1));
 
+    // v1.1.30: ordernummer i.p.v. patiëntnummer. Een regel die bij een
+    // bestaande aanvraag komt, krijgt het nummer van die aanvraag.
+    $ordernummer = trim((string) ($data['ordernummer'] ?? ''));
+    if ($ordernummer === '') $ordernummer = ordernummerVanAanvraag($data['aanvraag_id'] ?? null) ?? nieuwOrdernummer();
+
     // aanvraag_id/aantal_aangevraagd (v1.1.10): regels van één aanvraag met
     // meerdere producten, zie includes/procedure_catalogus.php.
     db()->prepare(
         'INSERT INTO eenmalige_bestellingen
-            (aanvraag_id, tijdstempel, patientnummer, artikelomschrijving, ean, lot, vervaldatum, hoeveelheid, aantal_aangevraagd, procedure_type, specialist, besteller, opmerking, status)
-         VALUES (:aanvraag, NOW(), :patientnummer, :omschrijving, :ean, :lot, :vervaldatum, :hoeveelheid, :aangevraagd, :procedure, :specialist, :besteller, :opmerking, \'Aangevraagd\')'
+            (aanvraag_id, ordernummer, tijdstempel, artikelomschrijving, ean, lot, vervaldatum, hoeveelheid, aantal_aangevraagd, procedure_type, specialist, besteller, opmerking, behandeling_op, status)
+         VALUES (:aanvraag, :ordernummer, NOW(), :omschrijving, :ean, :lot, :vervaldatum, :hoeveelheid, :aangevraagd, :procedure, :specialist, :besteller, :opmerking, :behandeling, \'Aangevraagd\')'
     )->execute([
         ':aanvraag' => $data['aanvraag_id'] ?? null, ':aangevraagd' => isset($data['aantal_aangevraagd']) ? (int) $data['aantal_aangevraagd'] : null,
-        ':patientnummer' => $patientnummer, ':omschrijving' => $omschrijving,
+        ':ordernummer' => $ordernummer, ':omschrijving' => $omschrijving, ':behandeling' => $behandelingOp,
         ':ean' => $gs1['ean'], ':lot' => $gs1['lot'], ':vervaldatum' => $gs1['vervaldatum'],
         ':hoeveelheid' => $hoeveelheid,
         ':procedure' => $data['procedure_type'] ?? null, ':specialist' => $data['specialist'] ?? null,
@@ -532,10 +639,10 @@ function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): arr
         // Bewust GEEN patientnummer in de audit-details -- dat is een
         // persoonsgegeven (zie ook toelichting bovenin dit bestand), de
         // koppeling ligt al vast in eenmalige_bestellingen zelf.
-        logAudit($gebruikerNaam, 'eenmalige_bestelling_aangemaakt', 'eenmalige_bestelling', $ean, "omschrijving=$omschrijving");
+        logAudit($gebruikerNaam, 'eenmalige_bestelling_aangemaakt', 'eenmalige_bestelling', $ean, "$ordernummer, omschrijving=$omschrijving");
     }
 
-    return ['success' => true, 'message' => 'Patiëntgebonden bestelling aangevraagd'];
+    return ['success' => true, 'ordernummer' => $ordernummer, 'message' => 'Patiëntgebonden bestelling aangevraagd'];
 }
 
 /**
@@ -546,12 +653,14 @@ function addEenmaligeBestelling(array $data, ?string $gebruikerNaam = null): arr
 function eenmaligeBestellingNaarArray(array $r): array {
     return [
         'id' => (int) $r['id'], 'tijdstempel' => $r['tijdstempel'],
-        'patientnummer' => $r['patientnummer'], 'artikelomschrijving' => $r['artikelomschrijving'],
+        'ordernummer' => $r['ordernummer'] ?? null,
+        'patientnummer' => ($r['patientnummer'] ?? '') !== '' ? $r['patientnummer'] : null, 'artikelomschrijving' => $r['artikelomschrijving'],
         'ean' => $r['ean'], 'lot' => $r['lot'], 'vervaldatum' => $r['vervaldatum'],
         'hoeveelheid' => (int) $r['hoeveelheid'],
         'procedure' => $r['procedure_type'], 'specialist' => $r['specialist'],
         'besteller' => $r['besteller'], 'opmerking' => $r['opmerking'], 'status' => $r['status'],
         'aanvraagId' => $r['aanvraag_id'] ?? null,
+        'behandelingOp' => $r['behandeling_op'] ?? null,
     ];
 }
 
@@ -643,10 +752,11 @@ const EENMALIGE_BESTELLING_STATUSSEN = ['Aangevraagd', 'Besteld', 'Ontvangen', '
  * verandert er niets aan de items/vlakke velden.
  */
 function updateEenmaligeBestelling(int $id, array $data, ?string $gebruikerNaam = null): array {
-    $patientnummer = trim($data['patientnummer'] ?? '');
+    // v1.1.30: het patiëntnummer is niet meer te wijzigen (ordernummer i.p.v. patiëntnummer).
     $omschrijving = trim($data['artikelomschrijving'] ?? '');
+    $behandelingOp = behandelingOpUitInvoer($data['behandeling_op'] ?? null);
+    if ($behandelingOp === false) return ['success' => false, 'error' => 'Ongeldige behandeldatum'];
     $status = $data['status'] ?? '';
-    if ($patientnummer === '') return ['success' => false, 'error' => 'Patiëntnummer is verplicht'];
     if ($omschrijving === '') return ['success' => false, 'error' => 'Artikelomschrijving is verplicht'];
     if (!in_array($status, EENMALIGE_BESTELLING_STATUSSEN, true)) {
         return ['success' => false, 'error' => 'Ongeldige status'];
@@ -696,16 +806,22 @@ function updateEenmaligeBestelling(int $id, array $data, ?string $gebruikerNaam 
 
     db()->prepare(
         'UPDATE eenmalige_bestellingen SET
-            patientnummer = :patientnummer, artikelomschrijving = :omschrijving,
+            artikelomschrijving = :omschrijving,
             procedure_type = :procedure, specialist = :specialist,
             besteller = :besteller, opmerking = :opmerking, status = :status
          WHERE id = :id'
     )->execute([
-        ':patientnummer' => $patientnummer, ':omschrijving' => $omschrijving,
+        ':omschrijving' => $omschrijving,
         ':procedure' => $data['procedure_type'] ?? null, ':specialist' => $data['specialist'] ?? null,
         ':besteller' => $data['besteller'] ?? null, ':opmerking' => $data['opmerking'] ?? null,
         ':status' => $status, ':id' => $id,
     ]);
+    // v1.1.30: behandeldatum geldt voor de hele order (alle regels van de aanvraag).
+    if (array_key_exists('behandeling_op', $data)) {
+        db()->prepare('UPDATE eenmalige_bestellingen SET behandeling_op = :b WHERE id = :id
+                         OR (aanvraag_id IS NOT NULL AND aanvraag_id = (SELECT a FROM (SELECT aanvraag_id a FROM eenmalige_bestellingen WHERE id = :id2) x))')
+            ->execute([':b' => $behandelingOp, ':id' => $id, ':id2' => $id]);
+    }
 
     if ($gebruikerNaam !== null) {
         // Zelfde overweging als addEenmaligeBestelling(): bewust GEEN

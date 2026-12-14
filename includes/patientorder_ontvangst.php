@@ -15,7 +15,7 @@ require_once __DIR__ . '/patientorder_retour.php';
 
 /** Orders met nog openstaande regels (aangevraagd/besteld, of nog niet alles binnen). */
 function getPatientordersVoorOntvangst(): array {
-    $rijen = db()->query("SELECT e.id, COALESCE(e.aanvraag_id, CONCAT('los-', e.id)) AS sleutel, e.aanvraag_id, e.patientnummer, e.procedure_type, e.specialist, e.tijdstempel,
+    $rijen = db()->query("SELECT e.id, COALESCE(e.aanvraag_id, CONCAT('los-', e.id)) AS sleutel, e.aanvraag_id, e.ordernummer, e.behandeling_op, e.patientnummer, e.procedure_type, e.specialist, e.tijdstempel,
                                  e.status, e.ean, COALESCE(e.aantal_aangevraagd, e.hoeveelheid) AS gevraagd, COALESCE(a.artikelref, e.artikelomschrijving) AS label,
                                  (SELECT COUNT(*) FROM eenmalige_bestelling_items i WHERE i.eenmalige_bestelling_id = e.id AND i.onbekend = 0) AS binnen
                           FROM eenmalige_bestellingen e LEFT JOIN artikelen a ON a.ean = e.ean
@@ -24,7 +24,7 @@ function getPatientordersVoorOntvangst(): array {
     foreach ($rijen as $r) {
         $open = in_array($r['status'], ['Aangevraagd', 'Besteld'], true) || (int) $r['binnen'] < (int) $r['gevraagd'];
         $k = $r['sleutel'];
-        $orders[$k] ??= ['sleutel' => $k, 'aanvraagId' => $r['aanvraag_id'], 'patientnummer' => $r['patientnummer'], 'procedure' => $r['procedure_type'],
+        $orders[$k] ??= ['sleutel' => $k, 'aanvraagId' => $r['aanvraag_id'], 'ordernummer' => $r['ordernummer'], 'behandelingOp' => $r['behandeling_op'], 'patientnummer' => $r['patientnummer'] ?: null, 'procedure' => $r['procedure_type'],
             'specialist' => $r['specialist'], 'datum' => $r['tijdstempel'], 'regels' => 0, 'openRegels' => 0, 'gevraagd' => 0, 'binnen' => 0, 'inhoud' => []];
         $o = &$orders[$k];
         $o['regels']++;
@@ -53,7 +53,7 @@ function getPatientorderOntvangstDetail(string $sleutel): array {
     $regel = ['id' => (int) $r['id'], 'omschrijving' => $r['productnaam'] ?: $r['artikelomschrijving'], 'ref' => (string) ($r['artikelref'] ?? ''),
         'ean' => $r['ean'], 'tijdelijkeEan' => $r['ean'] !== null && isTijdelijkeEan((string) $r['ean']), 'aangevraagd' => $gevraagd,
         'ontvangen' => $binnen, 'status' => $r['status'], 'compleet' => $binnen >= $gevraagd && $binnen > 0];
-    return ['aanvraag_id' => null, 'sleutel' => $sleutel, 'patientnummer' => $r['patientnummer'], 'procedure' => $r['procedure_type'], 'specialist' => $r['specialist'],
+    return ['aanvraag_id' => null, 'sleutel' => $sleutel, 'ordernummer' => $r['ordernummer'] ?? null, 'patientnummer' => ($r['patientnummer'] ?? '') ?: null, 'procedure' => $r['procedure_type'], 'specialist' => $r['specialist'],
         'besteller' => $r['besteller'], 'opmerking' => $r['opmerking'], 'tijdstempel' => $r['tijdstempel'], 'regels' => [$regel],
         'aangevraagd' => $gevraagd, 'ontvangen' => min($binnen, $gevraagd), 'compleet' => $regel['compleet'], 'besteld' => $r['status'] !== 'Aangevraagd' ? 1 : 0];
 }

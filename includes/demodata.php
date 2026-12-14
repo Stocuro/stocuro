@@ -40,7 +40,7 @@ const DEMODATA_TABELLEN = [
     'scan_log', 'schap_leeg_meldingen', 'schap_leeg', 'product_opmerkingen', 'onbekende_scans',
     'foutlog', 'minmax_advies_genegeerd', 'artikel_alternatieve_codes', 'gs1_correcties',
     'artikelen', 'kasten', 'producent_contacten', 'producenten', 'specialisten',
-    'procedure_catalogus', 'procedure_typen', 'naam_hernoemingen',
+    'procedure_catalogus', 'procedure_typen', 'naam_hernoemingen', 'ordernummer_teller',
 ];
 
 /** Mag er demodata geladen worden? ['mag' => bool, 'vervangen' => bool, 'reden' => string] */
@@ -676,13 +676,14 @@ function genereerDemodata(callable $schrijf, array $opties = [], ?callable $log 
         $dag = $start->modify("+$d days");
         if (!$werkdag($dag) || !demoKans(0.3)) continue;
         $x = demoKies($EENMALIG); $a = $A[$x];
-        $ym = $dag->format('ym'); $volgnr[$ym] = ($volgnr[$ym] ?? 0) + 1;
-        $ordernr = 'IO-' . $ym . '-' . sprintf('%04d', $volgnr[$ym]);
+        // v1.1.30: ordernummer zoals Stocuro het zelf maakt (PO-jaar-volgnummer), geen patiëntnummer.
+        $jr = $dag->format('Y'); $volgnr[$jr] = ($volgnr[$jr] ?? 0) + 1;
+        $ordernr = 'PO-' . $jr . '-' . sprintf('%04d', $volgnr[$jr]);
         $leeftijd = $dagen - $d; $ts = $dt($dag, 540, 960);
         $status = match (true) { $leeftijd < 4 => 'Aangevraagd', $leeftijd < 10 => 'Besteld', $leeftijd < 20 => demoKans(0.5) ? 'Ontvangen' : 'Gebruikt', default => demoKans(0.93) ? 'Gebruikt' : 'Retourneren' };
         $pr = demoKies([$PROC[0], $PROC[1], $PROC[2]]);
         $behandel = $dag->modify('+' . demoTussen(5, 20) . ' days')->format('d-m-Y');
-        $s->rij('eenmalige_bestellingen', ['aanvraag_id' => md5($ordernr), 'tijdstempel' => $ts, 'patientnummer' => $ordernr, 'artikelomschrijving' => $a['naam'], 'ean' => $a['ean'], 'lot' => null, 'vervaldatum' => null, 'hoeveelheid' => 1, 'aantal_aangevraagd' => 1, 'procedure_type' => $pr['naam'], 'specialist' => demoKies($ARTSEN), 'besteller' => demoGewogen($LABORANTEN), 'opmerking' => "Behandeling gepland op $behandel", 'status' => $status, 'aangemaakt_op' => $ts, 'bijgewerkt_op' => $ts]);
+        $s->rij('eenmalige_bestellingen', ['aanvraag_id' => md5($ordernr), 'ordernummer' => $ordernr, 'tijdstempel' => $ts, 'artikelomschrijving' => $a['naam'], 'ean' => $a['ean'], 'lot' => null, 'vervaldatum' => null, 'hoeveelheid' => 1, 'aantal_aangevraagd' => 1, 'procedure_type' => $pr['naam'], 'specialist' => demoKies($ARTSEN), 'besteller' => demoGewogen($LABORANTEN), 'opmerking' => "Behandeling gepland op $behandel", 'status' => $status, 'aangemaakt_op' => $ts, 'bijgewerkt_op' => $ts]);
         $s->leeg('eenmalige_bestellingen');
         if (in_array($status, ['Ontvangen', 'Gebruikt', 'Retourneren'], true)) {
             $ont = $dag->modify('+' . demoTussen(3, 9) . ' days');
@@ -695,6 +696,9 @@ function genereerDemodata(callable $schrijf, array $opties = [], ?callable $log 
                 . demoSqlWaarde($ont->format('Y-m-d 11:00:00')) . ', ' . demoSqlWaarde(demoGewogen($LABORANTEN)) . ' FROM eenmalige_bestellingen WHERE aanvraag_id = ' . demoSqlWaarde(md5($ordernr)));
         }
     }
+
+    foreach ($volgnr as $jr => $n) $s->rij('ordernummer_teller', ['jaar' => (int) $jr, 'laatste' => $n]);
+    $s->leeg('ordernummer_teller');
 
     // Opmerkingen bij producten (een paar open: zichtbaar bij Taken).
     $teksten = [

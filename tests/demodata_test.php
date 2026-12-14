@@ -48,7 +48,7 @@ check('alle EAN\'s en doos-EAN\'s hebben een geldig controlecijfer', !array_filt
 check('EAN\'s in de GS1-reeks voor intern gebruik (02...)', !array_filter($eans, fn($e) => !str_starts_with($e, '029')));
 check('EAN\'s uniek', count($eans) === count(array_unique($eans)));
 check('ongeveer 450 producten', count($eans) >= 440 && count($eans) <= 470);
-check('patiëntgebonden bestellingen alleen met ordernummer', $rijen['eenmalige_bestellingen'] && !array_filter($rijen['eenmalige_bestellingen'], fn($r) => !preg_match('/^IO-\d{4}-\d{4}$/', $r['patientnummer'])));
+check('patiëntgebonden bestellingen met ordernummer, zonder patiëntnummer', $rijen['eenmalige_bestellingen'] && !array_filter($rijen['eenmalige_bestellingen'], fn($r) => !preg_match('/^PO-\d{4}-\d{4}$/', $r['ordernummer']) || isset($r['patientnummer'])));
 check('producenten met fictief domein (.example)', !array_filter($rijen['producenten'], fn($r) => !str_ends_with($r['email'], '.example')));
 $plekKast = array_filter($rijen['product_plek'], fn($r) => $r['locatie_sleutel'] !== 'kar');
 check('elke plek (behalve de kar) in een kast', !array_filter($plekKast, fn($r) => $r['kast_id'] === null));

@@ -58,8 +58,9 @@ $isGast = ($user['rol'] ?? '') === ROL_GAST || verbergPatientnummerVoor($user);
 
 const PATIENTNUMMER_MASKER = '••••';
 
-/** Vervangt patientnummer door een placeholder. */
+/** Vervangt een (oud) patientnummer door een placeholder; zonder nummer blijft het leeg. */
 function maskeerPatientnummer(array $rij): array {
+    if (($rij['patientnummer'] ?? null) === null || $rij['patientnummer'] === '') return $rij;
     $rij['patientnummer'] = PATIENTNUMMER_MASKER . ' (verborgen, log in met je eigen account om het te zien)';
     return $rij;
 }
@@ -72,14 +73,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $body = readJsonBody();
     pasVoorActie($user, $body); // scanaccount: personeelspas verplicht
-    // Bewerken vanaf een gemaskeerde weergave: het verborgen nummer niet
-    // als nieuw patiëntnummer opslaan, maar het bestaande behouden.
-    if (($body['actie'] ?? '') === 'bewerken'
-        && str_starts_with(trim((string) ($body['patientnummer'] ?? '')), PATIENTNUMMER_MASKER)) {
-        $bestaand = getEenmaligeBestellingDetail((int) ($body['id'] ?? 0));
-        $body['patientnummer'] = (string) ($bestaand['patientnummer'] ?? '');
-    }
+    // v1.1.30: Stocuro slaat geen patiëntnummer meer op (ordernummer i.p.v.
+    // patiëntnummer, migratie 073). Een meegestuurd nummer wordt genegeerd.
+    unset($body['patientnummer']);
     $actie = (string) ($body['actie'] ?? '');
+    if ($actie === 'patientnummers_wissen') {
+        $beheerder = apiRequireBeheerder();
+        apiTry(fn() => wisOudePatientnummers($beheerder['naam']));
+    }
     // Aanvragen met meerdere regels uit de procedurecatalogus (v1.1.10).
     if ($actie === 'aanvraag_ontvangst') {
         // v1.1.21: via dezelfde weg als Goederenontvangst (onbekende barcodes
@@ -90,9 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($actie === 'aanvraag_regels') { // producten uit de catalogus bij een bestaande bestelling
         apiTry(fn() => voegCatalogusRegelsToe((int) ($body['id'] ?? 0), (array) ($body['regels'] ?? []), !empty($body['vervang']), (string) ($body['procedure'] ?? ''), $user['naam']));
     } elseif ($actie === 'aanvraag_bewerken') { // hele patiëntorder bewerken (v1.1.10)
-        $pn = $body['patientnummer'] ?? null;
-        if ($pn !== null && str_starts_with(trim((string) $pn), PATIENTNUMMER_MASKER)) $body['patientnummer'] = null; // gemaskeerd: niet wijzigen
-        apiTry(fn() => updateEenmaligeAanvraag((string) ($body['aanvraag_id'] ?? ''), $body + ['patientnummer' => null], $user['naam']));
+        apiTry(fn() => updateEenmaligeAanvraag((string) ($body['aanvraag_id'] ?? ''), $body, $user['naam']));
     } elseif ($actie === 'aanvraag_besteld') {
         apiTry(fn() => markeerAanvraagBesteld((string) ($body['aanvraag_id'] ?? ''), isset($body['ids']) ? (array) $body['ids'] : null, !isset($body['besteld']) || !empty($body['besteld']), $user['naam']));
     } elseif (isset($body['regels']) && is_array($body['regels'])) {
@@ -115,6 +114,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // zinvol. apiRequireScherm() hieronder is de enige poort.
         apiRequireScherm('mijn-bestellingen');
         apiTry(fn() => getEigenEenmaligeBestellingen($user['naam']));
+    } elseif (isset($_GET['gepland'])) {
+        // v1.1.30: geplande procedures met de stand van de order, voor Home.
+        apiRequireScherm('eenmalige-bestelling');
+        apiTry(fn() => getGeplandeProcedures());
+    } elseif (isset($_GET['oude_patientnummers'])) {
+        // v1.1.30: hoeveel regels nog een oud patiëntnummer hebben (voor de wisknop).
+        apiRequireScherm('eenmalige-bestelling');
+        apiTry(fn() => ['aantal' => aantalOudePatientnummers()]);
     } elseif (isset($_GET['catalogus'])) {
         apiRequireScherm('eenmalige-bestelling');
         apiTry(fn() => getProcedureCatalogus((string) $_GET['catalogus']));

@@ -48,14 +48,14 @@ function patientorderOntvangstLocatie(array $ids): string {
 
 /** Patiëntorders waarvan nog stukken aanwezig zijn (ontvangen, niet verbruikt/retour/voorraad). */
 function getPatientordersVoorRetour(): array {
-    $rijen = db()->query("SELECT COALESCE(e.aanvraag_id, CONCAT('los-', e.id)) AS sleutel, e.aanvraag_id, e.patientnummer, e.procedure_type, e.specialist,
+    $rijen = db()->query("SELECT COALESCE(e.aanvraag_id, CONCAT('los-', e.id)) AS sleutel, e.aanvraag_id, MIN(e.ordernummer) AS ordernummer, MIN(e.patientnummer) AS patientnummer, e.procedure_type, e.specialist,
                                  MIN(e.tijdstempel) AS datum, COUNT(i.id) AS stuks,
                                  SUM(i.status = 'ontvangen') AS aanwezig, SUM(i.status = 'verbruikt') AS verbruikt, SUM(i.status = 'retour') AS retour,
                                  GROUP_CONCAT(DISTINCT COALESCE(a.artikelref, i.productnaam) ORDER BY i.id SEPARATOR ', ') AS inhoud
                           FROM eenmalige_bestellingen e JOIN eenmalige_bestelling_items i ON i.eenmalige_bestelling_id = e.id AND i.onbekend = 0
                           LEFT JOIN artikelen a ON a.ean = i.ean
                           GROUP BY sleutel HAVING aanwezig > 0 ORDER BY datum DESC")->fetchAll();
-    return array_map(fn($r) => ['sleutel' => $r['sleutel'], 'aanvraagId' => $r['aanvraag_id'], 'patientnummer' => $r['patientnummer'],
+    return array_map(fn($r) => ['sleutel' => $r['sleutel'], 'aanvraagId' => $r['aanvraag_id'], 'ordernummer' => $r['ordernummer'], 'patientnummer' => $r['patientnummer'] ?: null,
         'procedure' => $r['procedure_type'], 'specialist' => $r['specialist'], 'datum' => $r['datum'], 'stuks' => (int) $r['stuks'],
         'aanwezig' => (int) $r['aanwezig'], 'verbruikt' => (int) $r['verbruikt'], 'retour' => (int) $r['retour'], 'inhoud' => (string) $r['inhoud']], $rijen);
 }
@@ -64,14 +64,14 @@ function getPatientorderRetourDetail(string $sleutel): array {
     $ids = patientorderBestellingIds($sleutel);
     if (!$ids) return ['error' => 'Patiëntorder niet gevonden'];
     $in = implode(',', $ids);
-    $kop = db()->query("SELECT patientnummer, procedure_type, specialist, besteller, MIN(tijdstempel) datum FROM eenmalige_bestellingen WHERE id IN ($in)")->fetch();
+    $kop = db()->query("SELECT MIN(ordernummer) ordernummer, MIN(patientnummer) patientnummer, procedure_type, specialist, besteller, MIN(tijdstempel) datum FROM eenmalige_bestellingen WHERE id IN ($in)")->fetch();
     $items = db()->query("SELECT i.id, i.ean, COALESCE(a.productnaam, i.productnaam) AS naam, a.artikelref, i.lot, i.vervaldatum, i.status, i.afgehandeld_op, i.afgehandeld_door,
                                  t.specialist AS verbruikt_specialist, t.locatie AS verbruikt_locatie
                           FROM eenmalige_bestelling_items i LEFT JOIN artikelen a ON a.ean = i.ean LEFT JOIN transactielog t ON t.id = i.transactielog_id
                           WHERE i.eenmalige_bestelling_id IN ($in) AND i.onbekend = 0 ORDER BY naam, i.lot, i.id")->fetchAll();
     $telling = ['ontvangen' => 0, 'verbruikt' => 0, 'retour' => 0, 'voorraad' => 0];
     foreach ($items as $it) $telling[$it['status']] = ($telling[$it['status']] ?? 0) + 1;
-    return ['sleutel' => $sleutel, 'patientnummer' => $kop['patientnummer'], 'procedure' => $kop['procedure_type'], 'specialist' => $kop['specialist'],
+    return ['sleutel' => $sleutel, 'ordernummer' => $kop['ordernummer'], 'patientnummer' => $kop['patientnummer'] ?: null, 'procedure' => $kop['procedure_type'], 'specialist' => $kop['specialist'],
         'besteller' => $kop['besteller'], 'datum' => $kop['datum'], 'telling' => $telling,
         'locatie' => patientorderOntvangstLocatie($ids),
         'items' => array_map(fn($i) => ['id' => (int) $i['id'], 'ean' => $i['ean'], 'naam' => $i['naam'], 'ref' => (string) ($i['artikelref'] ?? ''), 'lot' => $i['lot'],

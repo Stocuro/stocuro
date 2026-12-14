@@ -228,6 +228,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             logAudit($beheerder['naam'], 'gebruiker_bijgewerkt', 'gebruiker', (string) $id, "rol=$rol, is_beheerder=" . ($isBeheerder ? '1' : '0') . ', actief=' . ($actief ? '1' : '0'));
             return ['success' => true];
         });
+    } elseif ($actie === 'scanaccount_actief') {
+        // v1.1.30: het gedeelde scanaccount uit- of weer inschakelen. Uit:
+        // inloggen kan niet meer en een open sessie wordt bij het volgende
+        // verzoek beëindigd (currentUser() in includes/auth.php). Iedereen
+        // logt dan met een eigen account in.
+        apiTry(function () use ($body, $beheerder) {
+            $id = (int) ($body['id'] ?? 0);
+            if ($id <= 0 || !isScanaccount($id)) return ['success' => false, 'error' => 'Dit is niet het scanaccount.'];
+            $actief = !empty($body['actief']);
+            db()->prepare('UPDATE users SET actief = :a WHERE id = :id AND is_scanaccount = 1')->execute([':a' => $actief ? 1 : 0, ':id' => $id]);
+            logAudit($beheerder['naam'], $actief ? 'scanaccount_ingeschakeld' : 'scanaccount_uitgeschakeld', 'gebruiker', (string) $id, null);
+            return ['success' => true, 'actief' => $actief];
+        });
     } elseif ($actie === 'wachtwoord_resetten') {
         // : een beheerder moet het wachtwoord van een
         // ander account kunnen resetten (bijv. vergeten wachtwoord) --

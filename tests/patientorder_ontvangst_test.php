@@ -14,16 +14,17 @@ $pdo = db();
 $A = '09999990000130'; $B = '09999990000147';
 $kar = (string) $pdo->query("SELECT naam FROM locaties WHERE naam = 'EVAR Kar'")->fetchColumn() ?: (string) $pdo->query("SELECT naam FROM locaties WHERE sleutel = 'kar'")->fetchColumn();
 $opruimen = function () use ($pdo, $A, $B) {
-    $ids = $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE patientnummer LIKE 'TEST-ONTV%'")->fetchAll(PDO::FETCH_COLUMN);
+    $ids = $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE besteller = 'test'")->fetchAll(PDO::FETCH_COLUMN);
     if ($ids) { $in = implode(',', array_map('intval', $ids)); $pdo->exec("DELETE FROM eenmalige_bestelling_items WHERE eenmalige_bestelling_id IN ($in)"); $pdo->exec("DELETE FROM eenmalige_bestellingen WHERE id IN ($in)"); }
     foreach ([$A, $B] as $e) { $pdo->prepare('DELETE FROM transactielog WHERE ean = ?')->execute([$e]); $pdo->prepare('DELETE FROM product_plek WHERE ean = ?')->execute([$e]); $pdo->prepare('DELETE FROM artikelen WHERE ean = ?')->execute([$e]); }
     $pdo->exec("DELETE FROM audit_log WHERE gebruiker_naam = 'test'");
 };
+$tellerVoor = $pdo->query('SELECT jaar, laatste FROM ordernummer_teller')->fetchAll(PDO::FETCH_KEY_PAIR); // v1.1.30: na afloop terugzetten
 $opruimen();
 foreach ([[$A, 'TEST Body'], [$B, 'TEST Limb']] as [$e, $n]) $pdo->prepare("INSERT INTO artikelen (ean, productnaam, categorie, besteltype) VALUES (?, ?, 'Overig', 'Eenmalig')")->execute([$e, $n]);
 $scan = fn($e, $lot) => '01' . $e . '17301231' . '10' . $lot;
 
-$r = addEenmaligeAanvraag(['patientnummer' => 'TEST-ONTV-1', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $A, 'aantal' => 1], ['ean' => $B, 'aantal' => 2]]], 'test');
+$r = addEenmaligeAanvraag(['ordernummer' => 'TEST-ONTV-1', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $A, 'aantal' => 1], ['ean' => $B, 'aantal' => 2]]], 'test');
 $k = $r['aanvraag_id'];
 check('order staat in de ontvangstlijst (0 van 3 binnen)', (function () use ($k) { foreach (getPatientordersVoorOntvangst() as $o) if ($o['sleutel'] === $k) return $o['binnen'] === 0 && $o['gevraagd'] === 3; return false; })());
 $res = verwerkPatientorderOntvangst($k, $scan($A, 'O1') . "\n" . $scan($B, 'O2'), $kar, 'test');
@@ -34,21 +35,21 @@ $res = verwerkPatientorderOntvangst($k, $scan($B, 'O3'), $kar, 'test');
 check('laatste stuk: order compleet en uit de lijst', !empty($res['success']) && $res['detail']['compleet'] && !in_array($k, array_column(getPatientordersVoorOntvangst(), 'sleutel'), true));
 
 // Losse bestelling met vrije tekst: elk bekend product mag.
-addEenmaligeBestelling(['patientnummer' => 'TEST-ONTV-2', 'artikelomschrijving' => 'Gore', 'procedure_type' => '', 'specialist' => '', 'hoeveelheid' => 1], 'test');
-$losId = (int) $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE patientnummer = 'TEST-ONTV-2'")->fetchColumn();
+addEenmaligeBestelling(['ordernummer' => 'TEST-ONTV-2', 'artikelomschrijving' => 'Gore', 'procedure_type' => '', 'specialist' => '', 'hoeveelheid' => 1], 'test');
+$losId = (int) $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE ordernummer = 'TEST-ONTV-2'")->fetchColumn();
 $res = verwerkPatientorderOntvangst('los-' . $losId, $scan($A, 'O4'), $kar, 'test');
 check('losse vrije-tekstbestelling: product ontvangen, compleet', !empty($res['success']) && $res['detail']['compleet'] && $res['detail']['regels'][0]['status'] === 'Ontvangen');
 // Losse bestelling met één product: ander product geweigerd.
-addEenmaligeBestelling(['patientnummer' => 'TEST-ONTV-3', 'artikelomschrijving' => 'TEST Limb', 'ean' => $B, 'procedure_type' => '', 'specialist' => '', 'hoeveelheid' => 2], 'test');
-$los2 = (int) $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE patientnummer = 'TEST-ONTV-3'")->fetchColumn();
+addEenmaligeBestelling(['ordernummer' => 'TEST-ONTV-3', 'artikelomschrijving' => 'TEST Limb', 'ean' => $B, 'procedure_type' => '', 'specialist' => '', 'hoeveelheid' => 2], 'test');
+$los2 = (int) $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE ordernummer = 'TEST-ONTV-3'")->fetchColumn();
 check('losse bestelling met product: ander product geweigerd', empty(verwerkPatientorderOntvangst('los-' . $los2, $scan($A, 'O5'), $kar, 'test')['success']));
 $res = verwerkPatientorderOntvangst('los-' . $los2, $scan($B, 'O6'), $kar, 'test');
 check('1 van 2 binnen: nog niet compleet, gevraagd aantal bewaard', !empty($res['success']) && !$res['detail']['compleet'] && $res['detail']['aangevraagd'] === 2 && $res['detail']['ontvangen'] === 1);
 check('zonder locatie: geweigerd', empty(verwerkPatientorderOntvangst('los-' . $los2, $scan($B, 'O7'), '', 'test')['success']));
 
 // Vrije-tekstbestelling waarop een hele set binnenkomt (A, B, B): één regel per product.
-addEenmaligeBestelling(['patientnummer' => 'TEST-ONTV-4', 'artikelomschrijving' => 'EVAR set', 'procedure_type' => 'EVAR', 'specialist' => '', 'hoeveelheid' => 1], 'test');
-$los3 = (int) $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE patientnummer = 'TEST-ONTV-4'")->fetchColumn();
+addEenmaligeBestelling(['ordernummer' => 'TEST-ONTV-4', 'artikelomschrijving' => 'EVAR set', 'procedure_type' => 'EVAR', 'specialist' => '', 'hoeveelheid' => 1], 'test');
+$los3 = (int) $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE ordernummer = 'TEST-ONTV-4'")->fetchColumn();
 $res = verwerkPatientorderOntvangst('los-' . $los3, $scan($A, 'O8') . "\n" . $scan($B, 'O9') . "\n" . $scan($B, 'O10'), $kar, 'test');
 $regels = $res['detail']['regels'] ?? [];
 $perEan = array_column($regels, 'aangevraagd', 'ean');
@@ -57,5 +58,6 @@ check('...alles ontvangen en compleet, procedure overgenomen', $res['detail']['c
     && count(array_filter($regels, fn($r) => $r['status'] === 'Ontvangen')) === 2);
 
 $opruimen();
+$pdo->exec('DELETE FROM ordernummer_teller'); foreach ($tellerVoor as $j => $n) $pdo->prepare('INSERT INTO ordernummer_teller (jaar, laatste) VALUES (?, ?)')->execute([$j, $n]);
 echo $fout ? "\n$fout FOUT(EN)\n" : "\nAlles goed\n";
 exit($fout ? 1 : 0);

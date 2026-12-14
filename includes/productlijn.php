@@ -193,7 +193,7 @@ function getProductlijnDetail(string $merk, bool $verbergPatient = false): array
     $bestellingen = array_map(fn($r) => $r + ['naam' => $naamPerEan[$r['ean']] ?? $r['ean'], 'soort' => 'order',
         'status' => orderStatus((int) $r['hoeveelheid_besteld'], (int) $r['hoeveelheid_ontvangen'])], $st->fetchAll());
     // Patiëntgebonden bestellingen van deze lijn (v1.1.10).
-    $st = $pdo->prepare("SELECT e.id, e.aanvraag_id, e.tijdstempel, e.ean, e.besteller, e.status, e.procedure_type, e.specialist, e.patientnummer,
+    $st = $pdo->prepare("SELECT e.id, e.aanvraag_id, e.tijdstempel, e.ean, e.besteller, e.status, e.procedure_type, e.specialist, e.ordernummer, e.patientnummer,
                                 COALESCE(e.aantal_aangevraagd, e.hoeveelheid) AS hoeveelheid_besteld,
                                 (SELECT COUNT(*) FROM eenmalige_bestelling_items i WHERE i.eenmalige_bestelling_id = e.id AND i.onbekend = 0) AS hoeveelheid_ontvangen
                          FROM eenmalige_bestellingen e WHERE e.ean IN ($in) ORDER BY e.tijdstempel DESC LIMIT 30");
@@ -201,7 +201,7 @@ function getProductlijnDetail(string $merk, bool $verbergPatient = false): array
     foreach ($st->fetchAll() as $r) {
         // Let op: array_merge (niet +), anders blijft het echte patiëntnummer staan.
         $bestellingen[] = array_merge($r, ['naam' => $naamPerEan[$r['ean']] ?? $r['ean'], 'soort' => 'patient',
-            'patientnummer' => $verbergPatient ? '••••' : $r['patientnummer']]);
+            'patientnummer' => ($r['patientnummer'] ?? '') === '' ? null : ($verbergPatient ? '••••' : $r['patientnummer'])]);
     }
     usort($bestellingen, fn($x, $y) => strcmp((string) $y['tijdstempel'], (string) $x['tijdstempel']));
     $bestellingen = array_slice($bestellingen, 0, 40);

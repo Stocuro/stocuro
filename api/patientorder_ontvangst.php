@@ -15,7 +15,7 @@ require_once __DIR__ . '/../includes/scanaccount.php';
 $user = apiRequireLogin();
 apiRequireScherm('scan-ontvangst');
 $verberg = ($user['rol'] ?? '') === ROL_GAST || verbergPatientnummerVoor($user);
-$masker = fn(array $r) => $verberg ? ['patientnummer' => '••••'] + $r : $r;
+$masker = fn(array $r) => ($verberg && !empty($r['patientnummer'])) ? ['patientnummer' => '••••'] + $r : $r; // v1.1.30: alleen een (oud) nummer maskeren
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = apiRequireWriteAccess();

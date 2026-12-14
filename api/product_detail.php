@@ -27,14 +27,15 @@ apiTry(function () use ($ean, $ingelogd) {
     if (!isset($d['error'])) $d['opmerkingen'] = productOpmerkingenVoorProduct(normalizeEAN($ean));
     // Patiëntgebonden bestellingen van dit product (v1.1.10); patiëntnummer niet voor gasten.
     if (!isset($d['error'])) {
-        $st = db()->prepare("SELECT e.id, e.aanvraag_id, e.tijdstempel, e.patientnummer, e.procedure_type, e.specialist, e.besteller, e.status,
+        $st = db()->prepare("SELECT e.id, e.aanvraag_id, e.tijdstempel, e.ordernummer, e.patientnummer, e.procedure_type, e.specialist, e.besteller, e.status,
                                     COALESCE(e.aantal_aangevraagd, e.hoeveelheid) AS aantal,
                                     (SELECT COUNT(*) FROM eenmalige_bestelling_items i WHERE i.eenmalige_bestelling_id = e.id AND i.onbekend = 0) AS ontvangen
                              FROM eenmalige_bestellingen e WHERE e.ean = ? ORDER BY e.tijdstempel DESC LIMIT 20");
         $st->execute([normalizeEAN($ean)]);
         $gast = ($ingelogd['rol'] ?? '') === ROL_GAST; // gasten zien geen patiëntnummer
         $d['patientorders'] = array_map(fn($r) => ['id' => (int) $r['id'], 'aanvraagId' => $r['aanvraag_id'], 'datum' => $r['tijdstempel'],
-            'patientnummer' => $gast ? '••••' : $r['patientnummer'],
+            'ordernummer' => $r['ordernummer'],
+            'patientnummer' => ($r['patientnummer'] ?? '') === '' ? null : ($gast ? '••••' : $r['patientnummer']),
             'procedure' => $r['procedure_type'], 'specialist' => $r['specialist'], 'besteller' => $r['besteller'], 'status' => $r['status'],
             'aantal' => (int) $r['aantal'], 'ontvangen' => (int) $r['ontvangen']], $st->fetchAll());
     }

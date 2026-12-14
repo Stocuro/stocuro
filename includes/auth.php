@@ -73,6 +73,20 @@ function currentUser(): ?array {
     $user = $_SESSION['user'] ?? null;
     if ($user === null) return null;
 
+    // v1.1.30: een account dat op inactief is gezet (bijv. het gedeelde
+    // scanaccount, uitgeschakeld door een beheerder) is meteen uitgelogd,
+    // ook als er nog een sessie open staat. Eén keer per request.
+    static $actiefGecontroleerd = null;
+    if ($actiefGecontroleerd !== (int) $user['id']) {
+        $st = db()->prepare('SELECT actief FROM users WHERE id = :id');
+        $st->execute([':id' => (int) $user['id']]);
+        if ((int) $st->fetchColumn() !== 1) {
+            unset($_SESSION['user']);
+            return null;
+        }
+        $actiefGecontroleerd = (int) $user['id'];
+    }
+
     if (herlicentieControleNodig()) {
         $resultaat = controleerLicentieGebruiker((int) $user['id']);
         markeerLicentieGecontroleerd();
@@ -242,7 +256,13 @@ function attemptLogin(string $email, string $wachtwoord): array {
     $stmt->execute([':email' => $email]);
     $user = $stmt->fetch();
 
-    if (!$user || !$user['actief'] || !password_verify($wachtwoord, $user['wachtwoord_hash'])) {
+    $wachtwoordGoed = $user && password_verify($wachtwoord, $user['wachtwoord_hash']);
+    // v1.1.30: het uitgeschakelde scanaccount krijgt (alleen met het juiste
+    // wachtwoord) een duidelijke melding; verder verraadt dit niets.
+    if ($wachtwoordGoed && !$user['actief'] && (int) $user['is_scanaccount'] === 1) {
+        return ['success' => false, 'error' => 'Het gedeelde scanaccount is uitgeschakeld door een beheerder. Log in met je eigen account.'];
+    }
+    if (!$wachtwoordGoed || !$user['actief']) {
         registreerMisluktLogin($email);
         return ['success' => false, 'error' => 'Onjuiste inloggegevens'];
     }

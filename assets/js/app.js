@@ -663,7 +663,6 @@ const TRANSLATIONS = {
     slColVan: 'From', slColTot: 'Until', slColDagen: 'Days', slColWaar: 'Where', slColMeldingen: 'Reports', slColGemeldDoor: 'Reported by',
     slAccountGeenNaam: 'Stocuro account (no name)', slLaatstDoor: 'last reported by {naam}',
     slNogOpen: 'still not available',
-    oeStapPatient: 'For which patient?',
     oeVrijeTekstExtra: 'Something else, not in the list (free text, optional)',
     oeKiesProduct: 'Choose at least one product from the list, or describe what needs to be ordered.',
     oeCatalogusTitel: 'Products for {proc}',
@@ -1114,6 +1113,8 @@ const TRANSLATIONS = {
     scTestTitel: 'Test barcodes',
     scTestHint: 'Three barcodes with a made-up test product code. Scan them into the test field below.',
     scBarcode: 'Barcode {nr}',
+    scMaatKlein: 'Small barcodes',
+    scMaatGroot: 'Large barcodes',
     scTest1: 'lot with letters, followed by an expiry date and serial number',
     scTest2: 'lot with digits only, followed by an internal code (as with Supera)',
     scTest3: 'for comparison: lot at the end, there is never a separator here',
@@ -1241,6 +1242,18 @@ const TRANSLATIONS = {
     colSpecialist: 'Specialist',
     colProcedure: 'Procedure',
     colNote: 'Note',
+    oeOpmerkingVoorbeeld: 'e.g. size follows after the CT scan',
+    oeBehandeling: 'Procedure date and time',
+    oeBehandelingHint: 'The time may be left empty. Planned procedures appear on Home with the status of the order.',
+    hwGeplandTitel: 'Planned procedures',
+    hwStandAangevraagd: 'Still to be ordered ({binnen}/{gevraagd} in)',
+    hwStandBesteld: 'Ordered, {binnen}/{gevraagd} in',
+    hwStandCompleet: 'Complete, everything in',
+    hwVandaag: 'Today',
+    hwMorgen: 'Tomorrow',
+    hwGisteren: 'Yesterday',
+    hwOverDagen: 'In {n} days',
+    hwGeplandUrgent: 'Not everything is in yet',
     colStatus: 'Status',
     colLot: 'Lot',
     colExpiryDate: 'Expiry date',
@@ -1336,7 +1349,13 @@ const TRANSLATIONS = {
     guPersoneelsnummer: 'Staff number',
     guPersoneelsnummerHint: 'The barcode on the staff badge. Needed to scan on the shared scan account.',
     guScanaccount: 'Scan account',
-    guScanaccountHint: 'Shared account for a scanning workstation (username {email}). It can only scan, and each scan round requires a staff badge -- the booking is made in the name of the badge holder. Free, no license needed. Only the password can be changed.',
+    guScanaccountUit: 'Disabled',
+    guScanaccountUitHint: 'Disabled: nobody can log in with this account. Everyone logs in with their own account.',
+    guScanaccountUitzetten: 'Disable scan account',
+    guScanaccountAanzetten: 'Enable scan account',
+    guScanaccountUitBevestig: 'Disable the shared scan account? Nobody can log in with it any more, and a scanning workstation that is logged in with it is logged out right away. Everyone then logs in with their own account.',
+    guScanaccountAanBevestig: 'Enable the shared scan account again?',
+    guScanaccountHint: 'Shared account for a scanning workstation (username {email}). It can only scan, and each scan round requires a staff badge -- the booking is made in the name of the badge holder. Free, no license needed. Only the password can be changed; the account can be disabled.',
     ivTitel: '📦 Stock-take',
     ivKaartHint: 'Pick a location and cabinet and scan everything in it. For each scanned product this sets the cabinet location and the max (the counted amount, adjustable before saving) and books the stock. You can also set a min in the review step.',
     ivStart: 'Start stock-take',
@@ -1860,8 +1879,7 @@ const TRANSLATIONS = {
     tfProcessed: 'Processed: {n}',
 
     // Patient-specific order
-    oeHint: 'For unique/custom material for one specific patient. Patient number is typed by hand (personal data, handle with care) -- once the product arrives, scan its GS1 barcode below to record the EAN, lot and expiry date. Track status and change it (Requested → Ordered → Received → Used/Returned) from 🚚 Open Orders.',
-    oePatientNumber: 'Patient number',
+    oeHint: 'For unique/custom material for one specific patient. Stocuro gives the order an order number; note it in the patient record (Stocuro does not store patient numbers). Once the product arrives, scan its GS1 barcode below to record the EAN, lot and expiry date. Track status and change it (Requested → Ordered → Received → Used/Returned) from 🚚 Open Orders.',
     oeProductDescription: 'Product description',
     oeGs1Scan: 'Scan GS1 barcode(s) (once received)',
     oeGs1Placeholder: 'Scan here, one barcode per line...',
@@ -1876,7 +1894,7 @@ const TRANSLATIONS = {
     oeNote: 'Note (optional)',
     oeRequest: 'Request',
     oeViewOverview: 'View overview',
-    oeRequiredFields: 'Patient number and product description are required',
+    oeRequiredFields: 'Product description is required',
     oeRequested: 'Patient-specific order requested',
     oeRecentRequests: 'Recent requests',
     oeNoneYet: 'No patient-specific orders yet',
@@ -1900,7 +1918,6 @@ const TRANSLATIONS = {
     ebMailNoEmail: 'No email address on file for {naam} (set one in ⚙️ Admin → Master Data) -- the "To" field will be empty, fill it in yourself.',
     ebMailSubject: 'Patient-specific order #{id}: {omschrijving} -- status: {status}',
     ebMailLineOrder: 'Order: #{id}',
-    ebMailLinePatient: 'Patient no.: {patientnummer}',
     ebMailLineDescription: 'Product: {omschrijving}',
     ebMailLineEan: 'EAN: {ean}',
     ebMailLineQuantity: 'Quantity: {n}',
@@ -1908,6 +1925,16 @@ const TRANSLATIONS = {
     ebMailLineStatus: 'Status: {status}',
     ebMailLineOrderedBy: 'Ordered by: {naam}',
     colPatientNo: 'Patient no.',
+    colOrderNo: 'Order no.',
+    colOldPatientNo: 'Patient no. (old)',
+    oeOrdernummerUitleg: 'Stocuro gives the order its own order number (e.g. PO-2026-0045). Note that number in the patient record; Stocuro does not store patient numbers.',
+    oeNieuwOrdernummer: 'Order number {nr}: note it in the patient record.',
+    ebMailLineOrderNo: 'Order no.: {nr}',
+    ebOudePnTitel: 'Old patient numbers',
+    ebOudePnTekst: '{n} order lines still hold a patient number from before order numbers existed. New orders never get one. Erase them once the running orders are done: Stocuro then stores no patient numbers at all. Old backups still contain them.',
+    ebOudePnWis: 'Erase old patient numbers',
+    ebOudePnBevestig: 'Permanently erase all {n} old patient numbers? The orders stay, with their order number. This cannot be undone (except from a backup).',
+    ebOudePnGewist: '{n} patient numbers erased.',
     colDescription: 'Description',
 
     // Add product
@@ -2576,7 +2603,6 @@ const TRANSLATIONS = {
     slColVan: 'Van', slColTot: 'Tot', slColDagen: 'Dagen', slColWaar: 'Waar', slColMeldingen: 'Meldingen', slColGemeldDoor: 'Gemeld door',
     slAccountGeenNaam: 'Stocuro-account (geen naam)', slLaatstDoor: 'laatst gemeld door {naam}',
     slNogOpen: 'nog niet beschikbaar',
-    oeStapPatient: 'Voor welke patiënt?',
     oeVrijeTekstExtra: 'Iets anders, niet in de lijst (vrije tekst, optioneel)',
     oeKiesProduct: 'Kies minstens één product uit de lijst, of omschrijf wat er besteld moet worden.',
     oeCatalogusTitel: 'Producten voor {proc}',
@@ -3020,6 +3046,8 @@ const TRANSLATIONS = {
     scTestTitel: 'Testbarcodes',
     scTestHint: 'Drie streepjescodes met een verzonnen testproductcode. Scan ze in het testvak hieronder.',
     scBarcode: 'Barcode {nr}',
+    scMaatKlein: 'Kleine barcodes',
+    scMaatGroot: 'Grote barcodes',
     scTest1: 'lot met letters, daarna nog een vervaldatum en serienummer',
     scTest2: 'lot met alleen cijfers, daarna een interne code (zoals bij Supera)',
     scTest3: 'ter vergelijking: lot achteraan, hier hoort nooit een scheidingsteken',
@@ -3143,6 +3171,18 @@ const TRANSLATIONS = {
     colSpecialist: 'Specialist',
     colProcedure: 'Procedure',
     colNote: 'Opmerking',
+    oeOpmerkingVoorbeeld: 'bijv. maat volgt na de CT-meting',
+    oeBehandeling: 'Behandeldatum en -tijd',
+    oeBehandelingHint: 'De tijd mag leeg blijven. Geplande procedures staan op Home, met de stand van de order.',
+    hwGeplandTitel: 'Geplande procedures',
+    hwStandAangevraagd: 'Nog bestellen ({binnen}/{gevraagd} binnen)',
+    hwStandBesteld: 'Besteld, {binnen}/{gevraagd} binnen',
+    hwStandCompleet: 'Compleet, alles binnen',
+    hwVandaag: 'Vandaag',
+    hwMorgen: 'Morgen',
+    hwGisteren: 'Gisteren',
+    hwOverDagen: 'Over {n} dagen',
+    hwGeplandUrgent: 'Nog niet alles binnen',
     colStatus: 'Status',
     colLot: 'Lot',
     colExpiryDate: 'Vervaldatum',
@@ -3229,7 +3269,13 @@ const TRANSLATIONS = {
     guPersoneelsnummer: 'Personeelsnummer',
     guPersoneelsnummerHint: 'De barcode op de personeelspas. Nodig om te scannen op het gedeelde scanaccount.',
     guScanaccount: 'Scanaccount',
-    guScanaccountHint: 'Gedeeld account voor een scanplek (gebruikersnaam {email}). Kan alleen scannen, en bij elke scanronde moet een personeelspas worden gescand -- de boeking komt op naam van de pashouder. Gratis, geen licentie nodig. Alleen het wachtwoord is aan te passen.',
+    guScanaccountUit: 'Uitgeschakeld',
+    guScanaccountUitHint: 'Uitgeschakeld: met dit account kan niemand inloggen. Iedereen logt in met een eigen account.',
+    guScanaccountUitzetten: 'Scanaccount uitschakelen',
+    guScanaccountAanzetten: 'Scanaccount inschakelen',
+    guScanaccountUitBevestig: 'Het gedeelde scanaccount uitschakelen? Er kan dan niemand meer mee inloggen, en een scanplek die ermee is ingelogd wordt meteen uitgelogd. Iedereen logt dan in met een eigen account.',
+    guScanaccountAanBevestig: 'Het gedeelde scanaccount weer inschakelen?',
+    guScanaccountHint: 'Gedeeld account voor een scanplek (gebruikersnaam {email}). Kan alleen scannen, en bij elke scanronde moet een personeelspas worden gescand -- de boeking komt op naam van de pashouder. Gratis, geen licentie nodig. Alleen het wachtwoord is aan te passen; het account kan wel uitgeschakeld worden.',
     ivTitel: '📦 Inventarisatie',
     ivKaartHint: 'Kies een locatie en kastlocatie en scan alles wat erin ligt. Voor elk gescand product worden de kastlocatie en de max (het getelde aantal, aan te passen vóór opslaan) vastgelegd en wordt de voorraad geboekt. Een min kun je in het controlescherm meteen meegeven.',
     ivStart: 'Inventarisatie starten',
@@ -3700,8 +3746,7 @@ const TRANSLATIONS = {
     tfSave: 'Opslaan',
     tfProcessed: 'Verwerkt: {n}',
 
-    oeHint: 'Voor uniek/maatwerk materiaal voor één specifieke patiënt. Patiëntnummer wordt met de hand ingevoerd (persoonsgegevens, ga hier zorgvuldig mee om) -- scan zodra het product binnenkomt de GS1-barcode hieronder om EAN, lot en vervaldatum automatisch in te vullen. Status volgen en wijzigen (Aangevraagd → Besteld → Ontvangen → Gebruikt/Retourneren) kan via 🚚 Open Orders.',
-    oePatientNumber: 'Patiëntnummer',
+    oeHint: 'Voor uniek/maatwerk materiaal voor één specifieke patiënt. Stocuro geeft de order een ordernummer; noteer dat in het EPD bij de patiënt (Stocuro slaat geen patiëntnummers op). Scan zodra het product binnenkomt de GS1-barcode hieronder om EAN, lot en vervaldatum automatisch in te vullen. Status volgen en wijzigen (Aangevraagd → Besteld → Ontvangen → Gebruikt/Retourneren) kan via 🚚 Open Orders.',
     oeProductDescription: 'Productomschrijving',
     oeGs1Scan: 'Scan GS1-barcode(s) (zodra ontvangen)',
     oeGs1Placeholder: 'Scan hier, één barcode per regel...',
@@ -3716,7 +3761,7 @@ const TRANSLATIONS = {
     oeNote: 'Opmerking (optioneel)',
     oeRequest: 'Aanvragen',
     oeViewOverview: 'Overzicht bekijken',
-    oeRequiredFields: 'Patiëntnummer en productomschrijving zijn verplicht',
+    oeRequiredFields: 'Productomschrijving is verplicht',
     oeRequested: 'Patiëntgebonden bestelling aangevraagd',
     oeRecentRequests: 'Recente aanvragen',
     oeNoneYet: 'Nog geen patiëntgebonden bestellingen',
@@ -3740,7 +3785,6 @@ const TRANSLATIONS = {
     ebMailNoEmail: 'Geen e-mailadres bekend voor {naam} (in te stellen via ⚙️ Beheer → Stamgegevens) -- het "Aan"-veld blijft leeg, vul dit zelf in.',
     ebMailSubject: 'Patiëntgebonden bestelling #{id}: {omschrijving} -- status: {status}',
     ebMailLineOrder: 'Bestelling: #{id}',
-    ebMailLinePatient: 'Patiëntnr.: {patientnummer}',
     ebMailLineDescription: 'Product: {omschrijving}',
     ebMailLineEan: 'EAN: {ean}',
     ebMailLineQuantity: 'Aantal: {n}',
@@ -3748,6 +3792,16 @@ const TRANSLATIONS = {
     ebMailLineStatus: 'Status: {status}',
     ebMailLineOrderedBy: 'Besteld door: {naam}',
     colPatientNo: 'Patiëntnr.',
+    colOrderNo: 'Ordernr.',
+    colOldPatientNo: 'Patiëntnr. (oud)',
+    oeOrdernummerUitleg: 'Stocuro geeft de order zelf een ordernummer (bijv. PO-2026-0045). Noteer dat nummer in het EPD bij de patiënt; Stocuro slaat geen patiëntnummers op.',
+    oeNieuwOrdernummer: 'Ordernummer {nr}: noteer dit in het EPD bij de patiënt.',
+    ebMailLineOrderNo: 'Ordernr.: {nr}',
+    ebOudePnTitel: 'Oude patiëntnummers',
+    ebOudePnTekst: 'Bij {n} bestelregels staat nog een patiëntnummer van vóór de ordernummers. Nieuwe orders krijgen er nooit meer een. Wis ze als de lopende orders klaar zijn: Stocuro bewaart dan helemaal geen patiëntnummers meer. Oude back-ups bevatten ze nog wel.',
+    ebOudePnWis: 'Oude patiëntnummers wissen',
+    ebOudePnBevestig: 'Alle {n} oude patiëntnummers definitief wissen? De orders blijven bestaan, met hun ordernummer. Dit kan niet ongedaan worden gemaakt (alleen met een back-up).',
+    ebOudePnGewist: '{n} patiëntnummers gewist.',
     colDescription: 'Omschrijving',
 
     apHint: 'GS1 wordt bij opslaan geparsed voor de EAN -- geen los bewerkingsmoment meer nodig zoals in de oude sheet-versie. Het artikelnummer wordt nooit uit de scan afgeleid; vul dat hieronder zelf in als je dat bijhoudt.',
@@ -4806,7 +4860,7 @@ function showHome() {
   // v1.0.81: welkomstbalk met snelknoppen, vier kerncijfers voor vandaag
   // (api/home_kpis.php) en daaronder de kaarten (laadHomeWidgets()). Wat
   // actie vraagt staat bovenaan, informatie daaronder.
-  let html = homeHeroHtml() + '<div id="homeKpis"></div><div id="homeWidgets"></div>';
+  let html = homeHeroHtml() + '<div id="homeKpis"></div><div id="homeGepland"></div><div id="homeWidgets"></div>';
   document.getElementById('content').innerHTML = html;
   document.querySelectorAll('.home-snelknop').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -4815,6 +4869,7 @@ function showHome() {
     });
   });
   laadHomeKpis();
+  laadGeplandeProcedures();
   attachHomeHandlers();
   laadHomeWidgets();
 }
@@ -5012,6 +5067,43 @@ function laadHomeWidgets() {
       .then(function (data) { gebruikersLicentieData = data; nogTeLaden--; klaarAlsAlles(); })
       .catch(function () { nogTeLaden--; klaarAlsAlles(); });
   }
+}
+
+/**
+ * v1.1.30: geplande procedures (patiëntgebonden orders met een behandeldatum)
+ * met de stand van de order: nog bestellen, besteld (x/y binnen) of compleet.
+ * Rood als de behandeling binnen 2 dagen is en nog niet alles binnen is.
+ */
+function laadGeplandeProcedures() {
+  const vak = document.getElementById('homeGepland');
+  if (!vak || !heeftHomeWidget('eenmalige-bestelling')) return;
+  fetch('api/eenmalige_bestelling.php?gepland=1', { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (lijst) {
+      if (!Array.isArray(lijst) || !lijst.length || !document.getElementById('homeGepland')) return;
+      const wanneer = function (n) {
+        if (n === 0) return t('hwVandaag');
+        if (n === 1) return t('hwMorgen');
+        if (n === -1) return t('hwGisteren');
+        return tf('hwOverDagen', { n: n });
+      };
+      let rijen = '';
+      lijst.forEach(function (o) {
+        const stand = tf(o.stand === 'compleet' ? 'hwStandCompleet' : (o.stand === 'besteld' ? 'hwStandBesteld' : 'hwStandAangevraagd'), { binnen: o.binnen, gevraagd: o.gevraagd });
+        rijen += '<button type="button" class="gp-rij gp-' + o.stand + (o.urgent ? ' gp-urgent' : '') + '" data-id="' + o.id + '"' + (o.aanvraagId ? ' data-aanvraag="' + escapeAttr(o.aanvraagId) + '"' : '') + '>'
+          + '<span class="gp-wanneer"><b>' + escapeHtml(wanneer(o.dagenTot)) + '</b><small>' + escapeHtml(fmtBehandeling(o.behandelingOp)) + '</small></span>'
+          + '<span class="gp-wat"><b>' + escapeHtml([o.procedure || t('oneOffOrder'), o.specialist].filter(Boolean).join(' · ')) + '</b><small>' + escapeHtml(o.ordernummer || '') + '</small></span>'
+          + '<span class="gp-stand">' + (o.stand === 'compleet' ? '✅ ' : (o.urgent ? '⚠️ ' : '🕒 ')) + escapeHtml(stand) + '</span></button>';
+      });
+      vak.innerHTML = hwKaart('📅 ' + escapeHtml(t('hwGeplandTitel')), lijst.length, '<div class="gp-lijst">' + rijen + '</div>', '', true);
+      vak.querySelectorAll('.gp-rij').forEach(function (b) {
+        b.addEventListener('click', function () {
+          const aanvraag = this.getAttribute('data-aanvraag');
+          if (aanvraag) showEenmaligeAanvraag(aanvraag); else showEenmaligeBestellingDetail(this.getAttribute('data-id'));
+        });
+      });
+    })
+    .catch(function () {});
 }
 
 // Kaart op het startscherm (v1.0.81): titel met teller, inhoud, link.
@@ -7070,9 +7162,9 @@ function renderProductDetail(data) {
 
   // Patiëntgebonden bestellingen van dit product (v1.1.10).
   if (data.patientorders && data.patientorders.length) {
-    html += '<div class="section-title">' + t('pdPatientorders') + '</div><table><tr><th>' + t('colOrderedOn') + '</th><th>' + t('colPatientNo') + '</th><th>' + t('colProcedure') + '</th><th>' + t('colSpecialist') + '</th><th>' + t('eaAantal') + '</th><th>' + t('eaOntvangen') + '</th><th>' + t('colStatus') + '</th><th>' + t('colOrderedBy') + '</th></tr>';
+    html += '<div class="section-title">' + t('pdPatientorders') + '</div><table><tr><th>' + t('colOrderedOn') + '</th><th>' + t('colOrderNo') + '</th><th>' + t('colProcedure') + '</th><th>' + t('colSpecialist') + '</th><th>' + t('eaAantal') + '</th><th>' + t('eaOntvangen') + '</th><th>' + t('colStatus') + '</th><th>' + t('colOrderedBy') + '</th></tr>';
     data.patientorders.forEach(function (o) {
-      html += '<tr class="pd-po-link" data-id="' + o.id + '"' + (o.aanvraagId ? ' data-aanvraag="' + escapeAttr(o.aanvraagId) + '"' : '') + ' style="cursor:pointer;"><td>' + escapeHtml(String(o.datum).substring(0, 16)) + '</td><td>' + escapeHtml(o.patientnummer || '-') + '</td>'
+      html += '<tr class="pd-po-link" data-id="' + o.id + '"' + (o.aanvraagId ? ' data-aanvraag="' + escapeAttr(o.aanvraagId) + '"' : '') + ' style="cursor:pointer;"><td>' + escapeHtml(String(o.datum).substring(0, 16)) + '</td><td>' + escapeHtml(poNummersTekst(o) || '-') + '</td>'
         + '<td>' + escapeHtml(o.procedure || '-') + '</td><td>' + escapeHtml(o.specialist || '-') + '</td><td>' + o.aantal + '</td><td>' + o.ontvangen + '</td>'
         + '<td>' + statusBadgeHtml(o.status) + '</td><td>' + escapeHtml(o.besteller || '-') + '</td></tr>';
     });
@@ -8835,7 +8927,7 @@ function bestellingenNormaliseer(bestellers, orders, eenmalig) {
       // Een eenmalige (patiëntgebonden) bestelling is per definitie altijd
       // handmatig aangevraagd.
       type: 'eenmalig', id: r.id, ean: r.ean, naam: r.artikelomschrijving, artikelref: r.artikelref || '', aanvraagId: r.aanvraagId || '',
-      patientnummer: r.patientnummer || '', procedure: r.procedure || '', specialist: r.specialist || '',
+      ordernummer: r.ordernummer || '', patientnummer: r.patientnummer || '', procedure: r.procedure || '', specialist: r.specialist || '',
       aantal: r.hoeveelheid, dozenNodig: null, status: r.status,
       besteller: r.besteller, kanaal: '', datum: r.datum, dagenOpen: r.dagenOpen,
       besteltype: 'Handmatig', isEigen: isVanMij(r.besteller),
@@ -8902,7 +8994,7 @@ function patientorderKopHtml(regels, colspan) {
   const wie = [e.procedure, e.specialist].filter(Boolean).join(' · ');
   return '<tr class="bs-pkop geen-stapel"' + data + '><td colspan="' + colspan + '"><div class="bs-pkop-raster">'
     + '<div class="bs-pkop-hoofd"><span class="bs-pkop-titel">🏥 ' + escapeHtml(wie || t('bsPatientOrder')) + '</span>'
-    + '<span class="bs-pkop-meta">' + escapeHtml([e.patientnummer ? t('colPatientNo') + ' ' + e.patientnummer : '', e.datum ? String(e.datum).substring(0, 10) : '', e.besteller ? tf('eaBesteldDoor', { naam: e.besteller }) : ''].filter(Boolean).join(' · ')) + '</span></div>'
+    + '<span class="bs-pkop-meta">' + escapeHtml([poNummersTekst(e), e.datum ? String(e.datum).substring(0, 10) : '', e.besteller ? tf('eaBesteldDoor', { naam: e.besteller }) : ''].filter(Boolean).join(' · ')) + '</span></div>'
     + '<div class="bs-pkop-refs">' + escapeHtml(inhoud) + '</div>'
     + '<div class="bs-pkop-rechts"><div class="bs-pkop-info"><span class="bs-pkop-aantal">' + escapeHtml(tf('bsPatientOrderRegels', { n: regels.length, m: stuks })) + '</span>'
     + (oudste > 14 ? '<strong class="bs-pkop-oud">' + escapeHtml(tf('bsDagenOpen', { n: oudste })) + '</strong>' : '')
@@ -11130,7 +11222,9 @@ function renderEenmaligeBestellingDetail(data) {
 
   html += '<div class="product-info">';
   html += '<div class="info-box"><div class="info-label">' + t('colDate') + '</div><div class="info-value">' + escapeHtml(data.tijdstempel) + '</div></div>';
-  html += '<div class="info-box"><div class="info-label">' + t('colPatientNo') + '</div><div class="info-value">' + escapeHtml(data.patientnummer) + '</div></div>';
+  html += '<div class="info-box"><div class="info-label">' + t('colOrderNo') + '</div><div class="info-value">' + escapeHtml(data.ordernummer || '-') + '</div></div>';
+  if (data.behandelingOp) html += '<div class="info-box"><div class="info-label">' + t('oeBehandeling') + '</div><div class="info-value">' + escapeHtml(fmtBehandeling(data.behandelingOp)) + '</div></div>';
+  if (data.patientnummer) html += '<div class="info-box"><div class="info-label">' + t('colOldPatientNo') + '</div><div class="info-value">' + escapeHtml(data.patientnummer) + '</div></div>';
   html += '<div class="info-box"><div class="info-label">' + t('colDescription') + '</div><div class="info-value">' + escapeHtml(data.artikelomschrijving) + '</div></div>';
   // EAN/Lot/Vervaldatum NIET meer op
   // de detailpagina -- een eenmalige bestelling gaat bijna altijd om
@@ -11198,7 +11292,7 @@ function eenmaligeBestellingMailtoUrl(data, aan) {
   const onderwerp = tf('ebMailSubject', { id: data.id, omschrijving: data.artikelomschrijving, status: statusDisplayLabel(data.status) });
   const regels = [
     tf('ebMailLineOrder', { id: data.id }),
-    tf('ebMailLinePatient', { patientnummer: data.patientnummer || '-' }),
+    tf('ebMailLineOrderNo', { nr: data.ordernummer || '-' }),
     tf('ebMailLineDescription', { omschrijving: data.artikelomschrijving }),
     // Geen EAN meer in de mail, zelfde reden als op de
     // detailpagina (meestal meerdere verschillende producten).
@@ -11263,7 +11357,7 @@ function renderEenmaligeBestellingEdit(data, specialisten, procedures, gebruiker
   html += eenmaligeBestellingItemsTabelHtml(data.items);
 
   html += '<div class="edit-grid">';
-  html += '<div class="form-group"><label>' + t('colPatientNo') + '</label><input type="text" id="ebePatient" value="' + escapeAttr(data.patientnummer) + '"></div>';
+  html += '<div class="form-group"><label>' + t('colOrderNo') + '</label><div class="info-value">' + escapeHtml(data.ordernummer || '-') + '</div></div>';
   html += '<div class="form-group"><label>' + t('colDescription') + '</label><input type="text" id="ebeOmschrijving" value="' + escapeAttr(data.artikelomschrijving) + '"></div>';
   html += '<div class="form-group"><label>' + t('colProcedure') + '</label><select id="ebeProcedure"><option value="">' + t('oeSelectProcedure') + '</option>' + optiesMetSelectie(procedures, data.procedure) + '</select></div>';
   html += '<div class="form-group"><label>' + t('colSpecialist') + '</label><select id="ebeSpecialist"><option value="">' + t('oeSelectSpecialist') + '</option>' + specialistOptionsHtml((specialisten || []).filter(function (x) { return x.type === 'specialist' || x.naam === data.specialist; }), data.specialist) + '</select></div>';
@@ -11275,6 +11369,7 @@ function renderEenmaligeBestellingEdit(data, specialisten, procedures, gebruiker
     return '<option value="' + s + '"' + (s === data.status ? ' selected' : '') + '>' + escapeHtml(labelKey ? t(labelKey) : s) + '</option>';
   }).join('') + '</select></div>';
   html += '</div>';
+  html += behandelingInvoerHtml('ebeBeh', data.behandelingOp);
   html += '<div class="form-group"><label>' + t('colNote') + '</label><textarea id="ebeOpmerking" rows="2">' + escapeHtml(data.opmerking || '') + '</textarea></div>';
 
   html += '<div class="edit-actions edit-actions-vast"><button class="edit-save" id="ebeSave">' + t('save') + '</button><button class="edit-cancel" id="cancelEditBtn2">' + t('cancel') + '</button></div>';
@@ -11355,9 +11450,8 @@ function renderEenmaligeBestellingEdit(data, specialisten, procedures, gebruiker
   function doSubmit(omschrijvingen, lotloos) {
     const errorEl = document.getElementById('formError');
     errorEl.style.display = 'none';
-    const patientnummer = document.getElementById('ebePatient').value.trim();
     const omschrijving = document.getElementById('ebeOmschrijving').value.trim();
-    if (!patientnummer || !omschrijving) {
+    if (!omschrijving) {
       errorEl.textContent = t('oeRequiredFields');
       errorEl.style.display = 'block';
       return;
@@ -11366,13 +11460,14 @@ function renderEenmaligeBestellingEdit(data, specialisten, procedures, gebruiker
     saveBtn.disabled = true;
     apiPost('api/eenmalige_bestelling.php', {
       actie: 'bewerken', id: data.id,
-      patientnummer: patientnummer, artikelomschrijving: omschrijving,
+      artikelomschrijving: omschrijving,
       gs1_raw: document.getElementById('ebeGs1').value.trim() || null,
       omschrijvingen: omschrijvingen || {}, lotloos: lotloos || {},
       procedure_type: document.getElementById('ebeProcedure').value,
       specialist: document.getElementById('ebeSpecialist').value,
       besteller: document.getElementById('ebeBesteller').value,
       opmerking: document.getElementById('ebeOpmerking').value,
+      behandeling_op: behandelingWaarde('ebeBeh'),
       status: document.getElementById('ebeStatus').value,
     }, function (result) {
       if (result.onbekend) {
@@ -12192,8 +12287,10 @@ function sc128Lees(w) {
   }
   return som % 103 === w[w.length - 1] ? uit : null;
 }
-function sc128Svg(w) {
-  const m = 2, h = 110, patroon = w.map(function (v) { return SC128[v]; }).join('') + '2331112';
+// v1.1.30: standaard compact (1 px per module, 50 px hoog); 'groot' = de
+// oude maat (2 px, 100 px hoog). Altijd hele pixels, anders vervagen de streepjes.
+function sc128Svg(w, groot) {
+  const m = groot ? 2 : 1, h = groot ? 100 : 50, patroon = w.map(function (v) { return SC128[v]; }).join('') + '2331112';
   let x = 10 * m, zwart = true, rects = '';
   for (let i = 0; i < patroon.length; i++) {
     const b = parseInt(patroon[i], 10) * m;
@@ -12296,12 +12393,16 @@ function showScannerHandleiding() {
     }).join('') + '</div><div id="scModelInhoud"></div>';
   h += '<div class="section-title" style="margin-top:1.5rem;">' + t('scTestTitel') + '</div>';
   h += '<p class="form-hint">' + escapeHtml(t('scTestHint')) + '</p>';
+  let scGroot = false;
+  try { scGroot = localStorage.getItem('stocuroScannerBarcodeGroot') === '1'; } catch (e) { /* geen opslag */ }
+  h += '<div class="rt-filters" id="scMaat"><button type="button" class="filter-btn' + (scGroot ? '' : ' active') + '" data-groot="0">' + escapeHtml(t('scMaatKlein')) + '</button>'
+    + '<button type="button" class="filter-btn' + (scGroot ? ' active' : '') + '" data-groot="1">' + escapeHtml(t('scMaatGroot')) + '</button></div>';
   SC_TESTS.forEach(function (b) {
     const w = sc128Codeer(b.delen);
     const verwacht = b.voor + (b.na ? '|' + b.na : '');
     h += '<div class="edit-section-box" style="margin:.8rem 0;"><strong>' + escapeHtml(tf('scBarcode', { nr: b.nr })) + ':</strong> ' + escapeHtml(t(b.titel));
     h += sc128Lees(w) === verwacht
-      ? '<div style="padding:1rem 0 .3rem;overflow-x:auto;">' + sc128Svg(w) + '</div><div style="font-family:monospace;">' + escapeHtml(b.leesbaar) + '</div>'
+      ? '<div class="sc-barcode" data-w="' + w.join(',') + '">' + sc128Svg(w, scGroot) + '</div><div class="sc-leesbaar">' + escapeHtml(b.leesbaar) + '</div>'
       : '<p class="login-error" style="display:block;">' + escapeHtml(t('somethingWrong')) + '</p>';
     h += '</div>';
   });
@@ -12311,6 +12412,16 @@ function showScannerHandleiding() {
   h += '<textarea id="scTestVak" rows="4" style="width:100%;font-family:monospace;" autocomplete="off" spellcheck="false" placeholder="' + escapeAttr(t('scVakPlaceholder')) + '"></textarea>';
   h += '<div class="edit-actions"><button type="button" class="action-btn" id="scWis">' + t('scWis') + '</button></div><div id="scUitslag"></div>';
   document.getElementById('content').innerHTML = h;
+  document.querySelectorAll('#scMaat .filter-btn').forEach(function (knop) {
+    knop.addEventListener('click', function () {
+      const groot = this.getAttribute('data-groot') === '1';
+      try { localStorage.setItem('stocuroScannerBarcodeGroot', groot ? '1' : '0'); } catch (e) { /* geen opslag */ }
+      document.querySelectorAll('#scMaat .filter-btn').forEach(function (b) { b.classList.toggle('active', b === knop); });
+      document.querySelectorAll('.sc-barcode').forEach(function (vak) {
+        vak.innerHTML = sc128Svg(vak.getAttribute('data-w').split(',').map(Number), groot);
+      });
+    });
+  });
 
   function toonModel(model) {
     const m = SC_MODELLEN[model];
@@ -13728,6 +13839,35 @@ function bindKeuzeknoppen(id, onChange) {
 // 12 stuks verbruik op Container"). Gebruikt door Verbruik, Ontvangst,
 // Verplaatsing/Retour en Vervallen afboeken.
 // =================================================================
+/**
+ * v1.1.30: behandeldatum ('Y-m-d H:i:s' uit de database) leesbaar: "16-12-2026 10:00",
+ * of alleen de datum als er geen tijd is (00:00).
+ */
+function fmtBehandeling(w) {
+  if (!w) return '';
+  const d = String(w).substring(0, 10).split('-').reverse().join('-');
+  const tijd = String(w).substring(11, 16);
+  return d + (tijd && tijd !== '00:00' ? ' ' + tijd : '');
+}
+
+/** Datum- en tijdveld voor de behandeling; prefix bepaalt de id's. */
+function behandelingInvoerHtml(prefix, waarde) {
+  const datum = waarde ? String(waarde).substring(0, 10) : '';
+  const tijd = waarde && String(waarde).substring(11, 16) !== '00:00' ? String(waarde).substring(11, 16) : '';
+  return '<div class="form-group"><label for="' + prefix + 'Datum">' + t('oeBehandeling') + '</label>'
+    + '<div class="beh-invoer"><input type="date" id="' + prefix + 'Datum" value="' + escapeAttr(datum) + '">'
+    + '<input type="time" id="' + prefix + 'Tijd" value="' + escapeAttr(tijd) + '"></div>'
+    + '<p class="form-hint">' + escapeHtml(t('oeBehandelingHint')) + '</p></div>';
+}
+
+/** Waarde voor de API: 'Y-m-d', 'Y-m-d H:i' of '' (leeg = geen datum). */
+function behandelingWaarde(prefix) {
+  const d = document.getElementById(prefix + 'Datum');
+  const u = document.getElementById(prefix + 'Tijd');
+  if (!d || !d.value) return '';
+  return d.value + (u && u.value ? ' ' + u.value : '');
+}
+
 function stapHtml(nr, label, inhoud) {
   return '<div class="stap"><div class="stap-kop"><span class="stap-nr">' + nr + '</span>' + label + '</div>' + inhoud + '</div>';
 }
@@ -14374,7 +14514,7 @@ function renderScanOntvangstForm(locRows) {
       orders.forEach(function (o) {
         h += '<button type="button" class="po-order' + (o.sleutel === roOrder ? ' actief' : '') + '" data-sleutel="' + escapeAttr(o.sleutel) + '">'
           + '<b>' + escapeHtml([o.procedure || t('oneOffOrder'), o.specialist].filter(Boolean).join(' · ')) + '</b>'
-          + '<span>' + escapeHtml([t('colPatientNo') + ' ' + o.patientnummer, String(o.datum).substring(0, 10)].join(' · ')) + '</span>'
+          + '<span>' + escapeHtml([poNummersTekst(o), o.behandelingOp ? '📅 ' + fmtBehandeling(o.behandelingOp) : String(o.datum).substring(0, 10)].filter(Boolean).join(' · ')) + '</span>'
           + '<span class="po-tel">' + escapeHtml(tf('roPoTelling', { binnen: o.binnen, gevraagd: o.gevraagd })) + '</span>'
           + '<span class="po-inhoud">' + escapeHtml(o.inhoud.length > 70 ? o.inhoud.substring(0, 70) + '…' : o.inhoud) + '</span></button>';
       });
@@ -14873,7 +15013,7 @@ function renderVerplaatsingForm(locRows) {
       orders.forEach(function (o) {
         h += '<button type="button" class="po-order' + (o.sleutel === poOrder ? ' actief' : '') + '" data-sleutel="' + escapeAttr(o.sleutel) + '">'
           + '<b>' + escapeHtml([o.procedure || t('oneOffOrder'), o.specialist].filter(Boolean).join(' · ')) + '</b>'
-          + '<span>' + escapeHtml([t('colPatientNo') + ' ' + o.patientnummer, String(o.datum).substring(0, 10)].join(' · ')) + '</span>'
+          + '<span>' + escapeHtml([poNummersTekst(o), o.behandelingOp ? '📅 ' + fmtBehandeling(o.behandelingOp) : String(o.datum).substring(0, 10)].filter(Boolean).join(' · ')) + '</span>'
           + '<span class="po-tel">' + escapeHtml(tf('poTelling', { aanwezig: o.aanwezig, verbruikt: o.verbruikt, retour: o.retour })) + '</span>'
           + '<span class="po-inhoud">' + escapeHtml(o.inhoud.length > 70 ? o.inhoud.substring(0, 70) + '…' : o.inhoud) + '</span></button>';
       });
@@ -15159,10 +15299,12 @@ function renderEenmaligeAanvraag(a, netAangemaakt, melding) {
   const pct = a.aangevraagd ? Math.round(100 * a.ontvangen / a.aangevraagd) : 0;
   const nogTeBestellen = a.regels.filter(function (r) { return r.status === 'Aangevraagd'; }).length;
   let html = '<button class="back-btn" id="backBtn">' + t('backLabel') + '</button>';
-  if (netAangemaakt) html += '<div class="scan-resultaat"><div class="scan-resultaat-titel">✓ ' + escapeHtml(t('oeRequested')) + '</div><p class="form-hint" style="margin:0">' + escapeHtml(t('eaNuBestellen')) + '</p></div>';
+  if (netAangemaakt) html += '<div class="scan-resultaat"><div class="scan-resultaat-titel">✓ ' + escapeHtml(t('oeRequested')) + '</div>'
+    + (a.ordernummer ? '<p class="po-ordernr-nieuw">' + escapeHtml(tf('oeNieuwOrdernummer', { nr: a.ordernummer })) + '</p>' : '')
+    + '<p class="form-hint" style="margin:0">' + escapeHtml(t('eaNuBestellen')) + '</p></div>';
   if (melding) html += melding;
   html += '<div class="pl-kop"><div class="pl-kop-icoon">🏥</div><div><h2 style="margin:0">' + escapeHtml(t('eaTitel')) + (a.procedure ? ' · ' + escapeHtml(a.procedure) : '') + '</h2><div class="pl-kop-sub">'
-    + escapeHtml([t('colPatientNo') + ' ' + a.patientnummer, a.specialist, tf('eaBesteldDoor', { naam: a.besteller || '-' }), String(a.tijdstempel).substring(0, 16)].filter(Boolean).join(' · ')) + '</div></div></div>';
+    + escapeHtml([poNummersTekst(a), a.behandelingOp ? '📅 ' + fmtBehandeling(a.behandelingOp) : '', a.specialist, tf('eaBesteldDoor', { naam: a.besteller || '-' }), String(a.tijdstempel).substring(0, 16)].filter(Boolean).join(' · ')) + '</div></div></div>';
   html += '<div class="ea-voortgang ' + (a.compleet ? 'compleet' : '') + '"><div><strong>' + escapeHtml(a.compleet ? t('eaCompleet') : tf('eaOntvangenVan', { n: a.ontvangen, m: a.aangevraagd })) + '</strong>'
     + (nogTeBestellen ? ' <span class="ea-nog">' + escapeHtml(tf('eaNogBestellen', { n: nogTeBestellen })) + '</span>' : '') + '</div><div class="bv-balk"><div class="bv-balk-vul" style="width:' + pct + '%"></div></div></div>';
   html += '<div class="edit-actions" style="margin:0.6rem 0"><button type="button" class="action-btn" id="eaKopieer">' + t('eaKopieer') + '</button>'
@@ -15267,13 +15409,13 @@ function renderEenmaligeAanvraagBewerk(a, specialisten, procedures, gebruikers) 
   let html = '<button class="back-btn" id="eabTerug">' + t('cancel') + '</button><h2>' + t('eabTitel') + '</h2>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
   html += '<div class="edit-section-box"><div class="section-title">' + t('eabGegevens') + '</div><p class="form-hint">' + t('eabGegevensHint') + '</p><div class="edit-grid">'
-    + '<div class="form-group"><label>' + t('colPatientNo') + '</label><input type="text" id="eabPatient" value="' + escapeAttr(a.patientnummer || '') + '"></div>'
+    + '<div class="form-group"><label>' + t('colOrderNo') + '</label><div class="info-value">' + escapeHtml(a.ordernummer || '-') + '</div></div>'
     + '<div class="form-group"><label>' + t('colProcedure') + '</label><select id="eabProcedure"><option value="">' + t('oeSelectProcedure') + '</option>'
     + procOpties.map(function (p) { return '<option value="' + escapeAttr(p.naam) + '"' + (p.naam === a.procedure ? ' selected' : '') + '>' + escapeHtml(p.naam) + '</option>'; }).join('') + '</select></div>'
     + '<div class="form-group"><label>' + t('colSpecialist') + '</label><select id="eabSpecialist"><option value="">' + t('oeSelectSpecialist') + '</option>'
     + specialistOptionsHtml((specialisten || []).filter(function (x) { return (x.actief == 1 && (x.type === 'specialist' || x.type === 'laborant')) || x.naam === a.specialist; }), a.specialist || '') + '</select></div>'
     + '<div class="form-group"><label>' + t('colOrderedBy') + '</label><select id="eabBesteller">' + bestellerOptiesHtml(gebruikers, a.besteller || '') + '</select></div>'
-    + '</div><div class="form-group"><label>' + t('colNote') + '</label><textarea id="eabOpmerking" rows="2">' + escapeHtml(a.opmerking || '') + '</textarea></div></div>';
+    + '</div>' + behandelingInvoerHtml('eabBeh', a.behandelingOp) + '<div class="form-group"><label>' + t('colNote') + '</label><textarea id="eabOpmerking" rows="2">' + escapeHtml(a.opmerking || '') + '</textarea></div></div>';
   html += '<div class="edit-section-box"><div class="section-title">' + t('eabProducten') + '</div>'
     + '<table class="ea-tabel"><tr><th>' + t('colProduct') + '</th><th>' + t('bsColArtikelnr') + '</th><th>' + t('eaAantal') + '</th><th>' + t('eaOntvangen') + '</th><th>' + t('eabWeg') + '</th></tr>';
   a.regels.forEach(function (r) {
@@ -15332,9 +15474,9 @@ function renderEenmaligeAanvraagBewerk(a, specialisten, procedures, gebruikers) 
     knop.disabled = true;
     apiPost('api/eenmalige_bestelling.php', {
       actie: 'aanvraag_bewerken', aanvraag_id: a.aanvraag_id,
-      patientnummer: document.getElementById('eabPatient').value, procedure_type: document.getElementById('eabProcedure').value,
+      procedure_type: document.getElementById('eabProcedure').value,
       specialist: document.getElementById('eabSpecialist').value, besteller: document.getElementById('eabBesteller').value,
-      opmerking: document.getElementById('eabOpmerking').value, regels: regels, nieuw: nieuw,
+      opmerking: document.getElementById('eabOpmerking').value, behandeling_op: behandelingWaarde('eabBeh'), regels: regels, nieuw: nieuw,
     }, function (res) {
       if (!res || res.success === false) { knop.disabled = false; errorEl.textContent = (res && res.error) || t('somethingWrong'); errorEl.style.display = 'block'; window.scrollTo(0, 0); return; }
       if (res.weg) { showBestellingen(); return; }
@@ -15384,22 +15526,24 @@ function renderEenmaligeBestellingForm(specialisten, procedures) {
   html += '<p class="form-hint">' + t('oeHint') + '</p>';
   html += '<div id="ebResultaat"></div>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
-  // v1.1.10: eerst patiënt, dan procedure + specialist, dan wat er besteld
-  // wordt: uit de catalogus van de procedure (bijv. EVAR Gore) en/of vrij.
-  html += stapHtml(1, t('oeStapPatient'),
-    '<div class="form-group"><label>' + t('oePatientNumber') + '</label><input type="text" id="ebPatient" required></div>');
-  html += stapHtml(2, t('oeStapVoorWie'),
+  // v1.1.10: eerst procedure + specialist, dan wat er besteld wordt: uit de
+  // catalogus van de procedure (bijv. EVAR Gore) en/of vrij. v1.1.30: geen
+  // patiëntnummer meer; Stocuro geeft de order een ordernummer.
+  html += '<p class="form-hint po-ordernr-uitleg">🔢 ' + escapeHtml(t('oeOrdernummerUitleg')) + '</p>';
+  html += stapHtml(1, t('oeStapVoorWie'),
     '<div class="form-group"><label>' + t('oeProcedureType') + '</label>' + keuzeknoppenHtml('ebProcedure', actieveProcedures.map(function (p) { return p.naam; }), '') + '</div>'
     + '<div class="form-group"><label>' + t('oeSpecialist') + '</label><div id="ebSpecialistWrap">' + keuzeknoppenHtml('ebSpecialist', specialistNamen(''), '', licentieMap()) + '</div>'
-    + '<p class="form-hint">' + t('oeSpecialistHint') + '</p></div>');
+    + '<p class="form-hint">' + t('oeSpecialistHint') + '</p></div>'
+    + behandelingInvoerHtml('ebBeh', ''));
   // v1.1.21: direct kiezen uit elke leverancierslijst, net als bij bewerken
   // ("Producten van de leverancier kiezen"), los van de gekozen procedure.
   const catalogi = actieveProcedures.filter(function (p) { return (p.catalogus || []).length; });
   const catKeuzeHtml = catalogi.length ? '<div class="form-group"><label>' + t('ebeCatTitel') + '</label><select id="ebCatLijst"><option value="">' + escapeHtml(t('oeCatGeen')) + '</option>'
     + catalogi.map(function (p) { return '<option value="' + escapeAttr(p.naam) + '">' + escapeHtml(p.naam + ' (' + p.catalogus.join(', ') + ')') + '</option>'; }).join('') + '</select></div>' : '';
-  html += stapHtml(3, t('oeStapWat'), catKeuzeHtml + '<div id="ebCatalogus"></div>'
+  html += stapHtml(2, t('oeStapWat'), catKeuzeHtml + '<div id="ebCatalogus"></div>'
     + '<div class="form-group"><label id="ebOmschrijvingLabel">' + t('oeProductDescription') + '</label><input type="text" id="ebOmschrijving"></div>'
-    + opmerkingUitklapHtml('ebOpmerking'));
+    // Opmerking direct zichtbaar (geen uitklapknop), op verzoek gebruiker.
+    + '<div class="form-group"><label for="ebOpmerking">' + t('colNote') + '</label><textarea id="ebOpmerking" rows="2" placeholder="' + escapeAttr(t('oeOpmerkingVoorbeeld')) + '"></textarea></div>');
   html += '<div id="ebKeuzeSamenvatting"></div>';
   html += '<p class="form-hint">' + escapeHtml(besteldDoorHint()) + '</p>';
   html += '<div class="edit-actions"><button class="edit-save" id="ebSubmit">' + t('oeRequest') + '</button><button class="edit-cancel" id="ebOverzicht">' + t('oeViewOverview') + '</button></div>';
@@ -15455,17 +15599,14 @@ function renderEenmaligeBestellingForm(specialisten, procedures) {
       laadCatalogus(this.value);
     });
   }
-  document.getElementById('ebPatient').focus();
-
   document.getElementById('ebSubmit').addEventListener('click', function () {
     const btn = this;
     const errorEl = document.getElementById('formError');
     errorEl.style.display = 'none';
 
-    const patientnummer = document.getElementById('ebPatient').value.trim();
     const omschrijving = document.getElementById('ebOmschrijving').value.trim();
     const regels = ebProducten.filter(function (p) { return ebKeuze[p.ean] > 0; }).map(function (p) { return { ean: p.ean, aantal: ebKeuze[p.ean] }; });
-    if (!patientnummer || (!omschrijving && !regels.length)) {
+    if (!omschrijving && !regels.length) {
       errorEl.textContent = t(regels.length || ebProducten.length ? 'oeKiesProduct' : 'oeRequiredFields');
       errorEl.style.display = 'block';
       return;
@@ -15473,8 +15614,8 @@ function renderEenmaligeBestellingForm(specialisten, procedures) {
 
     btn.disabled = true;
     const body = {
-      patientnummer: patientnummer,
       artikelomschrijving: omschrijving,
+      behandeling_op: behandelingWaarde('ebBeh'),
       procedure_type: document.getElementById('ebProcedure').value,
       specialist: document.getElementById('ebSpecialist').value,
       opmerking: document.getElementById('ebOpmerking').value,
@@ -15489,16 +15630,17 @@ function renderEenmaligeBestellingForm(specialisten, procedures) {
       }
       if (res && res.aanvraag_id) { showEenmaligeAanvraag(res.aanvraag_id, true); return; }
       document.getElementById('ebResultaat').innerHTML = '<div class="scan-resultaat"><div class="scan-resultaat-titel">✓ ' + escapeHtml(t('oeRequested')) + '</div>'
-        + '<p class="form-hint" style="margin:0">' + escapeHtml(document.getElementById('ebOmschrijving').value) + ' · ' + escapeHtml(document.getElementById('ebPatient').value) + '</p></div>';
+        + (res && res.ordernummer ? '<p class="po-ordernr-nieuw">' + escapeHtml(tf('oeNieuwOrdernummer', { nr: res.ordernummer })) + '</p>' : '')
+        + '<p class="form-hint" style="margin:0">' + escapeHtml(document.getElementById('ebOmschrijving').value) + '</p></div>';
       // : op deze pagina blijven i.p.v. naar Home --
       // zie de toelichting bij renderScanOntvangstForm() hierboven. Dit
       // formulier is geen herhaalde-scan-flow zoals Ontvangst/Verbruik/
       // Verplaatsing, dus hier wordt het hele formulier leeggemaakt i.p.v.
       // alleen het scanveld.
-      document.getElementById('ebPatient').value = '';
       document.getElementById('ebOmschrijving').value = '';
       document.getElementById('ebOpmerking').value = '';
-      document.getElementById('ebPatient').focus();
+      document.getElementById('ebBehDatum').value = '';
+      document.getElementById('ebBehTijd').value = '';
     }, function (err) {
       btn.disabled = false;
       errorEl.textContent = err.error || t('somethingWrong');
@@ -15513,6 +15655,43 @@ function renderEenmaligeBestellingForm(specialisten, procedures) {
   });
 }
 
+/**
+ * v1.1.30: "Ordernr. PO-2026-0045", plus een oud patiëntnummer zolang een
+ * beheerder dat nog niet gewist heeft (nieuwe orders hebben er geen).
+ */
+function poNummersTekst(o) {
+  return [o.ordernummer ? t('colOrderNo') + ' ' + o.ordernummer : '', o.patientnummer ? t('colOldPatientNo') + ' ' + o.patientnummer : ''].filter(Boolean).join(' · ');
+}
+
+/**
+ * v1.1.30: beheerder ziet hoeveel oude patiëntnummers er nog zijn (van vóór
+ * de ordernummers) en kan ze in één keer wissen.
+ */
+function toonOudePatientnummers() {
+  const vak = document.getElementById('ebOudePn');
+  if (!vak || !(window.CURRENT_USER && window.CURRENT_USER.is_beheerder == 1)) return;
+  fetch('api/eenmalige_bestelling.php?oude_patientnummers=1', { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      const n = d && d.aantal ? Number(d.aantal) : 0;
+      if (!n) { vak.innerHTML = ''; return; }
+      vak.innerHTML = '<div class="po-oude-pn"><strong>' + escapeHtml(t('ebOudePnTitel')) + '</strong><p>' + escapeHtml(tf('ebOudePnTekst', { n: n })) + '</p>'
+        + '<button type="button" class="edit-save ov-rood" id="ebOudePnWis">' + escapeHtml(t('ebOudePnWis')) + '</button></div>';
+      document.getElementById('ebOudePnWis').addEventListener('click', function () {
+        if (!window.confirm(tf('ebOudePnBevestig', { n: n }))) return;
+        const knop = this;
+        knop.disabled = true;
+        apiPost('api/eenmalige_bestelling.php', { actie: 'patientnummers_wissen' }, function (res) {
+          vak.innerHTML = '<div class="scan-resultaat"><div class="scan-resultaat-titel">✓ ' + escapeHtml(tf('ebOudePnGewist', { n: (res && res.gewist) || n })) + '</div></div>';
+        }, function (err) {
+          knop.disabled = false;
+          alert((err && err.error) || t('somethingWrong'));
+        });
+      });
+    })
+    .catch(function () {});
+}
+
 function renderEenmaligeLijst(data) {
   // v1.1.11: per patiëntorder één aanklikbare kopregel (zelfde opzet als
   // Bestellingen), in plaats van een losse tabelrij per product.
@@ -15524,15 +15703,16 @@ function renderEenmaligeLijst(data) {
   }
   const rijen = data.map(function (r) {
     const d = String(r.tijdstempel || '');
-    return { id: r.id, aanvraagId: r.aanvraagId || '', patientnummer: r.patientnummer || '', procedure: r.procedure || '', specialist: r.specialist || '',
+    return { id: r.id, aanvraagId: r.aanvraagId || '', ordernummer: r.ordernummer || '', patientnummer: r.patientnummer || '', procedure: r.procedure || '', specialist: r.specialist || '',
       datum: d.substring(0, 10).split('-').reverse().join('-'), status: r.status, artikelref: r.artikelref || '', naam: r.artikelomschrijving,
       aantal: r.hoeveelheid, besteller: r.besteller || '' };
   });
   html += '<table class="bs-pkop-tabel">';
   patientorderGroepeer(rijen).forEach(function (regels) { html += patientorderKopHtml(regels, 1); });
   html += '</table>';
-  doel.innerHTML = html;
+  doel.innerHTML = '<div id="ebOudePn"></div>' + html;
   bindPatientorderKoppen(doel);
+  toonOudePatientnummers();
   doel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -16929,10 +17109,14 @@ function renderGebruikers(data, legacy, groepen) {
       if (u.is_scanaccount == 1) {
         html += '<div class="gu-card">'
           + '<div class="gu-card-header">' + avatarHtml(null, u.naam)
-          + '<span class="gu-card-naam">' + escapeHtml(u.naam) + '</span> <span class="badge badge-ok">' + t('guScanaccount') + '</span></div>'
+          + '<span class="gu-card-naam">' + escapeHtml(u.naam) + '</span> <span class="badge badge-ok">' + t('guScanaccount') + '</span>'
+          // v1.1.30: uit te schakelen; dan logt iedereen met een eigen account in.
+          + (u.actief == 1 ? '' : ' <span class="badge badge-kritiek">' + t('guScanaccountUit') + '</span>') + '</div>'
           + '<div class="gu-card-body"><p class="form-hint">' + escapeHtml(tf('guScanaccountHint', { email: u.email })) + '</p>'
+          + (u.actief == 1 ? '' : '<p class="form-hint"><strong>' + escapeHtml(t('guScanaccountUitHint')) + '</strong></p>')
           + '<div class="gu-field"><span class="gu-field-label">' + t('colLastLogin') + '</span><span>' + (u.laatst_ingelogd || '-') + '</span></div></div>'
-          + '<div class="gu-card-actions"><button class="action-btn gu-wachtwoord-reset-btn" data-id="' + u.id + '" data-naam="' + escapeAttr(u.naam) + '">' + t('guWachtwoordResetten') + '</button></div>'
+          + '<div class="gu-card-actions"><button class="action-btn gu-wachtwoord-reset-btn" data-id="' + u.id + '" data-naam="' + escapeAttr(u.naam) + '">' + t('guWachtwoordResetten') + '</button>'
+          + ' <button class="action-btn gu-scanaccount-toggle" data-id="' + u.id + '" data-actief="' + (u.actief == 1 ? '1' : '0') + '">' + t(u.actief == 1 ? 'guScanaccountUitzetten' : 'guScanaccountAanzetten') + '</button></div>'
           + '</div>';
         return;
       }
@@ -17231,6 +17415,21 @@ function renderGebruikers(data, legacy, groepen) {
   // mailafhankelijkheid voor dit soort acties, zie webhook/licentie-mail
   // die dat wel doet maar via een aparte, optionele configuratie) -- de
   // beheerder geeft het zelf door aan de gebruiker.
+  // v1.1.30: gedeeld scanaccount uit- of weer inschakelen.
+  document.querySelectorAll('.gu-scanaccount-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const nuActief = this.getAttribute('data-actief') === '1';
+      if (!window.confirm(t(nuActief ? 'guScanaccountUitBevestig' : 'guScanaccountAanBevestig'))) return;
+      btn.disabled = true;
+      apiPost('api/gebruikers.php', { actie: 'scanaccount_actief', id: this.getAttribute('data-id'), actief: !nuActief }, function () {
+        showGebruikers();
+      }, function (err) {
+        btn.disabled = false;
+        alert((err && err.error) || t('somethingWrong'));
+      });
+    });
+  });
+
   document.querySelectorAll('.gu-wachtwoord-reset-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       const id = this.getAttribute('data-id');
@@ -17959,7 +18158,7 @@ function renderProductlijn(d) {
     const aantallen = tf('plBesteldOntvangen', { besteld: b.hoeveelheid_besteld, ontvangen: b.hoeveelheid_ontvangen });
     if (b.soort === 'patient') {
       // Patiëntgebonden regel (v1.1.10): procedure, specialist, patiënt en een link naar de order.
-      const wie = [b.procedure_type, b.specialist, b.patientnummer ? t('colPatientNo') + ' ' + b.patientnummer : ''].filter(Boolean).join(' · ');
+      const wie = [b.procedure_type, b.specialist, poNummersTekst(b)].filter(Boolean).join(' · ');
       return tkRij(b.ean, b.naam, '<div class="bv-item-sub">🏥 ' + escapeHtml(t('bsPatientOrder') + ' · ' + datum + (wie ? ' · ' + wie : '')) + ' · ' + escapeHtml(aantallen)
         + ' · <a class="pl-po-link" data-id="' + b.id + '"' + (b.aanvraag_id ? ' data-aanvraag="' + escapeAttr(b.aanvraag_id) + '"' : '') + '>' + t('bsOpenOrder') + '</a></div>', statusBadgeHtml(b.status));
     }

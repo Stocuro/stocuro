@@ -17,17 +17,18 @@ $pdo = db();
 $A = '09999990000109'; $B = '09999990000116'; $X = '09999990000123';
 $mag = (string) $pdo->query("SELECT naam FROM locaties WHERE sleutel = 'berging'")->fetchColumn();
 $opruimen = function () use ($pdo, $A, $B, $X) {
-    $ids = $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE patientnummer LIKE 'TEST-RETOUR%'")->fetchAll(PDO::FETCH_COLUMN);
+    $ids = $pdo->query("SELECT id FROM eenmalige_bestellingen WHERE besteller = 'test'")->fetchAll(PDO::FETCH_COLUMN);
     if ($ids) { $in = implode(',', array_map('intval', $ids)); $pdo->exec("DELETE FROM eenmalige_bestelling_items WHERE eenmalige_bestelling_id IN ($in)"); $pdo->exec("DELETE FROM eenmalige_bestellingen WHERE id IN ($in)"); }
     foreach ([$A, $B, $X] as $e) { $pdo->prepare('DELETE FROM transactielog WHERE ean = ?')->execute([$e]); $pdo->prepare('DELETE FROM product_plek WHERE ean = ?')->execute([$e]); $pdo->prepare('DELETE FROM artikelen WHERE ean = ?')->execute([$e]); }
     $pdo->exec("DELETE FROM audit_log WHERE gebruiker_naam = 'test'");
 };
+$tellerVoor = $pdo->query('SELECT jaar, laatste FROM ordernummer_teller')->fetchAll(PDO::FETCH_KEY_PAIR); // v1.1.30: na afloop terugzetten
 $opruimen();
 foreach ([[$A, 'TEST Trunk'], [$B, 'TEST Leg'], [$X, 'TEST ander']] as [$e, $n]) $pdo->prepare("INSERT INTO artikelen (ean, productnaam, categorie, besteltype) VALUES (?, ?, 'Overig', 'Eenmalig')")->execute([$e, $n]);
 $scan = fn($e, $lot) => '01' . $e . '17301231' . '10' . $lot;
 
-$r1 = addEenmaligeAanvraag(['patientnummer' => 'TEST-RETOUR-1', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $A, 'aantal' => 1], ['ean' => $B, 'aantal' => 2]]], 'test');
-$r2 = addEenmaligeAanvraag(['patientnummer' => 'TEST-RETOUR-2', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $B, 'aantal' => 1]]], 'test');
+$r1 = addEenmaligeAanvraag(['ordernummer' => 'TEST-RETOUR-1', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $A, 'aantal' => 1], ['ean' => $B, 'aantal' => 2]]], 'test');
+$r2 = addEenmaligeAanvraag(['ordernummer' => 'TEST-RETOUR-2', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $B, 'aantal' => 1]]], 'test');
 verwerkAanvraagOntvangst($r1['aanvraag_id'], implode("\n", [$scan($A, 'LA1'), $scan($B, 'LB1'), $scan($B, 'LB2')]), 'test');
 verwerkAanvraagOntvangst($r2['aanvraag_id'], $scan($B, 'LB2'), 'test'); // andere patiënt, zelfde lot
 $o1 = $r1['aanvraag_id'];
@@ -63,7 +64,7 @@ check('gesloten order telt niet meer als open bestelling', !in_array($sA, ['Aang
 // ook als er in het formulier iets anders gekozen stond.
 $kar = (string) $pdo->query("SELECT naam FROM locaties WHERE sleutel = 'extra_1'")->fetchColumn();
 if ($kar !== '') {
-    $r3 = addEenmaligeAanvraag(['patientnummer' => 'TEST-RETOUR-3', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $B, 'aantal' => 1]]], 'test');
+    $r3 = addEenmaligeAanvraag(['ordernummer' => 'TEST-RETOUR-3', 'procedure_type' => '', 'specialist' => '', 'regels' => [['ean' => $B, 'aantal' => 1]]], 'test');
     verwerkAanvraagOntvangst($r3['aanvraag_id'], $scan($B, 'LB9'), 'test', $kar);
     check("detail kent de ontvangstlocatie ($kar)", getPatientorderRetourDetail($r3['aanvraag_id'])['locatie'] === $kar);
     $r = verwerkPatientorderRetour($r3['aanvraag_id'], $scan($B, 'LB9'), $mag, '', '', 'test'); // verkeerde locatie meegegeven
@@ -72,5 +73,6 @@ if ($kar !== '') {
 }
 
 $opruimen();
+$pdo->exec('DELETE FROM ordernummer_teller'); foreach ($tellerVoor as $j => $n) $pdo->prepare('INSERT INTO ordernummer_teller (jaar, laatste) VALUES (?, ?)')->execute([$j, $n]);
 echo $fout ? "\n$fout FOUT(EN)\n" : "\nAlles goed\n";
 exit($fout ? 1 : 0);

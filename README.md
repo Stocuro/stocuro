@@ -60,6 +60,20 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.30 — Order numbers instead of patient numbers; scan account can
+  be disabled.** A patient-specific order no longer asks for a patient
+  number: Stocuro gives each order its own number (PO-2026-0045), which
+  staff note in the patient record. Existing orders are numbered by the
+  migration (073); their old patient numbers stay visible, read-only, until
+  an administrator erases them in one go ("Erase old patient numbers").
+  An administrator can disable the shared scan account in Users: nobody
+  can log in with it, and an open session is ended at once (this now also
+  applies to any account set to inactive).
+  A patient-specific order can carry a procedure date and time (migration
+  074). Home shows the planned procedures of the coming 30 days with the
+  state of each order (still to order, ordered with x/y in, complete), in
+  red when the procedure is within 2 days and not everything is in. The
+  remarks field is shown straight away.
 - **v1.1.29 — Consumption never taken from another room or cart.** When
   an Automatic product is consumed in a room where Stocuro has none in
   stock, it is now only written off from Storage (its own stock there, or
