@@ -55,6 +55,9 @@ require_once __DIR__ . '/locaties.php';
 require_once __DIR__ . '/voorraad.php';
 require_once __DIR__ . '/onbekende_scans.php';
 require_once __DIR__ . '/compleetheid.php';
+require_once __DIR__ . '/artikelen.php';
+require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/ean.php';
 
 /**
  * v1.0.84: dagelijkse steekproef i.p.v. "elke kast elke 3 maanden".
@@ -282,6 +285,101 @@ function getOntbrekendeBatchTaken(): array {
     return $result;
 }
 
+// ---------------------------------------------------------------------
+// v1.1.37: voorstel "Lot via de doos". Een product waarvan het losse stuk
+// steeds met een kale barcode (alleen de EAN) gescand wordt en nooit met een
+// lot in de barcode, terwijl de doos wel een lot heeft (lidocaïne, heparine):
+// de beheerder krijgt een voorstel om de lotregistratie op 'via_doos' te
+// zetten. Nooit vanzelf omzetten: bij geneesmiddelen beslist een mens.
+// Kijkt naar de ruwe scan, niet naar het lotveld: dat kan door Stocuro al
+// zijn ingevuld zonder dat het in de barcode stond.
+// ---------------------------------------------------------------------
+const LOT_VIA_DOOS_MIN_KAAL = 3;      // zo vaak kaal gescand voor een voorstel
+const LOT_VIA_DOOS_DAGEN = 90;        // over deze periode
+const LOT_VIA_DOOS_GENEGEERD = 'lot_via_doos_genegeerd'; // app_instellingen: JSON-lijst EAN's
+
+/** @return list<string> */
+function lotViaDoosGenegeerd(): array {
+    require_once __DIR__ . '/backup.php';
+    $lijst = json_decode(appInstelling(LOT_VIA_DOOS_GENEGEERD, '[]'), true);
+    return is_array($lijst) ? array_values(array_filter($lijst, 'is_string')) : [];
+}
+
+function lotViaDoosNegeer(string $ean, ?string $door = null): array {
+    require_once __DIR__ . '/backup.php';
+    $ean = normalizeEAN($ean);
+    if ($ean === '') return ['success' => false, 'error' => 'Geen EAN'];
+    $lijst = lotViaDoosGenegeerd();
+    if (!in_array($ean, $lijst, true)) $lijst[] = $ean;
+    zetAppInstelling(LOT_VIA_DOOS_GENEGEERD, json_encode($lijst));
+    if ($door !== null) logAudit($door, 'lot_via_doos_genegeerd', 'artikel', $ean, '');
+    return ['success' => true];
+}
+
+/** Hoe een ruwe scan het product raakt: 'kaal', 'losMetLot', 'doosMetLot' of null. */
+function lotViaDoosSoortScan(string $raw, string $ean, ?string $doosEan): ?string {
+    $raw = trim($raw);
+    if ($raw === '') return null;
+    // Kaal: 8-14 cijfers, eventueel met "01" ervoor (zo stuurt de scanner een
+    // GS1-code met alleen de EAN, bijv. "0108718734470205" of "018717973383468").
+    $code = preg_match('/^(?:01)?(\d{8,14})$/', $raw, $m) && strlen($raw) <= 16
+        ? (strlen($raw) > 14 ? $m[1] : $raw) : null;
+    if ($code !== null) {
+        $code = normalizeEAN($code);
+        if ($code === $ean) return 'kaal';
+        if ($doosEan !== null && $code === $doosEan) return null; // kale doos-EAN: zegt niets
+    }
+    $p = parseGS1Raw($raw);
+    $heeftLot = ($p['lot'] ?? null) !== null || ($p['expiry'] ?? null) !== null;
+    if (!$heeftLot || ($p['ean'] ?? '') === '') return null;
+    if ($p['ean'] === $ean) return 'losMetLot';
+    if ($doosEan !== null && $p['ean'] === $doosEan) return 'doosMetLot';
+    return null;
+}
+
+/**
+ * @return list<array{ean:string, naam:string, soort:'klaar'|'doos', kaal:int,
+ *         doosMetLot:int, doosEan:?string, perDoos:?int}>
+ *  'klaar': doos-EAN, stuks per doos en een doosscan met lot zijn er; één klik.
+ *  'doos':  eerst de doos koppelen / stuks per doos invullen (of Zonder lot kiezen).
+ */
+function getLotViaDoosVoorstellen(): array {
+    require_once __DIR__ . '/gs1_parser.php';
+    $genegeerd = array_flip(lotViaDoosGenegeerd());
+    $stmt = db()->prepare(
+        "SELECT a.ean, a.productnaam, a.doos_ean, a.eenheden_per_doos, t.gs1_raw, COUNT(*) AS n
+           FROM artikelen a
+           JOIN transactielog t ON t.ean = a.ean
+          WHERE a.lot_tracking IN ('automatisch', 'nog_aanvullen') AND a.status = 'Actief'
+            AND t.gs1_raw IS NOT NULL AND t.gs1_raw <> ''
+            AND t.transactietype <> 'Correctie: negatieve voorraad'
+            AND t.tijdstempel >= NOW() - INTERVAL " . LOT_VIA_DOOS_DAGEN . " DAY
+          GROUP BY a.ean, a.productnaam, a.doos_ean, a.eenheden_per_doos, t.gs1_raw"
+    );
+    $stmt->execute();
+    $per = [];
+    foreach ($stmt->fetchAll() as $r) {
+        $ean = (string) $r['ean'];
+        if (isset($genegeerd[$ean])) continue;
+        $doos = $r['doos_ean'] !== null && $r['doos_ean'] !== '' ? normalizeEAN((string) $r['doos_ean']) : null;
+        $per[$ean] ??= ['ean' => $ean, 'naam' => (string) $r['productnaam'], 'doosEan' => $doos,
+            'perDoos' => $r['eenheden_per_doos'] !== null ? (int) $r['eenheden_per_doos'] : null,
+            'kaal' => 0, 'losMetLot' => 0, 'doosMetLot' => 0];
+        $soort = lotViaDoosSoortScan((string) $r['gs1_raw'], $ean, $doos);
+        if ($soort !== null) $per[$ean][$soort] += (int) $r['n'];
+    }
+    $uit = [];
+    foreach ($per as $p) {
+        // Het losse stuk heeft nooit een lot in de barcode, en is vaak genoeg gescand.
+        if ($p['kaal'] < LOT_VIA_DOOS_MIN_KAAL || $p['losMetLot'] > 0) continue;
+        $klaar = $p['doosEan'] !== null && ($p['perDoos'] ?? 0) > 1 && $p['doosMetLot'] > 0;
+        $uit[] = ['ean' => $p['ean'], 'naam' => $p['naam'], 'soort' => $klaar ? 'klaar' : 'doos',
+            'kaal' => $p['kaal'], 'doosMetLot' => $p['doosMetLot'], 'doosEan' => $p['doosEan'], 'perDoos' => $p['perDoos']];
+    }
+    usort($uit, fn($a, $b) => strcmp($b['soort'], $a['soort']) ?: $b['kaal'] <=> $a['kaal']); // 'klaar' eerst
+    return $uit;
+}
+
 /** Laborant-dashboard: fysiek vloerwerk (steekproef, kasten, vervallen voorraad). */
 function getTakenLaborant(): array {
     $steekproef = getSteekproef();
@@ -333,12 +431,21 @@ function getTakenLaborant(): array {
  */
 function getTakenBeheerder(): array {
     $onbekendeScans = getOpenOnbekendeScans();
-    $onvolledigeProducten = getOnvolledigeProducten();
+    // v1.1.37: houdbaarheid niet als taak. Die vult zich vanzelf bij een
+    // ontvangst met vervaldatum (niemand kan hem invullen) en verstopte de
+    // punten waar wél iets aan te doen is. Het rapport Datakwaliteit toont
+    // hem nog als informatie (includes/rapportage.php).
+    $onvolledigeProducten = [];
+    foreach (getOnvolledigeProducten() as $p) {
+        $p['ontbrekend'] = array_values(array_filter($p['ontbrekend'], fn($o) => $o !== 'houdbaarheid'));
+        if ($p['ontbrekend']) $onvolledigeProducten[] = $p;
+    }
     $ontbrekendeBatch = getOntbrekendeBatchTaken();
     return [
         'onbekendeScans' => $onbekendeScans,
         'onvolledigeProducten' => $onvolledigeProducten,
         'ontbrekendeBatch' => $ontbrekendeBatch,
+        'lotViaDoos' => getLotViaDoosVoorstellen(),
         'totaal' => count($onbekendeScans) + count($onvolledigeProducten) + count($ontbrekendeBatch),
     ];
 }

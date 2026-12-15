@@ -1306,3 +1306,6 @@ table.ea-stuks td.ea-bijna { color: #b9770e; font-weight: 600; }
 .ts-sleutel { font-size: 15px; letter-spacing: 1px; user-select: all; }
 .ts-code-invoer { font-size: 22px; letter-spacing: 4px; text-align: center; max-width: 180px; }
 .ts-codes pre { font-size: 16px; line-height: 1.7; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; user-select: all; max-width: 260px; }
+
+/* v1.1.37: voorstel lot via de doos */
+.tk-lvd-knoppen { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

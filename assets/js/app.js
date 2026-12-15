@@ -1377,6 +1377,15 @@ const TRANSLATIONS = {
     tkOntbrekendeBatch: 'Missing batch/expiry data',
     tkOntbrekendeBatchHint: 'Stock received without ever scanning a batch/expiry code (e.g. only the box GTIN was scanned). To resolve: delete the transaction in Recent Transactions and re-scan the product together with its batch/expiry barcode.',
     tkOntbrekendeBatchGeen: 'No stock is missing batch/expiry data.',
+    tkLvdTitel: 'Lot via the box?',
+    tkLvdHint: 'These products are scanned as single items without a lot in the barcode. With "Lot via the box" you scan the box at receiving (lot and expiry for all items) and Stocuro books the oldest lot when a single item is used. Never switched automatically: you decide.',
+    tkLvdKlaarSub: '{n}× scanned without lot · box with lot known ({per} per box) · ready to switch on',
+    tkLvdDoosSub: '{n}× scanned without lot · box not linked yet: scan the box once and link it, or choose "Without lot"',
+    tkLvdAan: 'Switch on lot via the box',
+    tkLvdNegeer: 'Ignore',
+    tkLvdAanBevestig: 'Set lot registration of {naam} to "Lot via the box"? From now on, scan the box at receiving; Stocuro books the oldest lot when a single item is used.',
+    tkLvdNegeerBevestig: 'Stop suggesting this for {naam}?',
+    hmTaakLvd: 'Lot via the box suggested',
     gs1HintNogBatch: 'Scan the batch/expiry code for this product too.',
     gs1HintDoorgaan: 'Continue without it',
     pasTitel: 'Scan your staff badge',
@@ -3335,6 +3344,15 @@ const TRANSLATIONS = {
     tkOntbrekendeBatch: 'Ontbrekende batch-/vervaldatumgegevens',
     tkOntbrekendeBatchHint: 'Voorraad ontvangen zonder ooit een batch-/vervaldatumcode te scannen (bv. alleen de doos-GTIN gescand). Oplossen: verwijder de transactie bij Recente Transacties en scan het product opnieuw, samen met de batch-/vervaldatumbarcode.',
     tkOntbrekendeBatchGeen: 'Geen voorraad met ontbrekende batch-/vervaldatumgegevens.',
+    tkLvdTitel: 'Lot via de doos?',
+    tkLvdHint: 'Deze producten worden als los stuk gescand zonder lot in de barcode. Met "Lot via de doos" scan je bij ontvangst de doos (lot en vervaldatum voor alle stuks) en boekt Stocuro bij verbruik van een los stuk het oudste lot af. Nooit vanzelf omgezet: jij beslist.',
+    tkLvdKlaarSub: '{n}× zonder lot gescand · doos met lot bekend ({per} per doos) · klaar om aan te zetten',
+    tkLvdDoosSub: '{n}× zonder lot gescand · nog geen doos gekoppeld: scan één keer de doos en koppel hem, of kies "Zonder lot"',
+    tkLvdAan: 'Lot via de doos aanzetten',
+    tkLvdNegeer: 'Negeren',
+    tkLvdAanBevestig: 'Lotregistratie van {naam} op "Lot via de doos" zetten? Scan voortaan bij ontvangst de doos; bij verbruik van een los stuk boekt Stocuro het oudste lot af.',
+    tkLvdNegeerBevestig: 'Dit voorstel voor {naam} niet meer tonen?',
+    hmTaakLvd: 'Lot via de doos voorgesteld',
     gs1HintNogBatch: 'Scan ook de batch-/vervaldatumcode voor dit product.',
     gs1HintDoorgaan: 'Toch doorgaan zonder',
     pasTitel: 'Scan je personeelspas',
@@ -3391,7 +3409,7 @@ const TRANSLATIONS = {
     tkGoOnbekend: 'Naar Onbekende Producten',
     tkKeerGezien: 'Keer gezien',
     tkOnvolledig: '📋 Onvolledige productgegevens',
-    tkOnvolledigHint: 'Producten waar informatie ontbreekt zoals producent, foto, min/max, kastlocatie, houdbaarheidsdata, prijs, categorie, doosverpakking-instellingen, of maten in de naam die niet kloppen met de eigenschappen.',
+    tkOnvolledigHint: 'Producten waar informatie ontbreekt zoals producent, foto, min/max, kastlocatie, prijs, categorie, doosverpakking-instellingen, of maten in de naam die niet kloppen met de eigenschappen.',
     tkOnvolledigGeen: 'Elk product heeft zijn essentiële informatie ingevuld.',
     tkOntbrekendeVelden: 'Ontbrekende velden',
     tkVeld_producent: 'Producent',
@@ -5275,6 +5293,7 @@ function renderHomeWidgets(magMijnBestellingen, bestellingen, eigenOrders, magNi
         plus(takenBeheerder.onbekendeScans.length, t('hmTaakOnbekend'), '❓');
         plus(takenBeheerder.onvolledigeProducten.length, t('hmTaakOnvolledig'), '📝', false);
         plus(takenBeheerder.ontbrekendeBatch.length, t('hmTaakBatch'), '🏷️');
+        plus((takenBeheerder.lotViaDoos || []).length, t('hmTaakLvd'), '📦', false);
       }
       inhoud = regels.length ? '<div class="hw-taken">' + regels.map(function (r) {
         return '<div class="hw-taak' + (r[3] ? '' : ' hw-taak-info') + '"><span>' + r[0] + '</span><span class="hw-taak-tekst">' + escapeHtml(r[1]) + '</span><strong>' + r[2] + '</strong></div>';
@@ -6027,6 +6046,23 @@ function takenBeheerderHtml(d) {
       return tkRij(item.ean, item.productnaam, '<div class="bv-item-sub">' + escapeHtml(item.locatie) + '</div>', '<strong class="tk-aantal">' + item.huidig + '×</strong>');
     }), 8, 'tkBatchLijst'));
 
+  // v1.1.37: voorstel "Lot via de doos" (losse stuk zonder lot, doos wel).
+  const lvd = d.lotViaDoos || [];
+  if (lvd.length) {
+    html += tkKaart('tkLotViaDoos', '📦', t('tkLvdTitel'), lvd.length, t('tkLvdHint'), tkLijst(lvd.map(function (v) {
+      const sub = v.soort === 'klaar'
+        ? tf('tkLvdKlaarSub', { n: v.kaal, per: v.perDoos })
+        : tf('tkLvdDoosSub', { n: v.kaal });
+      const knoppen = (magProductBewerken()
+        ? (v.soort === 'klaar'
+          ? '<button class="edit-save tk-lvd-aan" data-ean="' + escapeAttr(v.ean) + '" data-naam="' + escapeAttr(v.naam) + '">' + t('tkLvdAan') + '</button>'
+          : '<button class="action-btn taak-product-btn" data-ean="' + escapeAttr(v.ean) + '">' + t('pdEdit') + '</button>')
+          + ' <button class="action-btn tk-lvd-negeer" data-ean="' + escapeAttr(v.ean) + '" data-naam="' + escapeAttr(v.naam) + '">' + t('tkLvdNegeer') + '</button>'
+        : '');
+      return tkRij(v.ean, v.naam, '<div class="bv-item-sub">' + escapeHtml(sub) + '</div>', '<div class="tk-lvd-knoppen">' + knoppen + '</div>');
+    }), 8, 'tkLvdLijst'));
+  }
+
   // Onvolledige productgegevens: filter per ontbrekend veld.
   let vInhoud = '';
   if (!onv.length) vInhoud = tkLeeg(t('tkOnvolledigGeen'));
@@ -6241,6 +6277,17 @@ function bindTakenKnoppen(root) {
   eenmaal('.tk-productlijn-btn', function () { showProductlijnKiezen(this.getAttribute('data-locatie'), this.getAttribute('data-kast')); });
   eenmaal('.taak-inventarisatie-btn', function () { showInventarisatie(this.getAttribute('data-locatie')); });
   eenmaal('.taak-product-btn', function () { showProductEdit(this.getAttribute('data-ean')); });
+  // v1.1.37: voorstel "Lot via de doos".
+  const lvdActie = function (knop, actie, vraag) {
+    if (!confirm(vraag)) return;
+    knop.disabled = true;
+    apiPost('api/taken_beheerder.php', { actie: actie, ean: knop.getAttribute('data-ean') }, function (r) {
+      if (r && r.success === false) { knop.disabled = false; alert(r.error || t('somethingWrong')); return; }
+      showTaken('beheerder');
+    }, function (err) { knop.disabled = false; alert((err && err.error) || t('somethingWrong')); });
+  };
+  eenmaal('.tk-lvd-aan', function () { lvdActie(this, 'lot_via_doos_aan', tf('tkLvdAanBevestig', { naam: this.getAttribute('data-naam') })); });
+  eenmaal('.tk-lvd-negeer', function () { lvdActie(this, 'lot_via_doos_negeren', tf('tkLvdNegeerBevestig', { naam: this.getAttribute('data-naam') })); });
   eenmaal('.tk-meer', function () {
     const lijst = document.getElementById(this.getAttribute('data-lijst'));
     const stap = parseInt(this.getAttribute('data-stap'), 10) || 10;

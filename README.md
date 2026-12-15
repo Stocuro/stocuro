@@ -60,6 +60,16 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.37 — Suggestion: lot via the box.** Administrator tasks show
+  products whose single item is scanned with a bare barcode (EAN only, at
+  least 3 times in 90 days) and never with a lot in the barcode. If the box
+  EAN, units per box and a box scan with lot are known, one click sets the
+  lot registration to "Lot via the box"; otherwise the task points to the
+  product page (link the box, or choose "Without lot"). Never switched
+  automatically; a suggestion can be ignored.
+  "Shelf life data" is no longer listed under incomplete product data in
+  the tasks: it fills itself at receiving with an expiry date and cannot be
+  entered. The Data quality report still shows it as information.
 - **v1.1.36 — German medicine barcodes.** Barcodes with the order serial
   number → lot → expiry → national drug number (AI 710–715, e.g. the German
   PZN) and no separator are read correctly: before, the lot and expiry ended
