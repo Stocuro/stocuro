@@ -569,6 +569,20 @@ function parseGS1Raw(?string $rawString): array {
 }
 
 /**
+ * Productcode + losse "lot jaar"-code (v1.1.34). Sommige fabrikanten (bijv.
+ * Aguettant) zetten geen GS1-codes op de verpakking maar twee tekstcodes:
+ * één met het product ("O370056770006 7") en één met lot en alleen het
+ * jaar van de vervaldatum ("E1061A0103 2027"). Het scanveld voegt die samen
+ * tot "<productcode> | <lot> <jaar>" (scanSamenvoegen() in app.js). De maand
+ * staat alleen gedrukt op de verpakking en wordt bij het boeken gevraagd.
+ * @return array{product:string, lot:string, jaar:int}|null
+ */
+function gs1SplitsLotJaarRegel(string $line): ?array {
+    if (!preg_match('/^(.+?) \| ([A-Za-z0-9]{4,20}) (20\d{2})$/', trim($line), $m)) return null;
+    return ['product' => trim($m[1]), 'lot' => $m[2], 'jaar' => (int) $m[3]];
+}
+
+/**
  * Zet de 'd-m-Y'-expiry uit parseGS1Raw() om naar 'Y-m-d' voor MariaDB
  * DATE-kolommen. Losse functie i.p.v. inline overal herhalen.
  */

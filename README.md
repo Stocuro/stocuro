@@ -60,6 +60,15 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.34 — Product code plus a separate "lot year" code.** Some
+  manufacturers (e.g. Aguettant) print two plain-text codes instead of GS1:
+  one with the product and one with the lot and only the year of the expiry
+  date ("E1061A0103 2027"). Scanned one after the other, in either order,
+  they become one line with the lot. On submit Stocuro asks only for the
+  month printed on the package; the expiry date becomes the last day of that
+  month. Once a lot has been booked with a full date, the next scan of the
+  same lot takes that date over without asking. Consumption never blocks
+  on the missing month.
 - **v1.1.33 — Put-away list only for overflow.** After a goods receipt,
   the put-away list now only appears when items go to the storeroom as
   overflow (the receiving location was already at its maximum). Items that

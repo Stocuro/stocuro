@@ -181,14 +181,24 @@ function splitsBekendOnbekend(array $lines, bool $koppelen = true): array {
         $line = trim($line);
         if ($line === '') continue;
 
-        $parsed = parseGS1Raw($line);
+        // v1.1.34: productcode + losse "lot jaar"-code, zie gs1SplitsLotJaarRegel().
+        $lotJaar = gs1SplitsLotJaarRegel($line);
+        $productDeel = $lotJaar ? $lotJaar['product'] : $line;
+        $parsed = parseGS1Raw($productDeel);
+        $zoekterm = $parsed['ean'] !== '' ? $parsed['ean'] : $productDeel;
+        $artikel = lookupArtikelen($zoekterm);
+        if ($lotJaar && $artikel && $parsed['lot'] === null) {
+            $parsed['lot'] = $lotJaar['lot'];
+            $parsed['vervalJaar'] = $lotJaar['jaar'];
+            // Hetzelfde lot al eens met een volledige vervaldatum geboekt
+            // (in dat jaar): die datum, dan hoeft niemand hem opnieuw in te vullen.
+            $parsed['expiry'] = bekendeVervaldatumVanLot((string) $artikel['ean'], $lotJaar['lot'], $lotJaar['jaar']);
+        }
         // Als deze exacte barcode al
         // eens handmatig gecorrigeerd is (zie includes/lot_correcties.php),
         // gebruik dan meteen de gecorrigeerde lot/vervaldatum i.p.v.
         // opnieuw de (bekend foute) parse van parseGS1Raw() hierboven.
         $parsed = pasGs1CorrectieToe($line, $parsed);
-        $zoekterm = $parsed['ean'] !== '' ? $parsed['ean'] : $line;
-        $artikel = lookupArtikelen($zoekterm);
         // Onbekende barcode met een catalogusnummer erin (GS1 AI 240, zo doet
         // GORE het) dat hoort bij een product met een tijdelijke EAN: dat is
         // dit product (v1.1.10). Bij het echte boeken ($koppelen) krijgt het
@@ -205,6 +215,17 @@ function splitsBekendOnbekend(array $lines, bool $koppelen = true): array {
     }
 
     return ['bekend' => $bekend, 'onbekend' => $onbekend];
+}
+
+/**
+ * Vervaldatum ('d-m-Y') waarmee dit lot van dit product eerder geboekt is,
+ * als die in het opgegeven jaar valt; anders null (v1.1.34).
+ */
+function bekendeVervaldatumVanLot(string $ean, string $lot, int $jaar): ?string {
+    $st = db()->prepare('SELECT vervaldatum FROM transactielog WHERE ean = :ean AND lot = :lot AND vervaldatum IS NOT NULL AND YEAR(vervaldatum) = :jaar ORDER BY id DESC LIMIT 1');
+    $st->execute([':ean' => $ean, ':lot' => $lot, ':jaar' => $jaar]);
+    $d = $st->fetchColumn();
+    return $d ? date('d-m-Y', strtotime((string) $d)) : null;
 }
 
 // -----------------------------------------------------------------
@@ -795,6 +816,28 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
         $lot = $parsed['lot'];
         $expirySql = gs1ExpiryToSqlDate($parsed['expiry']);
         $lotNotitie = null;
+
+        // v1.1.34: lot gescand, maar van de vervaldatum alleen het jaar (zie
+        // gs1SplitsLotJaarRegel()). De maand staat op de verpakking: vragen,
+        // behalve bij afboeken uit voorraad (dan telt het lot).
+        if ($lot !== null && $expirySql === null && !empty($parsed['vervalJaar'])) {
+            $invoer = $lotInvoer[$line] ?? null;
+            if ($invoer !== null && !empty($invoer['vervaldatum'])) {
+                $expirySql = (string) $invoer['vervaldatum'];
+                if (!empty($invoer['lot'])) $lot = trim((string) $invoer['lot']);
+                $lotNotitie = '(vervaldatum handmatig aangevuld: in de barcode alleen het jaar)';
+            } elseif ($invoer !== null && !empty($invoer['bevestigd'])) {
+                $lotNotitie = '(bevestigd: zonder vervaldatum geboekt)';
+            } elseif (!$altijdOplossen) {
+                $lotProblemen[] = [
+                    'line' => $line, 'ean' => $artikel['ean'], 'naam' => $artikel['naam'],
+                    'lot' => $lot, 'vervalJaar' => (int) $parsed['vervalJaar'], 'lotenOpVoorraad' => [],
+                ];
+                continue;
+            }
+            $resolved[] = $item + ['lot' => $lot, 'expirySql' => $expirySql, 'lotNotitie' => $lotNotitie];
+            continue;
+        }
 
         if ($lot === null && isLotVerwacht($artikel['ean'])) {
             $invoer = $lotInvoer[$line] ?? null;

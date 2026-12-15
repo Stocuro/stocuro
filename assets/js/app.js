@@ -1021,6 +1021,11 @@ const TRANSLATIONS = {
     onbOmschrijvingen: 'Description(s)',
     onbLotloos: 'This product has no lot number / expiry date (this is the correct barcode, nothing more to scan)',
     lotTitel: 'Missing lot number',
+    lotJaarTitel: 'Complete the expiry date',
+    lotJaarUitleg: 'The barcode only contains the year of the expiry date. Choose the month printed on the package (e.g. "EXP 03 2027").',
+    lotJaarMaand: 'Expiry month ({jaar})',
+    lotJaarKiesMaand: 'Choose the expiry month for every line first.',
+    slVervalJaar: 'expires {jaar} (month asked on submit)',
     lotUitleg: "This scan doesn't contain a lot number, but this product normally has one -- probably the wrong barcode was scanned. Resolve each one below before this submission is booked.",
     lotKiesOptie: 'Choose a lot...',
     lotGeen: '(no lot number)',
@@ -2988,6 +2993,11 @@ const TRANSLATIONS = {
     onbOmschrijvingen: 'Omschrijving(en)',
     onbLotloos: 'Dit product heeft geen lotnummer/vervaldatum (dit is de correcte barcode, verder niets te scannen)',
     lotTitel: 'Lotnummer ontbreekt',
+    lotJaarTitel: 'Vervaldatum aanvullen',
+    lotJaarUitleg: 'In de barcode staat alleen het jaar van de vervaldatum. Kies de maand die op de verpakking staat (bijv. "EXP 03 2027").',
+    lotJaarMaand: 'Vervalmaand ({jaar})',
+    lotJaarKiesMaand: 'Kies eerst bij elke regel de vervalmaand.',
+    slVervalJaar: 'vervalt {jaar} (maand wordt gevraagd bij indienen)',
     lotUitleg: 'Deze scan bevat geen lotnummer, maar dit product heeft normaal wel een lotnummer -- waarschijnlijk is de verkeerde barcode gescand. Los elke regel hieronder op voordat deze indiening geboekt wordt.',
     lotKiesOptie: 'Kies een lot...',
     lotGeen: '(geen lotnummer)',
@@ -9960,6 +9970,21 @@ function scanSamenvoegen(regels, tekst) {
     return delen.join('\n');
   }
 
+  // C. (v1.1.34) Productcode zonder GS1 + losse tekstcode "lot jaar" (bijv.
+  // Aguettant: "O370056770006 7" en "E1061A0103 2027"), in willekeurige
+  // volgorde -> "<productcode> | <lot> <jaar>". De maand van de vervaldatum
+  // wordt bij indienen gevraagd (gs1SplitsLotJaarRegel() in gs1_parser.php).
+  const lotJaarRegel = function (r) { return r.type === 'onbekend' && /^[A-Za-z0-9]{4,20} 20\d{2}$/.test(regel(r)); };
+  const productZonderLot = function (r) { return r.type === 'product' && !r.lot && regel(r).indexOf(' | ') === -1; };
+  let prod = null, lotJaar = null;
+  if (productZonderLot(vorige) && lotJaarRegel(nu)) { prod = vorige; lotJaar = nu; }
+  else if (lotJaarRegel(vorige) && productZonderLot(nu)) { prod = nu; lotJaar = vorige; }
+  if (prod) {
+    delen[Math.min(prod.i, lotJaar.i)] = regel(prod) + ' | ' + regel(lotJaar);
+    delen.splice(Math.max(prod.i, lotJaar.i), 1);
+    return delen.join('\n');
+  }
+
   // B. Complete scan vervangt de foute scan(s) direct ervoor.
   if (nu.type === 'product' && !mist(nu)) {
     const weg = [];
@@ -13514,10 +13539,23 @@ function toonLotOntbrekendPaneel(containerId, lotProblemen, onIndienen) {
     return '[data-regel="' + regel.replace(/"/g, '\\"') + '"]';
   }
 
+  // v1.1.34: regels met lot maar van de vervaldatum alleen het jaar.
+  const alleenJaar = lotProblemen.every(function (p) { return p.vervalJaar; });
   let html = '<div class="login-error" style="display:block; background:#fff8e1; border-color:#f5a623; color:#333;">';
-  html += '<strong>' + t('lotTitel') + '</strong><p>' + t('lotUitleg') + '</p>';
+  html += '<strong>' + t(alleenJaar ? 'lotJaarTitel' : 'lotTitel') + '</strong><p>' + t(alleenJaar ? 'lotJaarUitleg' : 'lotUitleg') + '</p>';
   lotProblemen.forEach(function (p) {
     html += '<div class="form-group" style="border-top:1px solid #eee; padding-top:10px;"><label>' + escapeHtml(p.naam) + ' <code>' + escapeHtml(p.ean) + '</code></label>';
+    if (p.vervalJaar) {
+      // Alleen de maand kiezen; de vervaldatum wordt de laatste dag daarvan
+      // (zoals "EXP 03 2027" bedoeld is). Lot staat al ingevuld.
+      html += '<div class="edit-grid">';
+      html += '<div class="form-group"><label>' + t('lotNummerLabel') + '</label><input type="text" class="lot-nummer-input" data-regel="' + escapeAttr(p.line) + '" value="' + escapeAttr(p.lot || '') + '"></div>';
+      html += '<div class="form-group"><label>' + escapeHtml(tf('lotJaarMaand', { jaar: p.vervalJaar })) + '</label><select class="lot-jaar-maand" data-regel="' + escapeAttr(p.line) + '" data-jaar="' + escapeAttr(String(p.vervalJaar)) + '"><option value="">--</option>';
+      for (let m = 1; m <= 12; m++) html += '<option value="' + m + '">' + (m < 10 ? '0' : '') + m + ' ' + p.vervalJaar + '</option>';
+      html += '</select><input type="hidden" class="lot-vervaldatum-input" data-regel="' + escapeAttr(p.line) + '"></div>';
+      html += '</div></div>';
+      return;
+    }
 
     html += '<div class="form-group"><label>' + t('gs1LotScanLabel') + '</label><input type="text" class="lot-gs1-scan-input" data-regel="' + escapeAttr(p.line) + '" placeholder="' + escapeAttr(t('gs1LotScanPlaceholder')) + '"></div>';
 
@@ -13549,6 +13587,18 @@ function toonLotOntbrekendPaneel(containerId, lotProblemen, onIndienen) {
     wireGs1LotScanInput(scanEl, container.querySelector('.lot-nummer-input' + sel), container.querySelector('.lot-vervaldatum-input' + sel));
   });
 
+  // v1.1.34: maand gekozen -> vervaldatum = laatste dag van die maand.
+  container.querySelectorAll('.lot-jaar-maand').forEach(function (selectEl) {
+    selectEl.addEventListener('change', function () {
+      const datumEl = container.querySelector('.lot-vervaldatum-input' + regelSelector(selectEl.getAttribute('data-regel')));
+      if (!datumEl) return;
+      const m = parseInt(selectEl.value, 10), j = parseInt(selectEl.getAttribute('data-jaar'), 10);
+      if (!m) { datumEl.value = ''; return; }
+      const laatste = new Date(j, m, 0).getDate();
+      datumEl.value = j + '-' + (m < 10 ? '0' : '') + m + '-' + laatste;
+    });
+  });
+
   // "Kies uit voorraad"-dropdown vult diezelfde twee velden -- zo is er
   // geen apart verzamelpad meer nodig voor die keuze bij het indienen.
   document.querySelectorAll('.lot-keuze-select').forEach(function (selectEl) {
@@ -13576,6 +13626,9 @@ function toonLotOntbrekendPaneel(containerId, lotProblemen, onIndienen) {
         lotInvoer[regel] = { lot: inp.value.trim(), vervaldatum: (vervaldatumInp && vervaldatumInp.value) || null };
       }
     });
+    // v1.1.34: bij "alleen jaar" is de maand verplicht.
+    const zonderMaand = Array.prototype.some.call(container.querySelectorAll('.lot-jaar-maand'), function (el) { return !el.value; });
+    if (zonderMaand) { alert(t('lotJaarKiesMaand')); return; }
     onIndienen(lotInvoer);
   });
 }
@@ -14380,7 +14433,7 @@ function initScanLijst(opts) {
         const badges = [];
         let sub = '';
         if (g.type === 'product') {
-          sub = [g.lot ? t('colLot') + ' ' + g.lot : '', g.vervaldatum || ''].filter(Boolean).join(' · ');
+          sub = [g.lot ? t('colLot') + ' ' + g.lot : '', g.vervaldatum || (g.vervalJaar ? tf('slVervalJaar', { jaar: g.vervalJaar }) : '')].filter(Boolean).join(' · ');
           if (g.dagen !== null && g.dagen !== undefined) {
             if (opts.soort === 'afboeken') {
               if (g.dagen >= 0) badges.push(['let', tf('slNogNietVervallen', { datum: g.vervaldatum })]);

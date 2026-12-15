@@ -49,7 +49,8 @@ function scanPreview(array $regels, string $locatie): array {
         $mist = [];
         if (!$losStukViaDoos) {
             if ($verwachtCache[$ean]['lot'] && $zonderLot) $mist[] = 'lot';
-            if ($verwachtCache[$ean]['vervaldatum'] && !$vervalSql) $mist[] = 'vervaldatum';
+            // v1.1.34: alleen het jaar gescand: de maand wordt bij indienen gevraagd.
+            if ($verwachtCache[$ean]['vervaldatum'] && !$vervalSql && empty($item['parsed']['vervalJaar'])) $mist[] = 'vervaldatum';
         }
         $uit[] = [
             'i' => $i, 'line' => $line, 'type' => 'product', 'ean' => $ean, 'naam' => $a['naam'], 'mist' => $mist,
@@ -59,6 +60,7 @@ function scanPreview(array $regels, string $locatie): array {
             'lotViaDoos' => $losStukViaDoos && $zonderLot,
             'hoeveelheid' => (int) $a['hoeveelheid'], 'lot' => $item['parsed']['lot'] ?? null,
             'vervaldatum' => $vervalSql ? date('d-m-Y', strtotime($vervalSql)) : null, 'dagen' => $dagen,
+            'vervalJaar' => $item['parsed']['vervalJaar'] ?? null,
             'opLocatie' => ($locatie !== '' && $voorraadCache[$ean] !== null) ? (int) $voorraadCache[$ean] : null,
         ];
     }
