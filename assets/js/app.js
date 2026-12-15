@@ -825,7 +825,6 @@ const TRANSLATIONS = {
     htGeenLot: 'no lot',
     htUitleg: 'Scan every unit of this product you find at this location, also in other cabinets of this room. Other products and unknown barcodes do not count. Nothing is booked until you click Save after checking.',
     htScanLabel: 'Units found',
-    htScanPlaceholder: 'Scan here...',
     htControleer: 'Check',
     htNietsGevonden: 'Nothing found',
     htNietsVraag: 'Is there really no {naam} left at {locatie}? Then all {n} units will be written off as shortage (after checking).',
@@ -2804,7 +2803,6 @@ const TRANSLATIONS = {
     htGeenLot: 'zonder lot',
     htUitleg: 'Scan alle exemplaren van dit product die je op deze locatie vindt, ook als ze in een andere kast van deze ruimte liggen. Andere producten en onbekende barcodes tellen niet mee. Er wordt pas iets geboekt als je na het controleren op Opslaan klikt.',
     htScanLabel: 'Gevonden exemplaren',
-    htScanPlaceholder: 'Scan hier...',
     htControleer: 'Controleren',
     htNietsGevonden: 'Niets gevonden',
     htNietsVraag: 'Ligt er echt geen enkele {naam} meer op {locatie}? Dan worden alle {n} stuks als tekort afgeboekt (na controle).',
@@ -9714,13 +9712,16 @@ function renderHertelling(stand) {
     + '<div class="value-sub">' + (stand.regels.length ? stand.regels.map(function (l) { return escapeHtml((l.lot || t('htGeenLot')) + ': ' + l.systeem); }).join(' · ') : t('htGeenVoorraad')) + '</div></div></div>';
   html += '<p class="form-hint">' + t('htUitleg') + '</p>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
-  html += '<div class="form-group"><label>' + t('htScanLabel') + '</label><textarea id="htGs1" rows="6" placeholder="' + escapeAttr(t('htScanPlaceholder')) + '"></textarea><div id="htGs1Hint" class="gs1-hint" style="display:none;"></div></div>';
+  // v1.1.35: zelfde scanvak en live scanlijst als de andere scanschermen:
+  // je ziet wat je scant, en losse EAN- en lot/datumcodes worden samengevoegd.
+  html += stapHtml(1, t('htScanLabel'), scanVakHtml('htGs1', 'htGs1Hint', 'htLijst'));
   html += '<div class="edit-actions"><button class="edit-save" id="htControleer">' + t('htControleer') + '</button> '
     + (stand.systeemTotaal > 0 ? '<button class="action-btn" id="htNiets">' + t('htNietsGevonden') + '</button>' : '') + '</div>';
   html += '<div id="lotPaneel"></div><div id="htUitkomst"></div>';
   document.getElementById('content').innerHTML = html;
   wire('backBtn', goBack);
   initGs1ScanHint('htGs1', 'htGs1Hint');
+  initScanLijst({ ta: 'htGs1', lijst: 'htLijst', soort: 'telling', locatie: function () { return stand.locatie; } });
   focusScanVeld(document.getElementById('htGs1')); // v1.1.8: meteen klaar om te scannen
   const errorEl = document.getElementById('formError');
   const toonFout = function (m) { errorEl.textContent = m || t('somethingWrong'); errorEl.style.display = 'block'; };
@@ -9776,6 +9777,7 @@ function renderHertelUitkomst(r, gs1, nietsGevonden, lotInvoer) {
     apiPost('api/hertelling.php', { actie: 'verwerk', ean: r.ean, locatie: r.locatie, gs1_raw: gs1, niets_gevonden: nietsGevonden, lot_invoer: lotInvoer }, function (res) {
       if (res.lotOntbrekend || !res.success) { btn.disabled = false; alert(res.error || t('somethingWrong')); return; }
       alert(res.verwerkt ? tf('htOpgeslagen', { n: res.verwerkt }) : t('htOpgeslagenGeen'));
+      actiefScanVeld = null; // opgeslagen: bij het wegnavigeren niet om "scans weggooien" vragen
       if (hertelTerugNaar) { const terug = hertelTerugNaar; hertelTerugNaar = null; terug(); } else showProductDetail(r.ean);
     }, function (err) { btn.disabled = false; alert((err && err.error) || t('somethingWrong')); });
   });

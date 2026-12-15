@@ -60,6 +60,11 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.35 — Recount uses the same scan list.** The recount screen
+  (🔁 Recount on the product page and in Reports) now has the same scan box
+  and live scan list as the other scan screens: you see what you scan, with
+  lot and expiry date, and a separate EAN barcode and lot/date barcode (or a
+  product code plus a "lot year" code) are merged into one line.
 - **v1.1.34 — Product code plus a separate "lot year" code.** Some
   manufacturers (e.g. Aguettant) print two plain-text codes instead of GS1:
   one with the product and one with the lot and only the year of the expiry
