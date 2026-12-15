@@ -60,6 +60,11 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.33 — Put-away list only for overflow.** After a goods receipt,
+  the put-away list now only appears when items go to the storeroom as
+  overflow (the receiving location was already at its maximum). Items that
+  stay at the location where they were received no longer need to be
+  ticked off.
 - **v1.1.32 — Replacement: the highest min/max counts, not the sum.**
   When the replacement product has a min/max of its own at a location, the
   place is now filled up to the higher of its own min/max and that of the
@@ -120,10 +125,10 @@ file that blocks all direct web access (`Require all denied`).
 - **v1.1.26 — Put-away list after receiving.** After every receipt a
   put-away list per destination and cabinet: overflow to storage on top in
   orange with a large banner, its own sound (three rising tones) and
-  vibration; normal destinations in green. Every line can be ticked off;
-  until all overflow is ticked off a reminder stays visible bottom right on
-  every screen. Kept in the browser (localStorage), so it survives a page
-  change or reload on that device.
+  vibration; normal destinations in green (no longer shown since v1.1.33).
+  Every line can be ticked off; until all overflow is ticked off a reminder
+  stays visible bottom right on every screen. Kept in the browser
+  (localStorage), so it survives a page change or reload on that device.
 - **v1.1.25 — Storage is overflow.** Receiving at a location first fills
   each product up to that location's maximum; whatever does not fit is
   booked straight into storage (its fixed cabinet), with a message and a

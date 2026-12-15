@@ -13952,20 +13952,22 @@ function scanVakHtml(taId, hintId, lijstId) {
 
 // -----------------------------------------------------------------
 // Wegleglijst na Ontvangst (v1.1.26). Per bestemming (locatie + kast)
-// hoeveel van welk product erheen moet. Wat als overloop naar het magazijn
-// gaat, staat bovenaan in oranje, met een eigen geluid en een herinnering
+// hoeveel van welk product erheen moet. Sinds v1.1.33 alleen voor overloop
+// naar het magazijn: wat gewoon op de ontvangstlocatie blijft, hoeft niet
+// afgevinkt te worden. Oranje, met een eigen geluid en een herinnering
 // rechtsonder op elk scherm, tot alles is afgevinkt. Bewaard in de browser
 // (localStorage), zodat de lijst een paginawissel overleeft.
 // -----------------------------------------------------------------
 const WL_SLEUTEL = 'stocuroWegleglijst';
-function wlLees() { try { return JSON.parse(localStorage.getItem(WL_SLEUTEL) || '[]') || []; } catch (e) { return []; } }
+// v1.1.33: alleen overloopregels (oude gewone regels van vóór v1.1.33 vallen weg).
+function wlLees() { try { return (JSON.parse(localStorage.getItem(WL_SLEUTEL) || '[]') || []).filter(function (i) { return i.overloop; }); } catch (e) { return []; } }
 function wlBewaar(items) { try { if (items.length) localStorage.setItem(WL_SLEUTEL, JSON.stringify(items)); else localStorage.removeItem(WL_SLEUTEL); } catch (e) { /* geen opslag */ } }
 
 function wlVoegToe(wegleggen) {
   // Afgevinkte regels van een vorige ronde vallen weg; open regels blijven staan.
   const items = wlLees().filter(function (i) { return !i.klaar; });
   const ronde = Date.now();
-  (wegleggen || []).forEach(function (w, idx) {
+  (wegleggen || []).filter(function (w) { return w.overloop; }).forEach(function (w, idx) {
     items.push({ id: ronde + '-' + idx, ean: w.ean, naam: w.naam, locatie: w.locatie, kast: w.kast || '', aantal: w.aantal, overloop: !!w.overloop, klaar: false });
   });
   wlBewaar(items);
@@ -14701,7 +14703,7 @@ function renderScanOntvangstForm(locRows) {
         return;
       }
       toonScanResultaat('scanResultaat', tf('roProcessed', { n: result.verwerkt, m: result.overgeslagen }), lijst.groepen(), (result.meldingen || []).map(function (m) { return 'ℹ️ ' + m; }), 'ontvangstGs1');
-      // v1.1.26: wegleglijst per bestemming; overloop naar het magazijn valt op.
+      // v1.1.26: wegleglijst; sinds v1.1.33 alleen voor overloop naar het magazijn.
       wlVoegToe(result.wegleggen || []);
       lijst.wissen();
       // : na een geslaagde actie op deze pagina blijven
