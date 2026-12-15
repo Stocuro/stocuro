@@ -233,7 +233,7 @@ function gs1LeesVervaldatum(string $dateStr): ?string {
  *
  * @return array{0:string,1:int} [waarde, aantal_gelezen_tekens]
  */
-function gs1LeesVariabeleWaarde(string $remaining, bool $metScheiding = false): array {
+function gs1LeesVariabeleWaarde(string $remaining, bool $metScheiding = false, bool $isSerienummer = false): array {
     // v1.1.22: een scheidingsteken sluit de waarde af; dan is er niets te raden.
     $gs = strpos($remaining, GS1_SCHEIDING);
     if ($gs !== false) return [substr($remaining, 0, min($gs, 40)), $gs];
@@ -271,6 +271,21 @@ function gs1LeesVariabeleWaarde(string $remaining, bool $metScheiding = false): 
     // Afkappen alleen als ALLES wat erachter staat een geldige reeks
     // GS1-velden is, zie gs1IsGeldigeStaart(). Na de 240-zoektocht, zodat
     // "lot 240ref 11datum 17datum" bij 240 blijft afkappen.
+    // v1.1.36: Duitse geneesmiddelen (securPharm) hebben de volgorde
+    // serienummer (21) -> lot (10) -> vervaldatum (17) -> PZN (710), zonder
+    // scheidingsteken. Het lot zat dan in het serienummer (Midazolam-hameln:
+    // "21 1KNKH7DKNC4528 10 414501 17 270430 710 05918524"). Alleen bij een
+    // serienummer, en alleen als na het lot een geldige reeks vaste velden
+    // tot het einde volgt: "10" + lot + bijv. (17)datum (710)PZN.
+    if ($isSerienummer) {
+        $n = strlen($remaining);
+        for ($i = 8; $i <= min(20, $n - 11); $i++) {
+            if (substr($remaining, $i, 2) !== '10') continue;
+            for ($k = $i + 3; $k <= min($i + 22, $n - 8); $k++) {
+                if (gs1IsGeldigeStaart(substr($remaining, $k))) return [substr($remaining, 0, $i), $i];
+            }
+        }
+    }
     for ($i = 3; $i <= strlen($remaining) - 8; $i++) {
         if (gs1IsGeldigeStaart(substr($remaining, $i))) return [substr($remaining, 0, $i), $i];
     }
@@ -331,7 +346,8 @@ function gs1IsGeldigeStaart(string $s): bool {
             if (!gs1GtinControleOk(substr($s, 2, 14))) return false;
             $s = (string) substr($s, 16);
         } else {
-            return $vast && preg_match('/^(240|241|10|21|30|9\d)[\x21-\x7E]{1,30}$/', $s) === 1;
+            // 710-715: nationaal geneesmiddelnummer (bijv. Duitse PZN), v1.1.36.
+            return $vast && preg_match('/^(240|241|71[0-5]|10|21|30|9\d)[\x21-\x7E]{1,30}$/', $s) === 1;
         }
         $vast = true;
     }
@@ -467,6 +483,16 @@ function parseGS1Raw(?string $rawString): array {
             continue;
         }
 
+        // v1.1.36: nationaal geneesmiddelnummer (710-715, bijv. Duitse PZN)
+        // overslaan, zodat er geen lot of datum uit wordt "gelezen". Alleen
+        // na een vervaldatum of lot: dan staat hier echt een veld.
+        if (preg_match('/^71[0-5]$/', $ai3) && ($expiry !== null || $lot !== null)) {
+            $pos += 3;
+            [, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos), $metScheiding);
+            $pos += $gelezen;
+            continue;
+        }
+
         $ai2 = substr($rawString, $pos, 2);
         if ($ai2 === '01' && $ean === '') {
             $pos += 2;
@@ -507,7 +533,7 @@ function parseGS1Raw(?string $rawString): array {
         }
         if ($ai2 === '21' && $serienummer === null) {
             $pos += 2;
-            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos), $metScheiding);
+            [$waarde, $gelezen] = gs1LeesVariabeleWaarde(substr($rawString, $pos), $metScheiding, true);
             $serienummer = trim($waarde);
             $pos += $gelezen;
             continue;

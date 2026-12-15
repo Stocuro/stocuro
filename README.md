@@ -60,6 +60,13 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.36 — German medicine barcodes.** Barcodes with the order serial
+  number → lot → expiry → national drug number (AI 710–715, e.g. the German
+  PZN) and no separator are read correctly: before, the lot and expiry ended
+  up inside the serial number (Midazolam-hameln, Ciprofloxacin Aurobindo).
+  Existing bookings can be corrected with Beheer → Back-ups → Lotnummers
+  herstellen. All 1427 real scans in the database were re-read: only these
+  two change.
 - **v1.1.35 — Recount uses the same scan list.** The recount screen
   (🔁 Recount on the product page and in Reports) now has the same scan box
   and live scan list as the other scan screens: you see what you scan, with

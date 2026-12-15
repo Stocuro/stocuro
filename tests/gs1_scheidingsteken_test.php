@@ -59,6 +59,12 @@ check('hetzelfde GTIN twee keer is geen tweede product', (parseGS1Raw('010088445
 
 // Hulpfuncties.
 check('GTIN-controlecijfer', gs1GtinControleOk($G) && !gs1GtinControleOk('09999990000447'));
+// v1.1.36: Duitse geneesmiddelen, serienummer -> lot -> vervaldatum -> PZN (710).
+check('Midazolam: lot uit het serienummer, PZN (710) overgeslagen', lees('0104260016655984211KNKH7DKNC4528104145011727043071005918524') === ['414501', '2027-04-30', '1KNKH7DKNC4528']);
+check('Ciprofloxacine: serienummer -> lot -> vervaldatum', lees('010871604902414421N106K8HC20KH2T310AAVC25005B17290930') === ['AAVC25005B', '2029-09-30', 'N106K8HC20KH2T3']);
+check('PZN met scheidingsteken', lees("01{$G}21SER123456|10LOT77|17270430|71005918524") === ['LOT77', '2027-04-30', 'SER123456']);
+check('serienummer met "10" zonder geldige staart blijft heel', lees("01{$G}21AB10CD10EF") === ['AB10CD10EF', null, 'AB10CD10EF']);
+check('staart: datum + PZN', gs1IsGeldigeStaart('1727043071005918524'));
 check('staart: datum + variabel veld', gs1IsGeldigeStaart('172805312111675778291242'));
 check('staart: alleen variabel veld telt niet', !gs1IsGeldigeStaart('913101') && !gs1IsGeldigeStaart('219'));
 
