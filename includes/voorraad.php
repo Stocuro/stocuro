@@ -383,22 +383,31 @@ function voorraadStatus(): array {
 
             // v1.1.28: vervangt dit artikel een niet-leverbaar artikel, dan
             // vult het ook diens plek aan. De voorraad die van het oude
-            // artikel nog ligt telt mee: min/max hier = eigen min/max + wat
-            // het oude artikel nog tekortkomt t.o.v. zijn eigen min/max.
-            // Zo werken bijvullen, bestellen en overloop zonder aanpassing.
+            // artikel nog ligt telt mee. Zo werken bijvullen, bestellen en
+            // overloop zonder aanpassing.
+            // v1.1.32: samen gelden de HOOGSTE min/max (eigen of die van de
+            // oude artikelen), niet de som: heeft de vervanger dezelfde
+            // min/max gekregen als het oude artikel, dan verdubbelt de plek
+            // niet. min/max hier = dat doel min de oude voorraad.
             $vervangtVoor = [];
-            $huidigSamen = $huidig; $minSamen = $min; $maxSamen = $max;
+            $oudMin = 0; $oudMax = 0; $oudHuidig = 0;
             foreach ($vervangingen[$ean] ?? [] as $oudEan) {
                 $oud = $artikelen[$oudEan] ?? null;
                 if ($oud === null) continue;
                 [$oMin, $oMax] = artikelMinMax($oud, $locatie);
                 $oHuidig = (int) ($netto[$oudEan][$locatie] ?? 0);
                 if ($oMin === 0 && $oMax === 0) continue;
-                $min += max(0, $oMin - max(0, $oHuidig));
-                $max += max(0, $oMax - max(0, $oHuidig));
-                $huidigSamen += max(0, $oHuidig); $minSamen += $oMin; $maxSamen += $oMax;
+                $oudMin += $oMin; $oudMax += $oMax; $oudHuidig += max(0, $oHuidig);
                 if ($kastlocatie === '') $kastlocatie = artikelKastlocatie($oud, $locatie);
                 $vervangtVoor[] = ['ean' => (string) $oudEan, 'naam' => $oud['productnaam'], 'huidig' => $oHuidig, 'min' => $oMin, 'max' => $oMax];
+            }
+            $huidigSamen = $huidig; $minSamen = $min; $maxSamen = $max;
+            if ($vervangtVoor) {
+                $minSamen = max($eigenMin, $oudMin);
+                $maxSamen = max($eigenMax, $oudMax);
+                $huidigSamen = $huidig + $oudHuidig;
+                $min = max(0, $minSamen - $oudHuidig);
+                $max = max(0, $maxSamen - $oudHuidig);
             }
 
             // Skip alleen als min=0 EN max=0 EN huidig=0 (zelfde regel als getOverzichtData)

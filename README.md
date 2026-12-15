@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.32 — Replacement: the highest min/max counts, not the sum.**
+  When the replacement product has a min/max of its own at a location, the
+  place is now filled up to the higher of its own min/max and that of the
+  product it replaces, instead of both added together. A replacement that
+  was given the same min/max as the old product no longer doubles the
+  stock. The old product's remaining stock still counts.
 - **v1.1.31 — Two-step verification (optional).** After the password, a
   6-digit code from an authenticator app (Microsoft Authenticator, Google
   Authenticator, ...; the open TOTP standard, no link with a provider). Off
@@ -97,7 +103,8 @@ file that blocks all direct web access (`Require all denied`).
   min/max and cabinet stay in place and are replenished with the
   replacement: restocking, ordering and overflow on receipt use the
   replacement's own min/max plus what the old product is still short of
-  its min/max (its remaining stock counts). The replacement is booked into
+  its min/max (its remaining stock counts; since v1.1.32 the higher of the
+  two min/max instead of the sum). The replacement is booked into
   the old product's cabinet when it has none of its own there. Chains
   (A → B → C) are followed to the first active product. The replacement's
   page shows "Alternative for: …" with a link, and per location what it

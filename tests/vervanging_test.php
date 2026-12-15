@@ -52,16 +52,31 @@ check('oude artikel staat niet op bijvullen of bestellen', !array_filter(getBood
     && !array_filter(getBestellersData(), fn($i) => $i['ean'] === $OUD));
 check('vervanger wordt besteld: 4 stuks', (bool) array_filter(getBestellersData(), fn($i) => $i['ean'] === $NIEUW && $i['totaalNodig'] === 4));
 
-// Eigen min/max van de vervanger wordt opgeteld.
+// v1.1.32: eigen min/max van de vervanger: de hoogste geldt, niet de som.
 $pdo->prepare("INSERT INTO product_plek (ean, locatie_sleutel, kast_id, is_vast, min_aantal, max_aantal) VALUES (?, 'ik', ?, 1, 0, 3)")->execute([$NIEUW, $kast]);
 plekCacheLegen();
 $r = rij($NIEUW, $loc);
-check('eigen max 3 + tekort 4 = 7', $r && $r['max'] === 7 && $r['eigenMax'] === 3);
+check('eigen max 3 < oude max 6: doel 6, min 2 oude voorraad = 4', $r && $r['max'] === 4 && $r['eigenMax'] === 3);
+
+// Zelfde min/max als het oude artikel (zoals NaCl Ecobag -> Baxter): geen verdubbeling.
+$pdo->prepare("UPDATE product_plek SET max_aantal = 6 WHERE ean = ? AND locatie_sleutel = 'ik'")->execute([$NIEUW]);
+plekCacheLegen();
+$r = rij($NIEUW, $loc);
+check('eigen max 6 = oude max 6: doel 6, max 4 (niet 10)', $r && $r['max'] === 4 && $r['eigenMax'] === 6);
+
+// Eigen max hoger: die geldt.
+$pdo->prepare("UPDATE product_plek SET max_aantal = 8 WHERE ean = ? AND locatie_sleutel = 'ik'")->execute([$NIEUW]);
+plekCacheLegen();
+$r = rij($NIEUW, $loc);
+check('eigen max 8 > oude max 6: doel 8, max 6', $r && $r['max'] === 6);
+check('status samen: 2 van 8 = LAAG', $r && $r['voorraadStatus'] === 'LAAG');
+$pdo->prepare("UPDATE product_plek SET max_aantal = 3 WHERE ean = ? AND locatie_sleutel = 'ik'")->execute([$NIEUW]);
+plekCacheLegen();
 
 // Oude voorraad op: hele plek naar de vervanger.
 $pdo->prepare("INSERT INTO transactielog (tijdstempel, ean, locatie, kast_id, transactietype, hoeveelheid, aangemaakt_door) VALUES (NOW(), ?, ?, ?, 'Verbruik', 2, 'test')")->execute([$OUD, $loc, $kast]);
 $r = rij($NIEUW, $loc);
-check('oude voorraad op: max 3 + 6 = 9', $r && $r['max'] === 9);
+check('oude voorraad op: hoogste max = 6', $r && $r['max'] === 6);
 
 // Keten: KETEN is niet leverbaar en vervangen door OUD, die zelf vervangen is door NIEUW.
 $oudId = (int) $pdo->query("SELECT id FROM artikelen WHERE ean = '$OUD'")->fetchColumn();
