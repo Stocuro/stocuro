@@ -713,8 +713,9 @@ function lotAltijdVerplicht(string $ean): bool {
  * Lot via de doos (v1.1.17, migratie 069): het losse stuk heeft geen lot of
  * vervaldatum, de doos wel. Ontvangst: de doos scannen (doos-EAN, lot +
  * datum, zoveel stuks). Een los stuk scannen geeft geen foutsignaal; bij
- * afboeken neemt Stocuro het enige of oudste lot op de locatie
- * (losLottenOp(), net als bij elke scan zonder lot).
+ * afboeken neemt Stocuro eerst de voorraad zonder lot op de locatie
+ * (v1.1.38), daarna het enige of oudste lot (losLottenOp()). Een los stuk
+ * ontvangen zonder lot wordt zonder lot geboekt, zonder vraag.
  */
 function lotViaDoos(string $ean): bool {
     $stmt = db()->prepare('SELECT lot_tracking FROM artikelen WHERE ean = :ean');
@@ -778,6 +779,32 @@ function lotenOpVoorraadVoorEanLocatie(string $ean, string $locatie): array {
         }
     }
     return $resultaat;
+}
+
+/**
+ * Voorraad ZONDER lot voor één EAN op één locatie (v1.1.38), per
+ * vervaldatum: eerst de partijen met een vervaldatum (oudste eerst), dan
+ * die zonder. Gebruikt bij "Lot via de doos": een los stuk zonder lot gaat
+ * eerst van deze voorraad af, zie losLottenOp() in includes/transacties.php.
+ * Zelfde bronnen als lotenOpVoorraadVoorEanLocatie() (Noodbak-alias en
+ * voorraadLot()).
+ *
+ * @return list<array{vervaldatum_sql:?string, aantal:int}>
+ */
+function voorraadZonderLotVoorEanLocatie(string $ean, string $locatie): array {
+    $alias = plekScanAlias($locatie);
+    $rijen = $alias !== null
+        ? plekKastVoorraadPerLot($alias['locatie'], $alias['kast'])
+        : array_filter(voorraadLot(), fn($r) => $r['locatie'] === $locatie);
+    $perDatum = [];
+    foreach ($rijen as $r) {
+        if ((string) $r['ean'] !== $ean || ($r['lot'] !== null && $r['lot'] !== '') || (int) $r['huidig'] <= 0) continue;
+        $d = $r['vervaldatum_sql'] ?: null;
+        $perDatum[$d ?? ''] = ['vervaldatum_sql' => $d, 'aantal' => ($perDatum[$d ?? '']['aantal'] ?? 0) + (int) $r['huidig']];
+    }
+    $uit = array_values($perDatum);
+    usort($uit, fn($a, $b) => ($a['vervaldatum_sql'] === null) <=> ($b['vervaldatum_sql'] === null) ?: strcmp((string) $a['vervaldatum_sql'], (string) $b['vervaldatum_sql']));
+    return $uit;
 }
 
 /**

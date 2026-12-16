@@ -7,6 +7,7 @@
  * Draaien: php tests/demodata_test.php
  */
 declare(strict_types=1);
+ini_set('memory_limit', '1G'); // een jaar demodata als SQL-tekst, twee keer voor de seed-vergelijking
 require_once __DIR__ . '/../includes/demodata.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/constants.php';

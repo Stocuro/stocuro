@@ -60,6 +60,12 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.38 — Lot via the box: stock without lot first.** For products set
+  to "Lot via the box", a single item scanned without a lot is now received
+  without a lot (no lot question any more). When booking out (consumption,
+  expired, moving, return) a single item without a lot first comes off the
+  stock without a lot at that location, oldest expiry first; only when that
+  is gone does the only/oldest box lot get used. Counts are unchanged.
 - **v1.1.37 — Suggestion: lot via the box.** Administrator tasks show
   products whose single item is scanned with a bare barcode (EAN only, at
   least 3 times in 90 days) and never with a lot in the barcode. If the box

@@ -807,6 +807,10 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
     $resolved = [];
     $lotProblemen = [];
     $lotenCache = [];
+    // v1.1.38: resterende voorraad zonder lot per EAN|locatie binnen deze
+    // indiening (lot via de doos), zodat twee losse stuks niet allebei de
+    // laatste stuk zonder lot "pakken".
+    $zonderLotRest = [];
     foreach ($items as $item) {
         $parsed = $item['parsed'];
         $artikel = $item['artikel'];
@@ -866,7 +870,29 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
                 // performance): voorraadLot() rekent de hele voorraad door.
                 $lotenHier = $gebruiktVoorraadResolutie
                     ? ($lotenCache[$artikel['ean'] . '|' . $effectieveLocatie] ??= lotenOpVoorraadVoorEanLocatie($artikel['ean'], $effectieveLocatie)) : [];
-                if (count($kandidatenInIndiening) === 1) {
+                // v1.1.38, lot via de doos: een los stuk (1 per scan) heeft
+                // zelf nooit een lot. Ontvangst: zonder lot boeken, niet
+                // vragen. Afboeken uit voorraad: eerst de voorraad zonder lot
+                // op deze locatie (de oudste, van vóór de doos-lotten), pas
+                // daarna een doos-lot. Telling/hertelling: ongewijzigd.
+                $losStukViaDoos = (int) $artikel['hoeveelheid'] === 1 && lotViaDoos((string) $artikel['ean']);
+                $zonderLotPartij = null;
+                if ($losStukViaDoos && $altijdOplossen) {
+                    $sleutel = $artikel['ean'] . '|' . $effectieveLocatie;
+                    $zonderLotRest[$sleutel] ??= voorraadZonderLotVoorEanLocatie((string) $artikel['ean'], $effectieveLocatie);
+                    foreach ($zonderLotRest[$sleutel] as $k => $partij) {
+                        if ($partij['aantal'] <= 0) continue;
+                        $zonderLotRest[$sleutel][$k]['aantal']--;
+                        $zonderLotPartij = $partij;
+                        break;
+                    }
+                }
+                if ($losStukViaDoos && !$gebruiktVoorraadResolutie && !$altijdOplossen) {
+                    $lotNotitie = '(lot via de doos: los stuk zonder lot ontvangen)';
+                } elseif ($zonderLotPartij !== null) {
+                    $expirySql = $zonderLotPartij['vervaldatum_sql'];
+                    $lotNotitie = '(lot via de doos: los stuk afgeboekt van de voorraad zonder lot op deze locatie)';
+                } elseif (count($kandidatenInIndiening) === 1) {
                     // (string) cast is nodig: een puur numeriek lotnummer
                     // (bv. "2026050903") wordt door PHP automatisch als
                     // INTEGER array-sleutel opgeslagen -- zonder deze cast
