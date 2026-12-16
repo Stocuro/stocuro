@@ -28,6 +28,7 @@ require_once __DIR__ . '/locaties.php';
 // AddArtikel() voor
 // maakArtikelenVoorOnbekendeRegels() hieronder.
 require_once __DIR__ . '/artikelen.php';
+require_once __DIR__ . '/ontvangst_verdelen.php';
 // PasGs1CorrectieToe() in
 // splitsBekendOnbekend() hieronder.
 require_once __DIR__ . '/lot_correcties.php';
@@ -811,6 +812,8 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
     // indiening (lot via de doos), zodat twee losse stuks niet allebei de
     // laatste stuk zonder lot "pakken".
     $zonderLotRest = [];
+    // v1.1.39: idem bij telling/hertelling (zonder lot, daarna doos-lotten).
+    $telPool = [];
     foreach ($items as $item) {
         $parsed = $item['parsed'];
         $artikel = $item['artikel'];
@@ -874,7 +877,7 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
                 // zelf nooit een lot. Ontvangst: zonder lot boeken, niet
                 // vragen. Afboeken uit voorraad: eerst de voorraad zonder lot
                 // op deze locatie (de oudste, van vóór de doos-lotten), pas
-                // daarna een doos-lot. Telling/hertelling: ongewijzigd.
+                // daarna een doos-lot. Telling/hertelling: zie hieronder.
                 $losStukViaDoos = (int) $artikel['hoeveelheid'] === 1 && lotViaDoos((string) $artikel['ean']);
                 $zonderLotPartij = null;
                 if ($losStukViaDoos && $altijdOplossen) {
@@ -887,8 +890,42 @@ function losLottenOp(array $items, bool $gebruiktVoorraadResolutie, array $lotIn
                         break;
                     }
                 }
+                // v1.1.39, lot via de doos bij telling/hertelling: het losse
+                // stuk wordt nooit om een lot gevraagd. De getelde stuks
+                // vullen eerst de voorraad zonder lot op deze locatie, dan
+                // de doos-lotten (oudste vervaldatum eerst), tot hun aantal
+                // in het systeem; wat daarboven komt telt als zonder lot.
+                // Zo geeft een telling die klopt geen verschillen per lot.
+                $telPartij = null;
+                if ($losStukViaDoos && $gebruiktVoorraadResolutie && !$altijdOplossen) {
+                    $sleutel = $artikel['ean'] . '|' . $effectieveLocatie;
+                    if (!isset($telPool[$sleutel])) {
+                        $doosLotten = $lotenHier;
+                        usort($doosLotten, fn($a, $b) => ($a['vervaldatum_sql'] === null) <=> ($b['vervaldatum_sql'] === null) ?: strcmp((string) $a['vervaldatum_sql'], (string) $b['vervaldatum_sql']));
+                        $telPool[$sleutel] = [];
+                        foreach (voorraadZonderLotVoorEanLocatie((string) $artikel['ean'], $effectieveLocatie) as $p) {
+                            $telPool[$sleutel][] = ['lot' => null, 'vervaldatum_sql' => $p['vervaldatum_sql'], 'aantal' => (int) $p['aantal']];
+                        }
+                        foreach ($doosLotten as $l) {
+                            $telPool[$sleutel][] = ['lot' => (string) $l['lot'], 'vervaldatum_sql' => $l['vervaldatum_sql'], 'aantal' => (int) $l['aantal']];
+                        }
+                    }
+                    $telPartij = ['lot' => null, 'vervaldatum_sql' => null];
+                    foreach ($telPool[$sleutel] as $k => $partij) {
+                        if ($partij['aantal'] <= 0) continue;
+                        $telPool[$sleutel][$k]['aantal']--;
+                        $telPartij = $partij;
+                        break;
+                    }
+                }
                 if ($losStukViaDoos && !$gebruiktVoorraadResolutie && !$altijdOplossen) {
                     $lotNotitie = '(lot via de doos: los stuk zonder lot ontvangen)';
+                } elseif ($telPartij !== null) {
+                    $lot = $telPartij['lot'];
+                    $expirySql = $telPartij['vervaldatum_sql'];
+                    $lotNotitie = $lot === null
+                        ? '(lot via de doos: los stuk geteld als voorraad zonder lot)'
+                        : '(lot via de doos: los stuk geteld bij doos-lot ' . $lot . ')';
                 } elseif ($zonderLotPartij !== null) {
                     $expirySql = $zonderLotPartij['vervaldatum_sql'];
                     $lotNotitie = '(lot via de doos: los stuk afgeboekt van de voorraad zonder lot op deze locatie)';
@@ -1170,6 +1207,51 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         if ($alVerbruikt) return ['success' => false, 'alVerbruikt' => true, 'alVerbruiktRegels' => $alVerbruikt, 'verwerkt' => 0];
     }
 
+    // v1.1.39: ontvangst automatisch verdelen (zie includes/ontvangst_verdelen.php).
+    // Zonder verdeling: niets boeken, het voorstel teruggeven. Met een
+    // (eventueel aangepaste) verdeling: controleren en per product de
+    // delen klaarzetten. Handmatige locatie: eerst melden welke producten
+    // hier geen plek hebben maar elders wel.
+    $verdelen = $transactieType === 'Ontvangst' && !empty($extra['verdelen']);
+    $delenPerItem = [];
+    if ($transactieType === 'Ontvangst') {
+        $perEan = [];
+        foreach ($resolved as $item) {
+            $e = (string) $item['artikel']['ean'];
+            $perEan[$e] ??= ['naam' => (string) $item['artikel']['naam'], 'aantal' => 0];
+            $perEan[$e]['aantal'] += (int) $item['artikel']['hoeveelheid'];
+        }
+        if ($verdelen) {
+            if (empty($extra['verdeling'])) {
+                return ['success' => false, 'verdeelVoorstel' => true, 'voorstel' => ontvangstVerdeelVoorstel($perEan), 'verwerkt' => 0];
+            }
+            $controle = ontvangstVerdelingControleren($perEan, (array) $extra['verdeling']);
+            if (isset($controle['fout'])) {
+                return ['success' => false, 'verdeelVoorstel' => true, 'voorstel' => ontvangstVerdeelVoorstel($perEan), 'verdeelFout' => $controle['fout'], 'verwerkt' => 0];
+            }
+            // Per product: de vroegst vervallende scans naar de eerste
+            // bestemming (de tekorten), de rest verder in de rij.
+            $volgorde = array_keys($resolved);
+            usort($volgorde, fn($a, $b) => strcmp((string) $resolved[$a]['artikel']['ean'], (string) $resolved[$b]['artikel']['ean'])
+                ?: (($resolved[$a]['expirySql'] === null) <=> ($resolved[$b]['expirySql'] === null))
+                ?: strcmp((string) $resolved[$a]['expirySql'], (string) $resolved[$b]['expirySql']) ?: $a <=> $b);
+            $rij = $controle['ok'];
+            foreach ($volgorde as $idx) {
+                $e = (string) $resolved[$idx]['artikel']['ean'];
+                $nog = (int) $resolved[$idx]['artikel']['hoeveelheid'];
+                while ($nog > 0 && $rij[$e]) {
+                    $n = min($nog, $rij[$e][0][1]);
+                    $delenPerItem[$idx][] = [$rij[$e][0][0], $n];
+                    $nog -= $n;
+                    $rij[$e][0][1] -= $n;
+                    if ($rij[$e][0][1] === 0) array_shift($rij[$e]);
+                }
+            }
+        } elseif (!empty($extra['controleerPlek']) && empty($extra['bevestigGeenPlek']) && ($geenPlek = ontvangstGeenPlekHier($perEan, $locatie))) {
+            return ['success' => false, 'geenPlekHier' => true, 'geenPlekRegels' => $geenPlek, 'locatie' => $locatie, 'verwerkt' => 0];
+        }
+    }
+
     // v1.1.25: het magazijn is overloop. Bij een Ontvangst op een andere
     // locatie wordt per product eerst die locatie tot haar max gevuld; wat
     // er niet meer bij past, wordt meteen in het magazijn geboekt. Niet
@@ -1179,7 +1261,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
     $ruimte = [];
     $overloop = [];
     $wegleg = []; // v1.1.26: [transactielog_id, ean, naam, locatie, aantal, overloop] per ontvangstboeking
-    if ($transactieType === 'Ontvangst') {
+    if ($transactieType === 'Ontvangst' && !$verdelen) {
         $magazijn = locatieNaamVoorSlot('berging');
         if ($magazijn !== null && $magazijn !== $locatie && in_array($magazijn, actieveLocatieNamen(), true)) {
             $overloopNaar = $magazijn;
@@ -1196,7 +1278,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
 
     $verwerkt = 0;
     $verwerkteItems = []; // $item + transactielog_id per regel
-    foreach ($resolved as $item) {
+    foreach ($resolved as $idx => $item) {
         $artikel = $item['artikel'];
         $line = $item['line'];
         $effectieveLocatie = $item['effectieveLocatie'];
@@ -1213,6 +1295,23 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
             $notities[] = $item['lotNotitie'];
         }
         $regelOpmerking = empty($notities) ? $opmerking : trim($opmerking !== '' ? ($opmerking . ' ' . implode(' ', $notities)) : implode(' ', $notities));
+
+        // v1.1.39: automatisch verdeeld -- elk deel meteen op zijn bestemming.
+        if ($verdelen) {
+            $transactielogId = null;
+            foreach ($delenPerItem[$idx] ?? [] as [$naar, $n]) {
+                $id = insertTransactieRegel(
+                    $tijdstempel, $artikel['ean'], $item['lot'], $item['expirySql'], $naar,
+                    $transactieType, $n, $artikel['prijs'], $specialist, $procedureType, trim($regelOpmerking . ' (ontvangst automatisch verdeeld)'), $line, $artikel['naam'], $gebruikerNaam, $batchId
+                );
+                updateOrdersWithFIFO($artikel['ean'], $n, $id);
+                $wegleg[] = [$id, (string) $artikel['ean'], $artikel['naam'], $naar, $n, false];
+                $transactielogId ??= $id;
+            }
+            $verwerkteItems[] = $item + ['transactielog_id' => $transactielogId];
+            $verwerkt++;
+            continue;
+        }
 
         // $artikel['hoeveelheid']: 1 bij een los stuk-EAN,
         // of eenheden_per_doos bij een herkende doos-EAN -- zie
@@ -1268,7 +1367,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         $verwerkt++;
     }
 
-    loggeOnbekendeScans($split['onbekend'], $omschrijvingen, $locatie, $transactieType, $gebruikerNaam);
+    loggeOnbekendeScans($split['onbekend'], $omschrijvingen, $locatie !== '' ? $locatie : null, $transactieType, $gebruikerNaam);
 
     // v1.1.26: wegleglijst -- per product, locatie en kast hoeveel er heen
     // moet (de kast is die van de boeking zelf). De frontend toont dit als
@@ -1280,7 +1379,7 @@ function verwerkScan(string $transactieType, string $locatie, string $gs1RawBloc
         foreach ($wegleg as [$id, $e, $naam, $loc, $aantal, $isOverloop]) {
             $kast = (string) ($kasten[$id] ?? '');
             $sleutel = "$e|$loc|$kast";
-            $wegleggen[$sleutel] ??= ['ean' => $e, 'naam' => $naam, 'locatie' => $loc, 'kast' => $kast, 'aantal' => 0, 'overloop' => $isOverloop];
+            $wegleggen[$sleutel] ??= ['ean' => $e, 'naam' => $naam, 'locatie' => $loc, 'kast' => $kast, 'aantal' => 0, 'overloop' => $isOverloop, 'verdeeld' => $verdelen];
             $wegleggen[$sleutel]['aantal'] += $aantal;
         }
     }

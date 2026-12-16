@@ -799,7 +799,7 @@ const TRANSLATIONS = {
     slVerlaten: 'You have scanned items that have not been saved yet. If you leave this page, these scans will be lost.\n\nLeave anyway?',
     nieuweScanronde: 'New scan round',
     stapScannen: 'Scan',
-    roHint2: 'Scan the barcodes of what comes in. You see right away what Stocuro recognises.',
+    roHint2: 'Scan the barcodes of what comes in. You see right away what Stocuro recognises. With "Distribute automatically", Stocuro proposes where everything goes after saving; you can still change it.',
     roKnop: 'Receive {n} units into {loc}',
     suKnop: 'Register {n} units used at {loc}',
     wfKnop: 'Write off {n} units as expired ({loc})',
@@ -1041,6 +1041,7 @@ const TRANSLATIONS = {
     apLotTrackingViaDoosHint: 'Lot via the box: fill in Box EAN and Units per box. Receiving: scan the box. Consumption: scan the single item; Stocuro books the oldest lot.',
     slLotViaDoosOudste: 'lot via the box: stock without lot first, then the oldest lot',
     slLotViaDoosScanDoos: 'lot via the box: booked without lot (scan the box to record lot and expiry)',
+    slLotViaDoosTelling: 'lot via the box: counted against stock without lot first, then the box lots',
     tkVeld_lotViaDoosZonderDoos: 'Lot via the box, but no box barcode/units per box',
     apLotTrackingHint: "Only override this if you already know -- 'Automatic' works for most products.",
     gs1LotScanLabel: 'Or scan the barcode to fill this in automatically',
@@ -1650,6 +1651,27 @@ const TRANSLATIONS = {
     wlSluiten: 'Close',
     wlAllesKlaarVraag: 'Not everything is ticked off. Mark everything as put away?',
     wlHerinnering: 'Still {n} item(s) to {naar} — tap to see',
+    roAutomatisch: '🔀 Distribute automatically',
+    roKnopAuto: 'Propose distribution for {n} units',
+    roPoKiesLocatie: 'A patient order is booked at one location: choose a location instead of "Distribute automatically".',
+    vdTitel: 'Distribution proposal',
+    vdUitleg: 'Nothing has been booked yet. Check where everything goes, change a location or split a line, then confirm.',
+    vdGeenPlek: 'This product has no place at any location yet: choose where it goes.',
+    vdKiesLocatie: '— choose location —',
+    vdSplitsen: '+ Split',
+    vdWeg: 'Remove this line',
+    vdTeller: '{n} of {totaal}',
+    vdRedenTekort: 'shortage: {huidig} of max {max}',
+    vdRedenMagazijn: 'storage (rest)',
+    vdRedenBovenMax: 'above maximum: {huidig} of max {max}',
+    vdKast: 'cabinet {kast}',
+    vdBevestigen: 'Confirm and book',
+    vdAnnuleren: 'Cancel',
+    gpTitel: 'No place at {loc}',
+    gpUitleg: 'These products have no place at {loc}, but they do elsewhere:',
+    gpElders: 'belongs in {waar}',
+    gpVerdelen: '🔀 Distribute automatically',
+    gpToch: 'Book at {loc} anyway',
     slInStorage: 'In Storage',
     slAllSufficient: 'All locations have sufficient stock',
 
@@ -2786,7 +2808,7 @@ const TRANSLATIONS = {
     slVerlaten: 'Je hebt producten gescand die nog niet zijn opgeslagen. Als je deze pagina verlaat, gaan deze scans verloren.\n\nToch verlaten?',
     nieuweScanronde: 'Nieuwe scanronde',
     stapScannen: 'Scannen',
-    roHint2: 'Scan de barcodes van wat er binnenkomt. Je ziet direct wat Stocuro herkent.',
+    roHint2: 'Scan de barcodes van wat er binnenkomt. Je ziet direct wat Stocuro herkent. Met "Automatisch verdelen" stelt Stocuro na opslaan voor waar alles heen gaat; dat kun je nog aanpassen.',
     roKnop: 'Boek {n} stuks in op {loc}',
     suKnop: 'Registreer {n} stuks verbruik op {loc}',
     wfKnop: 'Boek {n} stuks af als vervallen ({loc})',
@@ -3021,6 +3043,7 @@ const TRANSLATIONS = {
     apLotTrackingViaDoosHint: 'Lot via de doos: vul Doos-EAN en Stuks per doos in. Ontvangst: scan de doos. Verbruik: scan het losse stuk; Stocuro boekt het oudste lot af.',
     slLotViaDoosOudste: 'lot via de doos: eerst voorraad zonder lot, daarna het oudste lot',
     slLotViaDoosScanDoos: 'lot via de doos: zonder lot geboekt (scan de doos om lot en vervaldatum vast te leggen)',
+    slLotViaDoosTelling: 'lot via de doos: geteld bij de voorraad zonder lot, daarna bij de doos-lotten',
     tkVeld_lotViaDoosZonderDoos: 'Lot via de doos, maar geen doosbarcode/stuks per doos',
     apLotTrackingHint: "Alleen aanpassen als je dit al zeker weet -- 'Automatisch' werkt voor de meeste producten.",
     gs1LotScanLabel: 'Of scan de barcode om dit automatisch over te nemen',
@@ -3600,6 +3623,27 @@ const TRANSLATIONS = {
     wlSluiten: 'Sluiten',
     wlAllesKlaarVraag: 'Nog niet alles is afgevinkt. Alles als weggelegd markeren?',
     wlHerinnering: 'Nog {n} stuk(s) naar {naar} — tik om te zien',
+    roAutomatisch: '🔀 Automatisch verdelen',
+    roKnopAuto: 'Verdeling voorstellen voor {n} stuks',
+    roPoKiesLocatie: 'Een patiëntorder wordt op één locatie geboekt: kies een locatie in plaats van "Automatisch verdelen".',
+    vdTitel: 'Verdeelvoorstel',
+    vdUitleg: 'Er is nog niets geboekt. Controleer waar alles heen gaat, kies zo nodig een andere locatie of splits een regel, en bevestig.',
+    vdGeenPlek: 'Dit product heeft nog nergens een plek: kies waar het heen gaat.',
+    vdKiesLocatie: '— kies locatie —',
+    vdSplitsen: '+ Splitsen',
+    vdWeg: 'Deze regel weghalen',
+    vdTeller: '{n} van {totaal}',
+    vdRedenTekort: 'tekort: {huidig} van max {max}',
+    vdRedenMagazijn: 'magazijn (rest)',
+    vdRedenBovenMax: 'boven maximum: {huidig} van max {max}',
+    vdKast: 'kast {kast}',
+    vdBevestigen: 'Bevestigen en boeken',
+    vdAnnuleren: 'Annuleren',
+    gpTitel: 'Geen plek in {loc}',
+    gpUitleg: 'Deze producten hebben geen plek in {loc}, maar elders wel:',
+    gpElders: 'hoort in {waar}',
+    gpVerdelen: '🔀 Automatisch verdelen',
+    gpToch: 'Toch op {loc} boeken',
     slInStorage: 'In Berging',
     slAllSufficient: 'Alle locaties hebben voldoende voorraad',
 
@@ -13965,7 +14009,8 @@ function specialistOptionsHtml(items, huidig) {
 // op Materiaal Verbruik. Zo'n knop krijgt het echte disabled-attribuut
 // (de browser blokkeert clicks daarop vanzelf, geen aparte JS-check nodig
 // in bindKeuzeknoppen() hieronder) plus een zichtbaar label waarom.
-function keuzeknoppenHtml(id, opties, geselecteerd, disabledMap) {
+// labels (optioneel, v1.1.39): optie-waarde -> getoonde tekst.
+function keuzeknoppenHtml(id, opties, geselecteerd, disabledMap, labels) {
   let html = '<input type="hidden" id="' + id + '" value="' + escapeAttr(geselecteerd || '') + '">';
   html += '<div class="keuzeknoppen" id="' + id + 'Knoppen">';
   opties.forEach(function (opt) {
@@ -13974,7 +14019,7 @@ function keuzeknoppenHtml(id, opties, geselecteerd, disabledMap) {
     if (reden) {
       html += '<button type="button" class="keuzeknop keuzeknop-disabled" disabled title="' + escapeAttr(reden) + '" data-waarde="' + escapeAttr(opt) + '">' + escapeHtml(opt) + ' <span class="keuzeknop-badge">(' + escapeHtml(reden) + ')</span></button>';
     } else {
-      html += '<button type="button" class="keuzeknop' + actief + '" data-waarde="' + escapeAttr(opt) + '">' + escapeHtml(opt) + '</button>';
+      html += '<button type="button" class="keuzeknop' + actief + '" data-waarde="' + escapeAttr(opt) + '">' + escapeHtml((labels && labels[opt]) || opt) + '</button>';
     }
   });
   if (opties.length === 0) {
@@ -14062,15 +14107,17 @@ function scanVakHtml(taId, hintId, lijstId) {
 // -----------------------------------------------------------------
 const WL_SLEUTEL = 'stocuroWegleglijst';
 // v1.1.33: alleen overloopregels (oude gewone regels van vóór v1.1.33 vallen weg).
-function wlLees() { try { return (JSON.parse(localStorage.getItem(WL_SLEUTEL) || '[]') || []).filter(function (i) { return i.overloop; }); } catch (e) { return []; } }
+// v1.1.39: plus alles van een automatisch verdeelde ontvangst (alles moet nog weg).
+function wlMoetWeg(i) { return i.overloop || i.verdeeld; }
+function wlLees() { try { return (JSON.parse(localStorage.getItem(WL_SLEUTEL) || '[]') || []).filter(wlMoetWeg); } catch (e) { return []; } }
 function wlBewaar(items) { try { if (items.length) localStorage.setItem(WL_SLEUTEL, JSON.stringify(items)); else localStorage.removeItem(WL_SLEUTEL); } catch (e) { /* geen opslag */ } }
 
 function wlVoegToe(wegleggen) {
   // Afgevinkte regels van een vorige ronde vallen weg; open regels blijven staan.
   const items = wlLees().filter(function (i) { return !i.klaar; });
   const ronde = Date.now();
-  (wegleggen || []).filter(function (w) { return w.overloop; }).forEach(function (w, idx) {
-    items.push({ id: ronde + '-' + idx, ean: w.ean, naam: w.naam, locatie: w.locatie, kast: w.kast || '', aantal: w.aantal, overloop: !!w.overloop, klaar: false });
+  (wegleggen || []).filter(wlMoetWeg).forEach(function (w, idx) {
+    items.push({ id: ronde + '-' + idx, ean: w.ean, naam: w.naam, locatie: w.locatie, kast: w.kast || '', aantal: w.aantal, overloop: !!w.overloop, verdeeld: !!w.verdeeld, klaar: false });
   });
   wlBewaar(items);
   const overloop = (wegleggen || []).filter(function (w) { return w.overloop; });
@@ -14133,10 +14180,11 @@ function wlTeken() {
   });
 }
 
-// Herinnering rechtsonder, op elk scherm, zolang er overloop open staat.
+// Herinnering rechtsonder, op elk scherm, zolang er overloop (of sinds
+// v1.1.39 iets van een automatisch verdeelde ontvangst) open staat.
 function wlHerinnering() {
   let el = document.getElementById('wlHerinnering');
-  const open = wlLees().filter(function (i) { return !i.klaar && i.overloop; });
+  const open = wlLees().filter(function (i) { return !i.klaar; });
   const stuks = open.reduce(function (s, i) { return s + i.aantal; }, 0);
   if (!stuks) { if (el) el.remove(); return; }
   if (!el) {
@@ -14495,7 +14543,9 @@ function initScanLijst(opts) {
           const isLaatsteScan = laatsteIndex >= 0 && g.indexen.indexOf(laatsteIndex) !== -1;
           if (g.lotViaDoos) {
             // v1.1.17: los stuk, lot komt van de doos -- geen foutsignaal.
-            badges.push(lotUitVoorraad ? ['info', 'ℹ️ ' + t('slLotViaDoosOudste')] : ['let', '📦 ' + t('slLotViaDoosScanDoos')]);
+            // v1.1.39: bij telling/hertelling eigen, neutrale tekst.
+            if (opts.soort === 'telling') badges.push(['info', 'ℹ️ ' + t('slLotViaDoosTelling')]);
+            else badges.push(lotUitVoorraad ? ['info', 'ℹ️ ' + t('slLotViaDoosOudste')] : ['let', '📦 ' + t('slLotViaDoosScanDoos')]);
           } else if (lotUitVoorraad && !isLaatsteScan && !g.lotVerplicht && (g.mist || []).indexOf('lot') !== -1) {
             badges.push(['info', 'ℹ️ ' + t('slOudsteLot')]);
           } else {
@@ -14654,17 +14704,25 @@ function showScanOntvangst() {
 
 function renderScanOntvangstForm(locRows) {
   const locaties = scanLocatieNamen(locRows); // inclusief de Noodset (noodvoorraad)
+  // v1.1.39: "Automatisch verdelen" (standaard): Stocuro stelt per product
+  // een bestemming voor, zie includes/ontvangst_verdelen.php.
+  const AUTO = '__auto__';
+  const roLabels = {}; roLabels[AUTO] = t('roAutomatisch');
+  function roIsAuto() { return document.getElementById('ontvangstLocatie').value === AUTO; }
+  function roLocNaam() { return roIsAuto() ? t('roAutomatisch') : document.getElementById('ontvangstLocatie').value; }
   let html = '<h2>' + t('receiveStock') + '</h2>';
   html += '<p class="form-hint">' + t('roHint2') + '</p>';
   html += '<div id="wegleglijst"></div>';
   html += '<div id="scanResultaat"></div>';
   html += '<div id="formError" class="login-error" style="display:none;"></div>';
-  html += stapHtml(1, t('roLocation'), keuzeknoppenHtml('ontvangstLocatie', locaties, standaardKeuze(locaties)));
+  html += stapHtml(1, t('roLocation'), keuzeknoppenHtml('ontvangstLocatie', [AUTO].concat(locaties), AUTO, null, roLabels));
   // Patiëntgebonden bestelling ontvangen (v1.1.10).
   html += '<div id="roPatientorders" style="display:none"></div>';
   html += stapHtml(2, t('stapScannen'), scanVakHtml('ontvangstGs1', 'ontvangstGs1Hint', 'ontvangstLijst') + opmerkingUitklapHtml('ontvangstOpmerking'));
   html += '<div id="onbekendPaneel"></div>';
   html += '<div id="lotPaneel"></div>';
+  html += '<div id="geenPlekPaneel"></div>';
+  html += '<div id="verdeelPaneel"></div>';
   html += '<div class="edit-actions"><button class="edit-save" id="ontvangstSubmit">' + t('roSave') + '</button></div>';
 
   document.getElementById('content').innerHTML = html;
@@ -14717,7 +14775,7 @@ function renderScanOntvangstForm(locRows) {
           + '<td>' + (r.ref ? '<code>' + escapeHtml(r.ref) + '</code>' : '-') + '</td><td>' + r.aangevraagd + '</td>'
           + '<td><span class="po-status">' + (r.compleet ? '✓ ' : '') + r.ontvangen + ' / ' + r.aangevraagd + '</span></td></tr>';
       });
-      h += '</table><p class="form-hint">' + escapeHtml(d.compleet ? t('eaCompleet') : tf('roPoScanHint', { n: d.aangevraagd - d.ontvangen, loc: document.getElementById('ontvangstLocatie').value })) + '</p>';
+      h += '</table><p class="form-hint">' + escapeHtml(d.compleet ? t('eaCompleet') : tf('roPoScanHint', { n: d.aangevraagd - d.ontvangen, loc: roLocNaam() })) + '</p>';
       vak.innerHTML = h;
     };
     if (detail) { teken(detail); return; }
@@ -14726,9 +14784,10 @@ function renderScanOntvangstForm(locRows) {
   }
   const lijst = initScanLijst({
     ta: 'ontvangstGs1', lijst: 'ontvangstLijst', soort: 'ontvangst', knop: 'ontvangstSubmit',
-    locatie: function () { return document.getElementById('ontvangstLocatie').value; }, locatieKnoppen: ['ontvangstLocatie'],
+    locatie: function () { return roIsAuto() ? '' : document.getElementById('ontvangstLocatie').value; }, locatieKnoppen: ['ontvangstLocatie'],
     knopTekst: function (n) {
-      if (roOrder) return tf('roPoKnop', { n: n, loc: document.getElementById('ontvangstLocatie').value });
+      if (roOrder) return tf('roPoKnop', { n: n, loc: roLocNaam() });
+      if (roIsAuto()) return tf('roKnopAuto', { n: n });
       return tf('roKnop', { n: n, loc: document.getElementById('ontvangstLocatie').value });
     },
     // Scanbalk: hoort dit product bij de gekozen patiëntorder?
@@ -14738,7 +14797,12 @@ function renderScanOntvangstForm(locRows) {
       const past = vrijeTekst || roDetail.regels.some(function (r) { return r.ean === g.ean || (r.tijdelijkeEan && r.ref && g.ref === r.ref); });
       return past ? null : t('roPoNietInOrder');
     },
-    onInput: function () { document.getElementById('scanResultaat').innerHTML = ''; },
+    onInput: function () {
+      document.getElementById('scanResultaat').innerHTML = '';
+      // Scans gewijzigd: een openstaand voorstel of vraag klopt niet meer.
+      document.getElementById('verdeelPaneel').innerHTML = '';
+      document.getElementById('geenPlekPaneel').innerHTML = '';
+    },
   });
   roTekenLijst();
   document.getElementById('ontvangstGs1').focus();
@@ -14748,9 +14812,13 @@ function renderScanOntvangstForm(locRows) {
   // een geblokkeerde indiening wordt hersubmit met de inmiddels bekende
   // keuzes erbij, zonder de al ingevulde omschrijvingen/lotloos-vinkjes
   // van een eerdere ronde te verliezen.
-  function doSubmit(omschrijvingen, lotloos, lotInvoer) {
+  // v1.1.39: opties = { verdeling, bevestigGeenPlek, verdelen } -- de
+  // keuzes uit het verdeelvoorstel en de vraag "geen plek hier".
+  function doSubmit(omschrijvingen, lotloos, lotInvoer, opties) {
+    opties = opties || {};
     const errorEl = document.getElementById('formError');
     errorEl.style.display = 'none';
+    if (roOrder && roIsAuto()) { errorEl.textContent = t('roPoKiesLocatie'); errorEl.style.display = 'block'; return; }
     btn.disabled = true;
 
     if (roOrder) {
@@ -14774,8 +14842,12 @@ function renderScanOntvangstForm(locRows) {
       }, function (err) { btn.disabled = false; errorEl.textContent = (err && err.error) || t('somethingWrong'); errorEl.style.display = 'block'; });
       return;
     }
+    const verdelen = roIsAuto() || !!opties.verdelen;
     apiPost('api/scan_ontvangst.php', {
-      locatie: document.getElementById('ontvangstLocatie').value,
+      locatie: verdelen ? '' : document.getElementById('ontvangstLocatie').value,
+      verdelen: verdelen,
+      verdeling: opties.verdeling || null,
+      bevestig_geen_plek: !!opties.bevestigGeenPlek,
       gs1_raw: document.getElementById('ontvangstGs1').value,
       opmerking: document.getElementById('ontvangstOpmerking').value,
       omschrijvingen: omschrijvingen || {},
@@ -14785,14 +14857,38 @@ function renderScanOntvangstForm(locRows) {
       if (result.onbekend) {
         btn.disabled = false;
         toonOnbekendeBarcodesPaneel('onbekendPaneel', result.onbekendeRegels, function (oms, lotl) {
-          doSubmit(oms, lotl, lotInvoer);
+          doSubmit(oms, lotl, lotInvoer, opties);
         }, true);
         return;
       }
       if (result.lotOntbrekend) {
         btn.disabled = false;
         toonLotOntbrekendPaneel('lotPaneel', result.lotProblemen, function (li) {
-          doSubmit(omschrijvingen, lotloos, li);
+          doSubmit(omschrijvingen, lotloos, li, opties);
+        });
+        return;
+      }
+      // v1.1.39: nog niets geboekt -- eerst het verdeelvoorstel bevestigen.
+      if (result.verdeelVoorstel) {
+        btn.disabled = false;
+        document.getElementById('onbekendPaneel').innerHTML = '';
+        document.getElementById('lotPaneel').innerHTML = '';
+        toonVerdeelPaneel('verdeelPaneel', result.voorstel, result.verdeelFout, function (verdeling) {
+          doSubmit(omschrijvingen, lotloos, lotInvoer, { verdelen: true, verdeling: verdeling });
+        });
+        return;
+      }
+      // v1.1.39: handmatige locatie, maar een product heeft daar geen plek.
+      if (result.geenPlekHier) {
+        btn.disabled = false;
+        toonGeenPlekPaneel('geenPlekPaneel', result.geenPlekRegels, result.locatie, function (keuze) {
+          if (keuze === 'verdelen') {
+            const autoKnop = document.querySelector('#ontvangstLocatieKnoppen .keuzeknop[data-waarde="' + AUTO + '"]');
+            if (autoKnop) autoKnop.click();
+            doSubmit(omschrijvingen, lotloos, lotInvoer, { verdelen: true });
+          } else {
+            doSubmit(omschrijvingen, lotloos, lotInvoer, { bevestigGeenPlek: true });
+          }
         });
         return;
       }
@@ -14818,6 +14914,8 @@ function renderScanOntvangstForm(locRows) {
       document.getElementById('ontvangstOpmerking').value = '';
       document.getElementById('onbekendPaneel').innerHTML = '';
       document.getElementById('lotPaneel').innerHTML = '';
+      document.getElementById('verdeelPaneel').innerHTML = '';
+      document.getElementById('geenPlekPaneel').innerHTML = '';
       document.getElementById('ontvangstGs1').focus();
     }, function (err) {
       btn.disabled = false;
@@ -14826,6 +14924,123 @@ function renderScanOntvangstForm(locRows) {
     });
   }
   btn.addEventListener('click', function () { doSubmit({}, {}, {}); });
+}
+
+// -----------------------------------------------------------------
+// v1.1.39: verdeelvoorstel bij "Automatisch verdelen" (Ontvangst). Per
+// product de voorgestelde bestemmingen; per regel een andere locatie
+// kiezen, splitsen of weghalen. Bevestigen kan pas als elk product precies
+// zijn aantal verdeeld heeft. klaar(verdeling): { ean: [{locatie, aantal}] }.
+// -----------------------------------------------------------------
+function toonVerdeelPaneel(containerId, voorstel, fout, klaar) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const producten = (voorstel && voorstel.producten) || [];
+  const locaties = (voorstel && voorstel.locaties) || [];
+  function redenTekst(d) {
+    if (!d.reden) return '';
+    if (d.reden === 'tekort') return tf('vdRedenTekort', { huidig: d.huidig, max: d.max });
+    if (d.reden === 'bovenMax') return tf('vdRedenBovenMax', { huidig: d.huidig, max: d.max });
+    return t('vdRedenMagazijn');
+  }
+  function rijHtml(d) {
+    let opts = '<option value="">' + escapeHtml(t('vdKiesLocatie')) + '</option>';
+    locaties.forEach(function (l) { opts += '<option value="' + escapeAttr(l) + '"' + (l === d.locatie ? ' selected' : '') + '>' + escapeHtml(l) + '</option>'; });
+    const info = [redenTekst(d), d.kast ? tf('vdKast', { kast: d.kast }) : ''].filter(Boolean).join(' · ');
+    return '<div class="vd-rij"><select class="vd-loc">' + opts + '</select>'
+      + '<input type="number" class="vd-aantal" min="1" step="1" value="' + (d.aantal || '') + '">'
+      + '<span class="vd-reden' + (d.reden === 'bovenMax' ? ' vd-boven' : '') + '">' + escapeHtml(info) + '</span>'
+      + '<button type="button" class="vd-weg" title="' + escapeAttr(t('vdWeg')) + '">✕</button></div>';
+  }
+  let h = '<div class="vd-paneel"><div class="vd-kop"><strong>🔀 ' + escapeHtml(t('vdTitel')) + '</strong><div class="form-hint">' + escapeHtml(t('vdUitleg')) + '</div></div>';
+  if (fout) h += '<div class="login-error" style="display:block">' + escapeHtml(fout) + '</div>';
+  producten.forEach(function (p, i) {
+    const rijen = p.verdeling && p.verdeling.length ? p.verdeling : [{ locatie: '', aantal: p.aantal }];
+    h += '<div class="vd-product' + (p.geenPlek ? ' vd-geen-plek' : '') + '" data-i="' + i + '">'
+      + '<div class="vd-naam">' + productNaamLinkHtml(p.ean, p.naam, true) + ' <span class="vd-teller"></span></div>'
+      + (p.geenPlek ? '<div class="vd-waarschuwing">⚠️ ' + escapeHtml(t('vdGeenPlek')) + '</div>' : '')
+      + '<div class="vd-rijen">' + rijen.map(rijHtml).join('') + '</div>'
+      + '<button type="button" class="vd-splits">' + escapeHtml(t('vdSplitsen')) + '</button></div>';
+  });
+  h += '<div class="edit-actions"><button type="button" class="edit-save" id="vdBevestigen">' + escapeHtml(t('vdBevestigen')) + '</button>'
+    + '<button type="button" class="edit-cancel" id="vdAnnuleren">' + escapeHtml(t('vdAnnuleren')) + '</button></div></div>';
+  el.innerHTML = h;
+  bindProductNaamLinks(el);
+  // Handlers op het (nieuwe) paneel zelf, niet op het vak: een tweede
+  // voorstel in hetzelfde vak koppelt ze anders dubbel.
+  const paneel = el.firstElementChild;
+
+  function lees(blok) {
+    return Array.from(blok.querySelectorAll('.vd-rij')).map(function (r) {
+      return { locatie: r.querySelector('.vd-loc').value, aantal: parseInt(r.querySelector('.vd-aantal').value, 10) || 0 };
+    });
+  }
+  function controleer() {
+    let alles = true;
+    el.querySelectorAll('.vd-product').forEach(function (blok) {
+      const p = producten[+blok.getAttribute('data-i')];
+      const rijen = lees(blok);
+      const som = rijen.reduce(function (s, r) { return s + r.aantal; }, 0);
+      const ok = som === p.aantal && rijen.every(function (r) { return r.locatie !== '' && r.aantal >= 1; });
+      const teller = blok.querySelector('.vd-teller');
+      teller.textContent = tf('vdTeller', { n: som, totaal: p.aantal });
+      teller.classList.toggle('fout', !ok);
+      blok.querySelectorAll('.vd-weg').forEach(function (b) { b.disabled = blok.querySelectorAll('.vd-rij').length < 2; });
+      if (!ok) alles = false;
+    });
+    document.getElementById('vdBevestigen').disabled = !alles;
+  }
+  paneel.addEventListener('input', controleer);
+  paneel.addEventListener('change', function (e) {
+    // Andere locatie gekozen: de reden van het voorstel geldt niet meer.
+    if (e.target.classList.contains('vd-loc')) { const r = e.target.closest('.vd-rij').querySelector('.vd-reden'); r.textContent = ''; r.classList.remove('vd-boven'); }
+    controleer();
+  });
+  paneel.addEventListener('click', function (e) {
+    const blok = e.target.closest('.vd-product');
+    if (e.target.classList.contains('vd-splits') && blok) {
+      const p = producten[+blok.getAttribute('data-i')];
+      const som = lees(blok).reduce(function (s, r) { return s + r.aantal; }, 0);
+      blok.querySelector('.vd-rijen').insertAdjacentHTML('beforeend', rijHtml({ locatie: '', aantal: Math.max(0, p.aantal - som) }));
+      controleer();
+    } else if (e.target.classList.contains('vd-weg') && blok) {
+      if (blok.querySelectorAll('.vd-rij').length > 1) e.target.closest('.vd-rij').remove();
+      controleer();
+    }
+  });
+  document.getElementById('vdAnnuleren').addEventListener('click', function () { el.innerHTML = ''; });
+  document.getElementById('vdBevestigen').addEventListener('click', function () {
+    const verdeling = {};
+    el.querySelectorAll('.vd-product').forEach(function (blok) {
+      const p = producten[+blok.getAttribute('data-i')];
+      verdeling[p.ean] = lees(blok).filter(function (r) { return r.aantal > 0; });
+    });
+    this.disabled = true;
+    klaar(verdeling);
+  });
+  controleer();
+  toonActieVereist(paneel);
+}
+
+// v1.1.39: handmatige ontvangstlocatie waar een product geen plek heeft
+// (maar elders wel). klaar('verdelen') of klaar('toch').
+function toonGeenPlekPaneel(containerId, regels, locatie, klaar) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  let h = '<div class="login-error" style="display:block; background:#fff8e1; border-color:#f5a623; color:#333;"><strong>⚠️ ' + escapeHtml(tf('gpTitel', { loc: locatie })) + '</strong>'
+    + '<p>' + escapeHtml(tf('gpUitleg', { loc: locatie })) + '</p><ul>';
+  (regels || []).forEach(function (r) {
+    const waar = r.elders.map(function (e) { return e.locatie + (e.kast ? ' (' + e.kast + ')' : ''); }).join(', ');
+    h += '<li><strong>' + r.aantal + '×</strong> ' + productNaamLinkHtml(r.ean, r.naam, true) + ' — ' + escapeHtml(tf('gpElders', { waar: waar })) + '</li>';
+  });
+  h += '</ul><div class="edit-actions"><button type="button" class="edit-save" id="gpVerdelen">' + escapeHtml(t('gpVerdelen')) + '</button>'
+    + '<button type="button" class="edit-cancel" id="gpToch">' + escapeHtml(tf('gpToch', { loc: locatie })) + '</button></div></div>';
+  el.innerHTML = h;
+  bindProductNaamLinks(el);
+  scanSignaal();
+  toonActieVereist(el.firstElementChild);
+  document.getElementById('gpVerdelen').addEventListener('click', function () { el.innerHTML = ''; klaar('verdelen'); });
+  document.getElementById('gpToch').addEventListener('click', function () { el.innerHTML = ''; klaar('toch'); });
 }
 
 // -----------------------------------------------------------------

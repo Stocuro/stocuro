@@ -60,6 +60,24 @@ file that blocks all direct web access (`Require all denied`).
 
 ## Features
 
+- **v1.1.39 — Receiving: distribute automatically.** The receiving screen
+  has a new first choice, "Distribute automatically" (the default). Scan
+  everything, save, and Stocuro proposes per product where it goes:
+  locations with a shortage first (filled up to their maximum, biggest
+  shortage first), the rest to storage when the product has a place there,
+  otherwise above maximum to the location that needed it most. A product
+  without a place anywhere gets no proposal: choose its location. Every
+  line can get another location or be split over several locations;
+  nothing is booked until you confirm, and then each part is booked
+  straight at its destination. The put-away list then shows every
+  destination and cabinet to tick off. Choosing a location by hand still
+  works as before; when a product has no place there but does elsewhere,
+  Stocuro now asks first: distribute automatically, or book here anyway.
+  Also: products set to "Lot via the box" are no longer asked for a lot
+  when counting (stock count, recount). Counted single items fill the
+  stock without lot first, then the box lots (oldest expiry first); a
+  count that matches gives no differences, extra items count as without
+  lot. Test: `tests/lot_via_doos_telling_test.php`.
 - **v1.1.38 — Lot via the box: stock without lot first.** For products set
   to "Lot via the box", a single item scanned without a lot is now received
   without a lot (no lot question any more). When booking out (consumption,
